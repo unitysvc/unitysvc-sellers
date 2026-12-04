@@ -191,10 +191,15 @@ def list_members(
         _print_json(members)
         return
     table = Table(title="Members")
-    for column in ("Name", "Account", "Role", "Joined"):
+    for column in ("Name", "Handle", "Account", "Role", "Joined"):
         table.add_column(column)
     for m in members:
-        table.add_row(*(_literal(m.get(key)) for key in ("name", "account_type", "role", "joined_at")))
+        handle = m.get("handle")
+        table.add_row(
+            _literal(m.get("name")),
+            _literal(f"@{handle}") if handle else "",
+            *(_literal(m.get(key)) for key in ("account_type", "role", "joined_at")),
+        )
     console.print(table)
 
 

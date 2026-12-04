@@ -42,6 +42,10 @@ class ServiceStatus:
     ``service_id`` is then the revision's own id. """
     status: None | str | Unset = UNSET
     """ Service identity status as resolved by the last ingest. """
+    test_task_id: None | str | Unset = UNSET
+    """ Output only. Task id of the activation tests this ingest queued (``--submit``), so a caller can wait for the
+    platform's decision. Absent when no tests were queued: the upload was not submitted, the content was unchanged,
+    or the revision was merged into the live service without tests. """
     name: None | str | Unset = UNSET
     """ Backend-derived service name (from listing/offering). """
     display_name: None | str | Unset = UNSET
@@ -78,6 +82,12 @@ class ServiceStatus:
             status = UNSET
         else:
             status = self.status
+
+        test_task_id: None | str | Unset
+        if isinstance(self.test_task_id, Unset):
+            test_task_id = UNSET
+        else:
+            test_task_id = self.test_task_id
 
         name: None | str | Unset
         if isinstance(self.name, Unset):
@@ -116,6 +126,8 @@ class ServiceStatus:
             field_dict["revision_of"] = revision_of
         if status is not UNSET:
             field_dict["status"] = status
+        if test_task_id is not UNSET:
+            field_dict["test_task_id"] = test_task_id
         if name is not UNSET:
             field_dict["name"] = name
         if display_name is not UNSET:
@@ -174,6 +186,15 @@ class ServiceStatus:
 
         status = _parse_status(d.pop("status", UNSET))
 
+        def _parse_test_task_id(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        test_task_id = _parse_test_task_id(d.pop("test_task_id", UNSET))
+
         def _parse_name(data: object) -> None | str | Unset:
             if data is None:
                 return data
@@ -230,6 +251,7 @@ class ServiceStatus:
             service_id=service_id,
             revision_of=revision_of,
             status=status,
+            test_task_id=test_task_id,
             name=name,
             display_name=display_name,
             time_created=time_created,

@@ -22,6 +22,7 @@ class RoomMemberView:
     name: str
     role: str
     joined_at: datetime.datetime
+    handle: None | str | Unset = UNSET
     attention_pending: bool | Unset = False
     attention_since: datetime.datetime | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -42,6 +43,12 @@ class RoomMemberView:
         role = self.role
 
         joined_at = self.joined_at.isoformat()
+
+        handle: None | str | Unset
+        if isinstance(self.handle, Unset):
+            handle = UNSET
+        else:
+            handle = self.handle
 
         attention_pending = self.attention_pending
 
@@ -65,6 +72,8 @@ class RoomMemberView:
                 "joined_at": joined_at,
             }
         )
+        if handle is not UNSET:
+            field_dict["handle"] = handle
         if attention_pending is not UNSET:
             field_dict["attention_pending"] = attention_pending
         if attention_since is not UNSET:
@@ -100,6 +109,15 @@ class RoomMemberView:
 
         joined_at = isoparse(d.pop("joined_at"))
 
+        def _parse_handle(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        handle = _parse_handle(d.pop("handle", UNSET))
+
         attention_pending = d.pop("attention_pending", UNSET)
 
         def _parse_attention_since(data: object) -> datetime.datetime | None | Unset:
@@ -126,6 +144,7 @@ class RoomMemberView:
             name=name,
             role=role,
             joined_at=joined_at,
+            handle=handle,
             attention_pending=attention_pending,
             attention_since=attention_since,
         )
