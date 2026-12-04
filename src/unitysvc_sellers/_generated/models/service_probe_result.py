@@ -13,7 +13,7 @@ T = TypeVar("T", bound="ServiceProbeResult")
 
 @_attrs_define
 class ServiceProbeResult:
-    """The daily connectivity probe's latest verdict on a service.
+    """The latest recorded connectivity verdict on a service.
 
     From ``Service.runtime_stats["last_health_check"]``
     (``service_health_tasks.probe.stamp_health_check``). Only the verdict: the

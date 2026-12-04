@@ -48,7 +48,8 @@ class _Rooms:
 
     async def members(self, target: str) -> Any:
         self.calls.append(("members", target))
-        return SimpleNamespace(data=[{"name": "Ann", "account_type": "customer", "role": "owner", "joined_at": "x"}])
+        member = {"name": "Ann", "handle": "ann-labs", "account_type": "customer", "role": "owner", "joined_at": "x"}
+        return SimpleNamespace(data=[member])
 
     async def update(self, target: str, **settings: Any) -> dict[str, Any]:
         self.calls.append(("update", target, settings))
@@ -122,7 +123,8 @@ def test_show_prints_messages_and_the_next_cursor(rooms: _Rooms) -> None:
 def test_post_members_and_settings(rooms: _Rooms) -> None:
     assert runner.invoke(app, ["post", "book-club", "hi all", "--id", "k1"]).exit_code == 0
     assert rooms.calls[-1] == ("post", "book-club", {"body": "hi all", "client_message_id": "k1"})
-    assert "Ann" in runner.invoke(app, ["members", "book-club"]).output
+    members = runner.invoke(app, ["members", "book-club"]).output
+    assert "Ann" in members and "@ann-labs" in members
     result = runner.invoke(app, ["set", "book-club", "--status", "readonly", "--retention", "3600"])
     assert result.exit_code == 0, result.output
     assert rooms.calls[-1] == ("update", "book-club", {"retention_seconds": 3600, "status": "readonly"})

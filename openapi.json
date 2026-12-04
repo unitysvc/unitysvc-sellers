@@ -377,7 +377,7 @@
           "seller-documents"
         ],
         "summary": "Execute Document",
-        "description": "Execute a code example or connectivity test (seller pre-submission check).\n\nThis is the seller's **pre-submission dry-run** tool: it queues a\nCelery task that runs the document's script against the platform's\nops_customer API key and records the run in ``document_test_result``\nfor ``service_id`` \u2014 one of the seller's services carrying the document\n(documents are shared between a service and its revisions); default: the\nnewest of them. It does\n**not** touch service status or trigger admin review \u2014 contrast with\nthe formal submission flow via\n``PATCH /seller/services/{id}`` (status=pending), which queues an\norchestrated test run as part of the review pipeline.\n\nThe document must:\n- Have category ``code_example`` or ``connectivity_test``\n- Belong to a service owned by the current seller\n- Not be marked ``test.status == \"skip\"`` in meta\n\nTest execution uses ``OPS_CUSTOMER_API_KEY`` for gateway access and\ninjects the gateway URL + key as environment variables into the script.\n\nThe run records ``status`` (``success|task_failed|script_failed``),\n``error``, ``exit_code`` and ``executed_at``; stdout, stderr, the masked\nenv and the rendered script are kept in S3 (read them with\n``GET /seller/documents/{id}/test-details``). A test passes or fails on\nits exit code alone (unitysvc#2490) \u2014 assert inside the script and exit\nnon-zero.\n\nSet ``force=true`` to re-run a document whose test already recorded a\nsuccess.",
+        "description": "Execute a code example or connectivity test (seller pre-submission check).\n\nThis is the seller's **pre-submission dry-run** tool: it queues a\nCelery task that runs the document's script with a short-lived key\nof the seller's own account and records the run in ``document_test_result``\nfor ``service_id`` \u2014 one of the seller's services carrying the document\n(documents are shared between a service and its revisions); default: the\nnewest of them. It does\n**not** touch service status or trigger admin review \u2014 contrast with\nthe formal submission flow via\n``PATCH /seller/services/{id}`` (status=pending), which queues an\norchestrated test run as part of the review pipeline.\n\nThe document must:\n- Have category ``code_example`` or ``connectivity_test``\n- Belong to a service owned by the current seller\n- Not be marked ``test.status == \"skip\"`` in meta\n\nTest execution uses that key (a self-test of the seller's own service) for\ngateway access and injects the gateway URL + key as environment variables into the script.\n\nThe run records ``status`` (``success|task_failed|script_failed``),\n``error``, ``exit_code`` and ``executed_at``; stdout, stderr, the masked\nenv and the rendered script are kept in S3 (read them with\n``GET /seller/documents/{id}/test-details``). A test passes or fails on\nits exit code alone (unitysvc#2490) \u2014 assert inside the script and exit\nnon-zero.\n\nSet ``force=true`` to re-run a document whose test already recorded a\nsuccess.",
         "operationId": "documents_execute",
         "parameters": [
           {
@@ -8512,6 +8512,7 @@
           "code_example",
           "code_example_output",
           "connectivity_test",
+          "instance_spec",
           "request_template",
           "use_case",
           "troubleshooting",
@@ -10005,7 +10006,7 @@
           "message"
         ],
         "title": "RoomCommandOutcome",
-        "description": "What a ``!`` first line did (#2904). The line and its answer are\nprivate to the sender for every outcome, including malformed or unknown\ncommands. A syntax error may include an AI suggestion to copy and run;\nsuggestions are never executed automatically."
+        "description": "What a ``!`` first line did (#2904). The line is private to the sender,\nand so is the answer, except the confirmation of a ``!credit`` or\n``!refund``, which the whole room sees. A syntax error may include an AI\nsuggestion to copy and run; suggestions are never executed automatically."
       },
       "RoomConnectorCreate": {
         "properties": {
@@ -10801,6 +10802,17 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
           },
           "role": {
             "type": "string",
@@ -13485,7 +13497,7 @@
           "outcome"
         ],
         "title": "ServiceProbeResult",
-        "description": "The daily connectivity probe's latest verdict on a service.\n\nFrom ``Service.runtime_stats[\"last_health_check\"]``\n(``service_health_tasks.probe.stamp_health_check``). Only the verdict: the\nper-check ``gateway`` / ``upstream`` records hold request details and error\ntext that are not for the public page.\n\n``outcome``: ``healthy`` (passed), ``upstream_fault`` (the provider's\nservice failed the check) or ``platform_fault`` (the platform failed it,\nnot the provider; #866)."
+        "description": "The latest recorded connectivity verdict on a service.\n\nFrom ``Service.runtime_stats[\"last_health_check\"]``\n(``service_health_tasks.probe.stamp_health_check``). Only the verdict: the\nper-check ``gateway`` / ``upstream`` records hold request details and error\ntext that are not for the public page.\n\n``outcome``: ``healthy`` (passed), ``upstream_fault`` (the provider's\nservice failed the check) or ``platform_fault`` (the platform failed it,\nnot the provider; #866)."
       },
       "ServicePublic": {
         "properties": {
@@ -13720,30 +13732,6 @@
               }
             ]
           },
-          "ops_subscription_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ops Subscription Id"
-          },
-          "ops_customer_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ops Customer Id"
-          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -13814,6 +13802,18 @@
             ],
             "title": "Status",
             "description": "Service identity status as resolved by the last ingest."
+          },
+          "test_task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Task Id",
+            "description": "Output only. Task id of the activation tests this ingest queued (``--submit``), so a caller can wait for the platform's decision. Absent when no tests were queued: the upload was not submitted, the content was unchanged, or the revision was merged into the live service without tests."
           },
           "name": {
             "anyOf": [
@@ -14161,6 +14161,7 @@
           "content",
           "streaming",
           "compute",
+          "container",
           "proxy",
           "gateway",
           "mcp",

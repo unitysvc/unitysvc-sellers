@@ -114,8 +114,8 @@ def sync_detailed(
      Execute a code example or connectivity test (seller pre-submission check).
 
     This is the seller's **pre-submission dry-run** tool: it queues a
-    Celery task that runs the document's script against the platform's
-    ops_customer API key and records the run in ``document_test_result``
+    Celery task that runs the document's script with a short-lived key
+    of the seller's own account and records the run in ``document_test_result``
     for ``service_id`` — one of the seller's services carrying the document
     (documents are shared between a service and its revisions); default: the
     newest of them. It does
@@ -129,8 +129,8 @@ def sync_detailed(
     - Belong to a service owned by the current seller
     - Not be marked ``test.status == \"skip\"`` in meta
 
-    Test execution uses ``OPS_CUSTOMER_API_KEY`` for gateway access and
-    injects the gateway URL + key as environment variables into the script.
+    Test execution uses that key (a self-test of the seller's own service) for
+    gateway access and injects the gateway URL + key as environment variables into the script.
 
     The run records ``status`` (``success|task_failed|script_failed``),
     ``error``, ``exit_code`` and ``executed_at``; stdout, stderr, the masked
@@ -186,8 +186,8 @@ def sync(
      Execute a code example or connectivity test (seller pre-submission check).
 
     This is the seller's **pre-submission dry-run** tool: it queues a
-    Celery task that runs the document's script against the platform's
-    ops_customer API key and records the run in ``document_test_result``
+    Celery task that runs the document's script with a short-lived key
+    of the seller's own account and records the run in ``document_test_result``
     for ``service_id`` — one of the seller's services carrying the document
     (documents are shared between a service and its revisions); default: the
     newest of them. It does
@@ -201,8 +201,8 @@ def sync(
     - Belong to a service owned by the current seller
     - Not be marked ``test.status == \"skip\"`` in meta
 
-    Test execution uses ``OPS_CUSTOMER_API_KEY`` for gateway access and
-    injects the gateway URL + key as environment variables into the script.
+    Test execution uses that key (a self-test of the seller's own service) for
+    gateway access and injects the gateway URL + key as environment variables into the script.
 
     The run records ``status`` (``success|task_failed|script_failed``),
     ``error``, ``exit_code`` and ``executed_at``; stdout, stderr, the masked
@@ -253,8 +253,8 @@ async def asyncio_detailed(
      Execute a code example or connectivity test (seller pre-submission check).
 
     This is the seller's **pre-submission dry-run** tool: it queues a
-    Celery task that runs the document's script against the platform's
-    ops_customer API key and records the run in ``document_test_result``
+    Celery task that runs the document's script with a short-lived key
+    of the seller's own account and records the run in ``document_test_result``
     for ``service_id`` — one of the seller's services carrying the document
     (documents are shared between a service and its revisions); default: the
     newest of them. It does
@@ -268,8 +268,8 @@ async def asyncio_detailed(
     - Belong to a service owned by the current seller
     - Not be marked ``test.status == \"skip\"`` in meta
 
-    Test execution uses ``OPS_CUSTOMER_API_KEY`` for gateway access and
-    injects the gateway URL + key as environment variables into the script.
+    Test execution uses that key (a self-test of the seller's own service) for
+    gateway access and injects the gateway URL + key as environment variables into the script.
 
     The run records ``status`` (``success|task_failed|script_failed``),
     ``error``, ``exit_code`` and ``executed_at``; stdout, stderr, the masked
@@ -323,8 +323,8 @@ async def asyncio(
      Execute a code example or connectivity test (seller pre-submission check).
 
     This is the seller's **pre-submission dry-run** tool: it queues a
-    Celery task that runs the document's script against the platform's
-    ops_customer API key and records the run in ``document_test_result``
+    Celery task that runs the document's script with a short-lived key
+    of the seller's own account and records the run in ``document_test_result``
     for ``service_id`` — one of the seller's services carrying the document
     (documents are shared between a service and its revisions); default: the
     newest of them. It does
@@ -338,8 +338,8 @@ async def asyncio(
     - Belong to a service owned by the current seller
     - Not be marked ``test.status == \"skip\"`` in meta
 
-    Test execution uses ``OPS_CUSTOMER_API_KEY`` for gateway access and
-    injects the gateway URL + key as environment variables into the script.
+    Test execution uses that key (a self-test of the seller's own service) for
+    gateway access and injects the gateway URL + key as environment variables into the script.
 
     The run records ``status`` (``success|task_failed|script_failed``),
     ``error``, ``exit_code`` and ``executed_at``; stdout, stderr, the masked

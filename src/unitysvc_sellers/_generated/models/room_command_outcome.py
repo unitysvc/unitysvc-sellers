@@ -15,10 +15,10 @@ T = TypeVar("T", bound="RoomCommandOutcome")
 
 @_attrs_define
 class RoomCommandOutcome:
-    """What a ``!`` first line did (#2904). The line and its answer are
-    private to the sender for every outcome, including malformed or unknown
-    commands. A syntax error may include an AI suggestion to copy and run;
-    suggestions are never executed automatically.
+    """What a ``!`` first line did (#2904). The line is private to the sender,
+    and so is the answer, except the confirmation of a ``!credit`` or
+    ``!refund``, which the whole room sees. A syntax error may include an AI
+    suggestion to copy and run; suggestions are never executed automatically.
 
     """
 

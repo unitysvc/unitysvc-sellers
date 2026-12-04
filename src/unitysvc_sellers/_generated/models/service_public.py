@@ -86,8 +86,6 @@ class ServicePublic:
     last_health_check: None | ServicePublicLastHealthCheckType0 | Unset = UNSET
     performance: CatalogServicePerformance | None | Unset = UNSET
     last_probe: None | ServiceProbeResult | Unset = UNSET
-    ops_subscription_id: None | Unset | UUID = UNSET
-    ops_customer_id: None | Unset | UUID = UNSET
     updated_at: datetime.datetime | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -240,22 +238,6 @@ class ServicePublic:
         else:
             last_probe = self.last_probe
 
-        ops_subscription_id: None | str | Unset
-        if isinstance(self.ops_subscription_id, Unset):
-            ops_subscription_id = UNSET
-        elif isinstance(self.ops_subscription_id, UUID):
-            ops_subscription_id = str(self.ops_subscription_id)
-        else:
-            ops_subscription_id = self.ops_subscription_id
-
-        ops_customer_id: None | str | Unset
-        if isinstance(self.ops_customer_id, Unset):
-            ops_customer_id = UNSET
-        elif isinstance(self.ops_customer_id, UUID):
-            ops_customer_id = str(self.ops_customer_id)
-        else:
-            ops_customer_id = self.ops_customer_id
-
         updated_at: None | str | Unset
         if isinstance(self.updated_at, Unset):
             updated_at = UNSET
@@ -317,10 +299,6 @@ class ServicePublic:
             field_dict["performance"] = performance
         if last_probe is not UNSET:
             field_dict["last_probe"] = last_probe
-        if ops_subscription_id is not UNSET:
-            field_dict["ops_subscription_id"] = ops_subscription_id
-        if ops_customer_id is not UNSET:
-            field_dict["ops_customer_id"] = ops_customer_id
         if updated_at is not UNSET:
             field_dict["updated_at"] = updated_at
 
@@ -582,40 +560,6 @@ class ServicePublic:
 
         last_probe = _parse_last_probe(d.pop("last_probe", UNSET))
 
-        def _parse_ops_subscription_id(data: object) -> None | Unset | UUID:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            try:
-                if not isinstance(data, str):
-                    raise TypeError()
-                ops_subscription_id_type_0 = UUID(data)
-
-                return ops_subscription_id_type_0
-            except (TypeError, ValueError, AttributeError, KeyError):
-                pass
-            return cast(None | Unset | UUID, data)
-
-        ops_subscription_id = _parse_ops_subscription_id(d.pop("ops_subscription_id", UNSET))
-
-        def _parse_ops_customer_id(data: object) -> None | Unset | UUID:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            try:
-                if not isinstance(data, str):
-                    raise TypeError()
-                ops_customer_id_type_0 = UUID(data)
-
-                return ops_customer_id_type_0
-            except (TypeError, ValueError, AttributeError, KeyError):
-                pass
-            return cast(None | Unset | UUID, data)
-
-        ops_customer_id = _parse_ops_customer_id(d.pop("ops_customer_id", UNSET))
-
         def _parse_updated_at(data: object) -> datetime.datetime | None | Unset:
             if data is None:
                 return data
@@ -661,8 +605,6 @@ class ServicePublic:
             last_health_check=last_health_check,
             performance=performance,
             last_probe=last_probe,
-            ops_subscription_id=ops_subscription_id,
-            ops_customer_id=ops_customer_id,
             updated_at=updated_at,
         )
 
