@@ -149,7 +149,7 @@ One or more named **channels**. A channel's *contents* decide its type, which is
 | --- | --- | --- | --- | --- |
 | **B.1 your credential** | `unbound` | `access_method` (`http`, `http` + `storage_type: "s3"`, `smtp`), the upstream address, `api_key` / `secret_key` / `password` as `${ secrets.NAME }`, `routing_key`, `rate_limit_refs` | Nothing; they call with their key | No |
 | **B.2 the customer's secret** | `secret_bound` | The same, with `${ customer_secrets.NAME }` for the key, the endpoint, or both | A stored secret: their own provider key or webhook | No |
-| **B.3 per-enrollment parameters** | `enrollable` | `params.schema` (JSON Schema), templates reading `{{ params.* }}` or `{{ enrollment.code }}`, `${ customer_secrets.{{ params.X }} ?? }` for a customer-named secret | Parameters at enrollment: a region, a target, their own endpoint (BYOE) | No |
+| **B.3 per-enrollment parameters** | `enrollable` | `params.schema` (JSON Schema), templates reading `{{ params.* }}` or `{{ enrollment.code }}`, a [secret parameter](../file-schemas.md#secret-parameters) (`"writeOnly": true`) for a key the customer enters | Parameters at enrollment: a region, a target, their own endpoint (BYOE) | No |
 | **B.4 access to the customer's Me** | `me_bound` | `customer_access_requests`: one entry per surface with `object` (`service:notify`, `service:email`, `service:ai`, `service:storage`, `service:bill`, `service:me` with `profile=` / `intents=` / `preferences=` options, `service:log`, `resource:room`), `permissions`, `options`, `limits`, `required`, `justification`. Optionally `params.schema` and `invoke` (`input_schema`, `min_interval_seconds`, `expected_latency`) | Itemized approval before enrolling; a leased key with exactly those grants | Yes, within what they approved. `service:bill` is how you charge |
 | **B.5 your own channel** | `external` | `type: "external"`, `url`, `description` | Nothing at UnitySVC | No; nothing is routed, the site is probed daily |
 | **B.6 a container** (proposed) | container | `access_method: "container"`, `spec` (the Compose document), `resources` (`cpu`, `memory`, `ephemeral_disk`), `entries` (`name`, `service`, `port`, `auth`, `path`); one channel per tier; optional B.4 requests for what the instance may use | A tier choice at enrollment | Only through B.4 requests |
@@ -399,8 +399,8 @@ The customer enrolls with parameters and calls their own `/e/<code>` endpoint. Y
 
 | Section | Required | What to put | Why |
 | --- | --- | --- | --- |
-| channel `params.schema` | yes | JSON Schema of what the customer fills in: a region, a target URL, a project id. Secret *names* go in parameters, values never | What the enrollment dialog asks. A channel that reads `{{ params.* }}` is `enrollable` |
-| channel `base_url` / `api_key` | yes | Templated: `https://app.acme.example/t/{{ enrollment.code }}` or `{{ params.base_url }}`; `${ customer_secrets.{{ params.key_secret }} ?? }` for a customer-supplied key | Per-tenant routing; `?? ` makes the secret optional |
+| channel `params.schema` | yes | JSON Schema of what the customer fills in: a region, a target URL, a project id. A credential is a parameter marked `"writeOnly": true`: the customer enters the value and the platform keeps it as a secret, never in the enrollment | What the enrollment dialog asks. A channel that reads `{{ params.* }}` is `enrollable` |
+| channel `base_url` / `api_key` | yes | Templated: `https://app.acme.example/t/{{ enrollment.code }}` or `{{ params.base_url }}`; `{{ params.api_key }}` with `api_key` a secret parameter for a customer-supplied key | Per-tenant routing; leave the parameter out of `required` to make the key optional |
 | `user_access_interfaces` | yes | `${API_GATEWAY_BASE_URL}/e/{{ enrollment.code }}` | Each customer's own address |
 | `service_options.enrollment` | recommended | `limit_per_customer`: how many configurations one account may hold | Several targets per customer, or exactly one |
 | `service_options.ops_testing_parameters` | yes when params are required | Values the platform uses to enroll its test account | Otherwise the daily test cannot run |
@@ -464,15 +464,16 @@ The customer runs the upstream and brings the key, so the channel is B.3 with `{
 ```json
 // BYOE recipe: the customer's own Ollama, free
 "own_instance": { "access_method": "http", "base_url": "{{ params.base_url }}",
-                  "api_key": "${ customer_secrets.{{ params.api_key_secret }} ?? }",
+                  "api_key": "{{ params.api_key }}",
                   "params": { "schema": { "type": "object", "required": ["base_url"], "properties": {
                     "base_url": { "type": "string", "description": "Your Ollama endpoint" },
-                    "api_key_secret": { "type": "string", "default": "OLLAMA_API_KEY", "description": "Name of the secret holding your instance's key, if any" } } } } }
+                    "api_key": { "type": "string", "format": "password", "writeOnly": true, "default": "", "description": "Your instance's key, if any. Kept as a secret" } } },
+                              "testing_defaults": { "base_url": "https://mock.unitysvc.dev/ollama", "api_key": "${ customer_secrets.OLLAMA_API_KEY ?? }" } } }
 "list_price": { "type": "constant", "price": "0", "description": "Free | you run the server" }
 "payout_price": { "type": "constant", "price": "0" }
 ```
 
-The `description` must say what the customer's server has to expose. `ops_testing_parameters` should point at a server the platform can reach, or the daily test cannot run.
+The `description` must say what the customer's server has to expose. `params.testing_defaults` should point at a server the platform can reach, or the daily test cannot run.
 
 ### 5.4 T4. Hosted app on unitysvc.app
 

@@ -458,17 +458,18 @@ One offering may expose several channels; the gateway picks one per request (by 
 
 Orthogonal to channels are **user access interfaces** (`user_access_interfaces`, the canonical downstream address customers connect to). Conventions: name the single static-URL interface **`canonical`** (`${API_GATEWAY_BASE_URL}/{% raw %}{{ service_name }}{% endraw %}`) — don't invent a per-service name; and do **not** declare an `enrollment` interface — the validator refuses per-enrollment interfaces, the platform's `/e/<code>` already reaches enrollments and binds their params, and the service stays enrollment-required via the `plus` channel's required `params`. A channel is *how a request is fulfilled & billed* (gated by secrets); an interface is *how you connect* — they pair freely, not as a matrix.
 
-### Three shapes a reference can take
+### Four shapes a reference can take
 
 ```text
 ${ customer_secrets.<NAME> }              ← literal customer-secret reference
-${ customer_secrets.{{ params.<X> }} }    ← per-enrollment customer-secret reference (-plus services)
-{{ params.<X> }}                          ← direct enrollment parameter (no secret indirection)
+{{ params.<X> }}  with X "writeOnly": true ← per-enrollment secret parameter (-plus services)
+{{ params.<X> }}                          ← direct enrollment parameter (no secret)
+${ customer_secrets.{{ params.<X> }} }    ← OLDER per-enrollment form: the parameter is a secret's NAME
 ```
 
-The first is for **fixed-name secrets** every customer of the service supplies under the same name (e.g. `HTTP_RELAY_BASE_URL` on the free single variant). The second is the multi-enrollment indirection: the customer names the secret at enrollment time via the `<X>_secret` parameter, value resolved at request time. The third is for **non-sensitive operational config** — a URL, port, hostname, flag — that doesn't need to live in the secrets store.
+The first is for **fixed-name secrets** every customer of the service supplies under the same name (e.g. `HTTP_RELAY_BASE_URL` on the free single variant). The second is the per-enrollment credential: the customer pastes the value at enrollment (or picks one of their secrets), the platform keeps it as a customer secret and the enrollment stores only a `${ customer_secrets.… }` reference. The third is for **non-sensitive operational config** — a URL, port, hostname, flag — that doesn't need to live in the secrets store. The fourth is how per-enrollment credentials were written before secret parameters: the customer creates a secret first and enters its name as `<X>_secret`. It still works; do not write it in new channels, and **never convert an existing `<X>_secret` parameter in place** — its enrollments hold a secret *name*, which a converted channel would send upstream as the credential. Add the secret parameter under a new name instead.
 
-**Decision rule:** anything sensitive (password, API key, bearer token) goes through `customer_secrets`. Anything operational (host, port, tls flag, plain destination URL) is a direct parameter with a default. Don't put a URL behind `customer_secrets` just because someone wanted "the same indirection for everything" — that's how an op URL ends up needing a seller-secret seed at upload time when a literal param would suffice.
+**Decision rule:** anything sensitive (password, API key, bearer token) is a fixed `customer_secrets` reference or a `"writeOnly": true` parameter, never a plain parameter. Anything operational (host, port, tls flag, plain destination URL) is a direct parameter with a default. Don't put a URL behind `customer_secrets` just because someone wanted "the same indirection for everything" — that's how an op URL ends up needing a seller-secret seed at upload time when a literal param would suffice.
 
 ### Every `${ customer_secrets.<NAME> }` needs a same-named seller secret on the platform
 
@@ -493,7 +494,7 @@ It resolves to the right host in each context because, for the synthetic **ops_c
 - **Gateway-side tests** — the ops_customer hasn't set it either, so the gateway falls back to **your** seller secret. Seed it to the mock: `usvc seller secrets set <SVC>_BASE_URL --value https://mock.unitysvc.dev/<svc>/...`. Only ops-customer (test) traffic resolves to the mock; production customers are untouched.
 - **Local upstream tests** — the runner reads `<SVC>_BASE_URL` from the environment; export it to the mock host.
 
-This is the **one** justified exception to the "operational URLs are direct params, not `customer_secrets`" rule above (§ *Three shapes a reference can take*): the indirection is precisely what buys the ops-customer→seller-secret fallback, so *you* own the mock/real switch from your seller-secrets store and never touch the service definition to test it. Do **not** use a seller-scope `${ secrets.X }` reference for the host — a seller secret is global, so a mock value would route *production* traffic to the mock too.
+This is the **one** justified exception to the "operational URLs are direct params, not `customer_secrets`" rule above (§ *Four shapes a reference can take*): the indirection is precisely what buys the ops-customer→seller-secret fallback, so *you* own the mock/real switch from your seller-secrets store and never touch the service definition to test it. Do **not** use a seller-scope `${ secrets.X }` reference for the host — a seller secret is global, so a mock value would route *production* traffic to the mock too.
 
 ### Namespace your customer-secret names
 
@@ -514,7 +515,7 @@ Since unitysvc-core 0.3.0 a listing declares **no** parameters. Each channel tha
   "access_method": "smtp",
   "host": "{{ params.host }}",
   "port": "{{ params.port }}",
-  "password": "${ customer_secrets.{{ params.password_secret }} }",
+  "password": "{{ params.password }}",
   "params": {
     "schema":           { "type": "object", "properties": { … }, "required": [ … ] },
     "ui_schema":        { … },
@@ -523,44 +524,48 @@ Since unitysvc-core 0.3.0 a listing declares **no** parameters. Each channel tha
 }
 ```
 
+A credential parameter is marked `"type": "string", "writeOnly": true` in `schema` (add `"format": "password"` to mask the input; `format` alone does **not** keep it as a secret). An `api_key` that reads `{{ params.X }}` is refused unless `X` is marked this way on the same channel (unitysvc-core ≥ 0.3.22); `password`, `secret_key` and transformer headers are not checked, so mark them yourself. On a `container` channel the customer must enter the value (picking an existing secret is refused), and it reaches the instance as a Kubernetes Secret. Full rules: `docs/file-schemas.md` § *Secret parameters*.
+
 Rules (`specs validate` and backend ingest): a channel reading `{{ params.* }}` must declare `params`; it may read only params its `schema` declares; every **required** param needs a value in `testing_defaults` (a schema `default` does not count); every required param must be read by that channel or by document content (another channel's use doesn't count). Numeric/boolean connection fields accept template strings (`"port": "{{ params.port }}"`).
 
 Migrating an old spec: listing `user_parameters_schema` → channel `params.schema`; `user_parameters_ui_schema` → `params.ui_schema`; `service_options.ops_testing_parameters` → `params.testing_defaults` — on **each** channel that reads them. See `docs/file-schemas.md` § *Migrating to unitysvc-core 0.3.0*.
 
-### `params.testing_defaults` shape — literals, not template refs
+### `params.testing_defaults` shape — literals, except secret parameters
 
-For `-plus` (multi-enrollment) services, the channel's `params.testing_defaults` defines the synthetic enrollment the platform uses for gateway tests (and `specs run-tests` uses locally). The values are **literals** — what the platform plugs in directly — except for one special case:
+For `-plus` (multi-enrollment) services, the channel's `params.testing_defaults` defines the synthetic enrollment the platform uses for gateway tests (and `specs run-tests` uses locally). The values are **literals** — what the platform plugs in directly — except for a secret parameter:
 
 ```json
 "testing_defaults": {
-  "host":            "mailpit.svcmarket.com",
-  "port":            1025,
-  "username":        "",
-  "tls":             false,
-  "password_secret": "SMTP_RELAY_PASSWORD"     ← ONLY this names a seller secret
+  "host":     "mailpit.svcmarket.com",
+  "port":     1025,
+  "username": "",
+  "tls":      false,
+  "password": "${ customer_secrets.SMTP_RELAY_PASSWORD ?? }"     ← ONLY a secret parameter is a reference
 }
 ```
 
-- All non-`_secret` keys are **literal values** of the right type (string / int / bool). Do **not** wrap them in `${ customer_secrets.X }` — that's the wrong primitive, even though the platform may resolve it at upload time by accident.
-- Keys ending in `_secret` (`password_secret`, `api_key_secret`) name a seller secret. The platform looks up the value at test time. Default them to the corresponding non-plus service's literal secret name (e.g. `SMTP_RELAY_PASSWORD`, `HTTP_RELAY_API_KEY`).
+- Ordinary keys are **literal values** of the right type (string / int / bool). Do **not** wrap them in `${ customer_secrets.X }` — a parameter that is not `writeOnly` may hold no secret reference.
+- A secret parameter's test value is written the way a customer's stored value looks: `${ customer_secrets.NAME }`. The platform's test enrollment owns no customer secrets, so your **seller** secret `NAME` stands in. Use the corresponding non-plus service's secret name (e.g. `SMTP_RELAY_PASSWORD`, `HTTP_RELAY_API_KEY`), and add `?? ` when the credential is optional. Never `${ secrets.X }`: a parameter may not name a seller secret.
+- An older `*_secret` parameter (`password_secret`, `api_key_secret`) takes the bare secret **name** (`"password_secret": "SMTP_RELAY_PASSWORD"`).
 
 ### `-plus` `params.schema` defaults
 
 Same convention in the customer-facing parameter schema (a property's `default` pre-fills the enrollment form):
 
 - Non-secret params (`host`, `port`, `username`, `tls`, `base_url`) get **direct literal defaults** of the right type.
-- `*_secret` params **default to the non-plus literal secret name**. This makes an empty-params enrollment work out of the box against the seller-seeded fixture, and the seed-secrets grep over the non-plus offering picks the name up transparently — no per-enrollment fix-up needed for the common case.
+- A secret parameter gets `"default": ""` and stays out of `required` when the upstream may need no credential; otherwise list it in `required` with no default. Say in its `description` that it is kept as a secret and not shown again.
 
 ```json
 "schema": {
   "type": "object",
   "required": [],
   "properties": {
-    "host":            { "type": "string",  "default": "mailpit.svcmarket.com" },
-    "port":            { "type": "integer", "default": 1025 },
-    "tls":             { "type": "boolean", "default": false },
-    "username":        { "type": "string",  "default": "" },
-    "password_secret": { "type": "string",  "default": "SMTP_RELAY_PASSWORD" }
+    "host":     { "type": "string",  "default": "mailpit.svcmarket.com" },
+    "port":     { "type": "integer", "default": 1025 },
+    "tls":      { "type": "boolean", "default": false },
+    "username": { "type": "string",  "default": "" },
+    "password": { "type": "string",  "default": "", "format": "password", "writeOnly": true,
+                  "description": "SMTP password. Paste it or pick one of your secrets; it is kept as a secret and not shown again." }
   }
 }
 ```

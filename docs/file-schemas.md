@@ -474,7 +474,8 @@ On a channel or server, `api_key` is either a credential reference or a **dispos
 | --- | --- |
 | `${ secrets.NAME }` | The seller's credential (a managed channel) |
 | `${ customer_secrets.NAME }`, `${ customer_secrets.NAME ?? default }` | The customer's credential (BYOK), optionally with a fallback |
-| `${ customer_secrets.{{ params.X }} }` | A customer credential whose secret name the customer gives at enrollment as parameter `X` |
+| `{{ params.X }}` | A customer credential the customer enters at enrollment. `X` must be a [secret parameter](#secret-parameters) of this channel (`"writeOnly": true`); any other parameter is refused |
+| `${ customer_secrets.{{ params.X }} }` | A customer credential whose secret **name** the customer gives as parameter `X`: the older form: the customer creates a secret first and enters its **name**. Still valid; use a secret parameter for new channels |
 | `""` or `"__strip__"` | Strip the header that carries svcpass; send no credential |
 | `"__forward__"` | Forward svcpass verbatim. Only to a trusted platform host: `base_url` must have a literal host that is `svcpass.com`, `unitysvc.com`, or a subdomain of either; a templated, missing or external host is refused |
 | `"__sigv4__"` | Strip the client credential and re-sign the finalized request with AWS SigV4. Requires non-empty `access_key`, `secret_key` and `sigv4_service` (usually secret references); `session_token` is optional and `region` defaults to `us-east-1` |
@@ -545,7 +546,7 @@ Any string in a channel or server may be a template. The platform renders it **p
 | `${ secrets.X }` | The seller's secret `X` |
 | `${ customer_secrets.X }` | The customer's secret `X` |
 | `${ customer_secrets.X ?? default }` | The customer's secret `X`, or `default` when they have none |
-| `${ customer_secrets.{{ params.X }} }` | The customer's secret named by parameter `X` |
+| `${ customer_secrets.{{ params.X }} }` | The customer's secret named by parameter `X` (the older form; see [Secret parameters](#secret-parameters)) |
 
 Because any connection field may be a template, the numeric and boolean connection fields (`port`, `smtp_port`, `max_message_bytes`, `tls`, `smtp_tls`, `tls_verify`) also accept strings, such as `"port": "{{ params.port }}"`.
 
@@ -621,25 +622,27 @@ Other keys that older docs or specs used, such as `ops_rate_limit_refs` and `dep
   },
   "plus": {
     "base_url": "{{ params.base_url }}",
-    "api_key": "${ customer_secrets.{{ params.api_key_secret }} }",
+    "api_key": "{{ params.api_key }}",
     "params": {
       "schema": {
         "type": "object",
         "properties": {
           "base_url": { "type": "string", "title": "Upstream URL" },
-          "api_key_secret": { "type": "string", "title": "Secret holding your API key", "default": "HTTP_RELAY_API_KEY" }
+          "api_key": { "type": "string", "title": "API key", "format": "password", "writeOnly": true, "default": "" }
         },
-        "required": ["base_url", "api_key_secret"]
+        "required": ["base_url"]
       },
       "ui_schema": { "base_url": { "ui:placeholder": "https://api.example.com" } },
       "testing_defaults": {
         "base_url": "https://mock.unitysvc.dev/http",
-        "api_key_secret": "HTTP_RELAY_API_KEY"
+        "api_key": "${ customer_secrets.HTTP_RELAY_API_KEY ?? }"
       }
     }
   }
 }
 ```
+
+`api_key` is a [secret parameter](#secret-parameters): the customer pastes the key when enrolling and the platform keeps it as a secret.
 
 **An SMTP relay.**
 
@@ -1002,9 +1005,53 @@ Since `unitysvc-core` 0.3.0 (unitysvc/unitysvc#2726), **each channel declares th
 | `ui_schema` | object | Form hints (an rjsf `uiSchema`): `ui:widget`, `ui:placeholder`, `ui:help`, `ui:order`, … |
 | `testing_defaults` | object | The values the platform tests the channel with. Every required parameter needs one. |
 
-No other key is accepted in `params`. `testing_defaults` is what the platform's test enrollment uses for gateway tests and what `usvc seller specs run-tests` renders the channel's `{{ params.X }}` with locally; `specs validate` also renders `${ customer_secrets.{{ params.X }} }` with it, so the result must be a valid secret name. A `testing_defaults.api_key` must be a secret reference.
+No other key is accepted in `params`. `testing_defaults` is what the platform's test enrollment uses for gateway tests and what `usvc seller specs run-tests` renders the channel's `{{ params.X }}` with locally; `specs validate` also renders `${ customer_secrets.{{ params.X }} }` with it, so the result must be a valid secret name. A `testing_defaults.api_key` must be a secret reference, also when `api_key` is a [secret parameter](#secret-parameters).
 
 The channel's templates read a parameter as `{{ params.NAME }}` (see [Templates in channel values](#templates-in-channel-values)). A customer reaches their enrollment at `/e/<CODE>` on the API gateway; the listing never declares that address (see [Canonical user access interfaces](#canonical-user-access-interfaces)).
+
+### Secret parameters
+
+A parameter whose value is a credential (an API key, a password, a token) is marked `"writeOnly": true` in `params.schema`. The channel reads it like any other parameter, as `{{ params.NAME }}`, and the customer enters the **value** when enrolling:
+
+```json
+"plus": {
+  "base_url": "{{ params.base_url }}",
+  "api_key": "{{ params.api_key }}",
+  "params": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "base_url": { "type": "string", "title": "Upstream URL" },
+        "api_key": { "type": "string", "title": "API key", "format": "password", "writeOnly": true }
+      },
+      "required": ["base_url", "api_key"]
+    },
+    "testing_defaults": {
+      "base_url": "https://mock.unitysvc.dev/http",
+      "api_key": "${ customer_secrets.HTTP_RELAY_API_KEY }"
+    }
+  }
+}
+```
+
+What the platform does with it:
+
+- **The value is never stored in the enrollment.** A pasted value is saved as a customer secret that belongs to that enrollment, and the enrollment's parameter holds a `${ customer_secrets.NAME }` reference to it. The gateway resolves the reference per request, as it does for any customer secret.
+- **The customer may pick one of their own secrets instead** of pasting, on a gateway channel (`http`, `smtp`, S3). The enrollment then refers to that secret, so one secret can serve several enrollments and be rotated in one place.
+- **It is not shown again.** The enrollment shows the parameter as a mask. Entering a new value replaces the secret; cancelling the enrollment removes it. A secret the customer picked is never removed.
+- **On a `container` channel** the value reaches the instance as a Kubernetes Secret, not as a plain environment value, and it may be part of a longer value (`"Bearer {{ params.API_KEY }}"`). Here the customer must enter the value: picking an existing secret is refused. A new value restarts the instance with it.
+
+Rules:
+
+| Rule | Detail |
+| --- | --- |
+| The mark is `"writeOnly": true` on a top-level `"type": "string"` property | `"format": "password"` alone only masks the input; the value is then stored as entered. Use both to get a masked input that is kept as a secret |
+| An `api_key` that reads `{{ params.X }}` requires `X` to be a secret parameter of the same channel | Otherwise `specs validate` refuses the channel and says what to add. Needs `unitysvc-core` 0.3.22 or later. Other fields (`password`, `secret_key`, a header in `request_transformer`) are not checked this way: mark them yourself |
+| The test value is written like a customer's value | In `testing_defaults`, give a secret parameter `${ customer_secrets.NAME }`: the platform's tests have no customer secrets, so your **seller** secret `NAME` stands in, as for any `${ customer_secrets.NAME }`. Add `?? ` when the key is optional. A literal test value also works, except for `api_key` |
+| A parameter never names a seller secret | `${ secrets.X }` in a parameter value is refused when a customer saves it, and by the gateway |
+| `pattern`, `minLength` and the like apply to the value the customer enters | They are not applied to the stored reference |
+
+**Converting a channel that uses `${ customer_secrets.{{ params.X }} }`.** That form stays valid, and its enrollments keep storing a secret name. Do not change such a parameter in place: existing enrollments hold a name such as `MY_KEY`, which a converted channel would send upstream as the key itself. Add the secret parameter under a **new** name (`api_key` beside the old `api_key_secret`), or keep the old form.
 
 ### Rules
 
@@ -1160,7 +1207,8 @@ references**, and the **namespace declares who owns the secret**:
 |-----------|-------|-----------|----------|
 | `${ secrets.NAME }` | **Seller** | the seller's secret store | Managed services (seller pays the upstream) |
 | `${ customer_secrets.NAME }` | **Customer** | the customer's secret store | BYOK (customer brings their own key) |
-| `${ customer_secrets.{{ params.X }} }` | **Customer** | the customer's secret store | BYOE (key name given per enrollment as parameter `X`) |
+| `{{ params.X }}`, with `X` a [secret parameter](#secret-parameters) | **Customer** | a customer secret the platform creates for the enrollment (or one the customer picks) | A key the customer enters per enrollment (BYOE) |
+| `${ customer_secrets.{{ params.X }} }` | **Customer** | the customer's secret store | The older per-enrollment form: the customer enters the secret's name as parameter `X` |
 
 A reference is valid in any channel or server string, typically
 `upstream_access_config.<channel>.api_key` (the upstream call), but also

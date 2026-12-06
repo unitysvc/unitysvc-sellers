@@ -133,7 +133,7 @@ channel key; it is refused.)
 
 ### BYOE (Bring Your Own Endpoint)
 
-A **BYOE channel** uses the customer's key *and* a customer-templated `base_url`, so the customer provides the URL of their own service instance (e.g., self-hosted Ollama). Enrollment required. The channel declares the [enrollment parameters](file-schemas.md#enrollment-parameters) it reads, and the key name is supplied per enrollment via Jinja indirection inside the `customer_secrets` namespace:
+A **BYOE channel** uses the customer's key *and* a customer-templated `base_url`, so the customer provides the URL of their own service instance (e.g., self-hosted Ollama). Enrollment required. The channel declares the [enrollment parameters](file-schemas.md#enrollment-parameters) it reads, and the key is a [secret parameter](file-schemas.md#secret-parameters): the customer pastes it when enrolling, and the platform keeps it as a secret:
 
 ```json
 // specs/ollama/byoe/offering.json — templates resolve from enrollment parameters
@@ -141,19 +141,19 @@ A **BYOE channel** uses the customer's key *and* a customer-templated `base_url`
     "upstream_access_config": {
         "byoe": {
             "base_url": "{{ params.base_url }}",
-            "api_key": "${ customer_secrets.{{ params.api_key_secret }} }",
+            "api_key": "{{ params.api_key }}",
             "params": {
                 "schema": {
                     "type": "object",
                     "properties": {
                         "base_url": { "type": "string", "title": "Your Ollama URL" },
-                        "api_key_secret": { "type": "string", "title": "Secret holding your API key" }
+                        "api_key": { "type": "string", "title": "API key", "format": "password", "writeOnly": true }
                     },
-                    "required": ["base_url", "api_key_secret"]
+                    "required": ["base_url", "api_key"]
                 },
                 "testing_defaults": {
                     "base_url": "https://mock.unitysvc.dev/ollama",
-                    "api_key_secret": "OLLAMA_API_KEY"
+                    "api_key": "${ customer_secrets.OLLAMA_API_KEY }"
                 }
             }
         }
@@ -162,8 +162,10 @@ A **BYOE channel** uses the customer's key *and* a customer-templated `base_url`
 ```
 
 Two-phase resolution:
-1. **Jinja rendering** (enrollment parameters): `{{ params.base_url }}` → `http://my-server:11434`, `{{ params.api_key_secret }}` → `MY_KEY`
-2. **Secret resolution**: `${ customer_secrets.MY_KEY }` → the actual key value from the customer's secret store
+1. **Jinja rendering** (enrollment parameters): `{{ params.base_url }}` → `http://my-server:11434`, `{{ params.api_key }}` → the `${ customer_secrets.NAME }` reference the enrollment stores for the pasted key
+2. **Secret resolution**: `${ customer_secrets.NAME }` → the actual key value from the customer's secret store
+
+The older form, `"api_key": "${ customer_secrets.{{ params.api_key_secret }} }"`, where the customer creates a secret first and enters its name, is still valid. Do not convert an existing parameter in place; see [Secret parameters](file-schemas.md#secret-parameters).
 
 ### Multi-channel services
 
@@ -270,7 +272,7 @@ See [file-schemas.md](file-schemas.md#jinja2-template-values) for the full templ
 
 | Aspect | Managed | BYOK | BYOE | Recurrent | Subscription |
 |--------|---------|------|------|-----------|-------------|
-| **api_key reference** | `${ secrets.X }` (seller) | `${ customer_secrets.X }` (customer) | `${ customer_secrets.{{ params.X }} }` | Same as base | Same as base |
+| **api_key reference** | `${ secrets.X }` (seller) | `${ customer_secrets.X }` (customer) | `{{ params.X }}`, a secret parameter | Same as base | Same as base |
 | **upstream base_url** | Static URL | Static URL | `{{ params.base_url }}` | Same as base | Same as base |
 | **Enrollment?** | No | No | Yes | Yes | Yes |
 | **Customer provides** | Nothing | API key | Endpoint URL | Schedule | Nothing |
