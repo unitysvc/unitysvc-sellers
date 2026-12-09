@@ -452,6 +452,7 @@ Unknown server fields are refused, as on the channel.
 | `api_key` | string | The upstream credential: a secret reference, or one of the dispositions `""`, `"__strip__"`, `"__forward__"`, `"__sigv4__"` (see [api_key values](#api_key-values)) |
 | `routing_key` | object | Values the gateway routes on, e.g. `{"model": "gpt-4o"}` |
 | `upstream_format` | string | The request format the upstream speaks |
+| `read_timeout_ms` | integer or string | How long the gateway waits on this server for response bytes, in milliseconds (default `300000`, capped at `600000`). A non-streaming call that sends nothing until it finishes, such as a reasoning model's completion, needs it long; a notification relay should set it short so the caller, or a facade failover, is not left waiting. A channel may set it as a default for its servers. A stream is bounded per chunk, not per response |
 | `request_transformer` | object | How the gateway rewrites a request before sending it upstream (see [request_transformer](#request_transformer)) |
 | `access_key`, `secret_key`, `session_token`, `region` | string | AWS SigV4 signing credentials, used with `api_key: "__sigv4__"` |
 | `sigv4_service` | string | AWS service name in the SigV4 credential scope, e.g. `"bedrock"` |
