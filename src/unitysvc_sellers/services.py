@@ -49,9 +49,7 @@ if TYPE_CHECKING:
 class RunTestsIfaceResult:
     """One per (document × interface) row from a diagnostic run.
 
-    Mirrors the dict shape returned by the backend's
-    ``run_service_diagnostic`` celery task (see
-    ``backend/app/workers/service_health_tasks.py``).  Fields are
+    Mirrors the row the platform's diagnostic run returns.  Fields are
     optional because the task payload omits them on success rows
     (stdout/stderr are stripped) and on skipped rows.
     """
@@ -105,7 +103,7 @@ class RunTestsLinkResult:
 class RunTestsResult:
     """Result of a server-side ``services.run_tests`` call.
 
-    Wraps the celery task payload from ``run_service_diagnostic`` plus
+    Wraps the task payload of a diagnostic run plus
     the ``task_id`` we polled, so consumers don't need to know about
     the underlying task surface.
 
@@ -166,7 +164,7 @@ def _parse_run_tests_payload(task_id: str, payload: dict[str, Any]) -> RunTestsR
     """Coerce the task-status dict from ``/tasks/{id}`` into a typed result.
 
     The backend's diagnostic task returns its summary in
-    ``payload["result"]`` when the task succeeded.  When the celery
+    ``payload["result"]`` when the task succeeded.  When the
     task itself errored (status="failed"), there's no ``result`` —
     surface a minimal RunTestsResult with status="error" so callers
     can render the failure without crashing on missing keys.
@@ -587,9 +585,8 @@ class Services:
         """Queue a server-side diagnostic and block until it completes.
 
         Calls ``POST /v1/seller/services/{id}/run-tests`` to queue a
-        ``run_service_diagnostic`` celery task on the backend, then
-        polls ``GET /v1/seller/tasks/{task_id}`` until the task reaches
-        a terminal state.  Returns the parsed task payload as a
+        diagnostic run, then polls ``GET /v1/seller/tasks/{task_id}``
+        until the task reaches a terminal state.  Returns the parsed task payload as a
         :class:`RunTestsResult`.
 
         The diagnostic runs every executable document (connectivity

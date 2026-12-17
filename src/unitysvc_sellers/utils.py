@@ -563,7 +563,7 @@ def execute_script_content(
     """Execute script content and return results.
 
     This is a shared utility function used by both the SDK's example runner
-    and the backend's Celery task for consistent execution behavior.
+    and by the platform's test runs for consistent execution behavior.
 
     Args:
         script: The script content to execute (expanded, not a template)

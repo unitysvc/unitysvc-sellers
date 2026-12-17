@@ -826,7 +826,7 @@ def upload_directory(
     """Upload service bundles under ``data_dir``.
 
     Services go through an **asynchronous** ingest pipeline: the
-    backend ``POST /services`` returns ``202 Accepted`` with a Celery
+    backend ``POST /services`` returns ``202 Accepted`` with a
     task id, and the actual provider/offering/listing writes happen in
     a worker. This helper collects every task id returned from the
     per-service uploads, polls ``POST /tasks/batch-status`` until

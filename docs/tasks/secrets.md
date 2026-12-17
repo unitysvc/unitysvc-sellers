@@ -1,7 +1,8 @@
 # Manage secrets
 
 A spec never holds a credential. It refers to one by name, and the value is
-stored on the platform as one of your secrets.
+stored on the platform as one of your secrets. The spec keeps the reference, so
+setting a new value under the same name takes effect without another upload.
 [What a secret is](https://unitysvc.com/docs?audience=seller&topic=secret)
 
 ## Refer to a secret in a spec

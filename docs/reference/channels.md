@@ -79,6 +79,8 @@ A connection field that takes a number or a boolean (`port`, `tls`,
 | `__forward__` | Forward the caller's platform key. Only when `base_url` has a fixed host that is `svcpass.com` or `unitysvc.com`, or ends in `.svcpass.com` or `.unitysvc.com` (core `validator.py`, `TRUSTED_FORWARD_HOST_SUFFIXES`, `validate_forward_disposition`). |
 | `__sigv4__` | Sign the request with AWS SigV4. The channel needs `access_key`, `secret_key` and `sigv4_service` (core `validator.py`, `SIGV4_REQUIRED_FIELDS`, `validate_sigv4_disposition`). |
 
+Spaces inside `${ ... }` are optional.
+
 The same check covers `params.testing_defaults.api_key`, which must be a
 `${ secrets.X }` or `${ customer_secrets.X }` reference or a `{% ... %}`
 template: a disposition or `{{ params.NAME }}` is refused there. Use

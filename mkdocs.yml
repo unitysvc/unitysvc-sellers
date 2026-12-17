@@ -148,7 +148,6 @@ nav:
       - CLI Reference: reference/cli.md
       - Claude Code Skill: reference/claude-code-skill.md
       - Migrating to unitysvc-core 0.3.0: reference/migrating-core-030.md
-      - File Schemas (moved): file-schemas.md
   - Python SDK:
       - SDK Guide: sdk/guide.md
       - SDK Reference: sdk/reference.md

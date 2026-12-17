@@ -1011,7 +1011,7 @@ async def _filter_ids_by_state(
     Uses the seller list endpoint with the ``ids`` filter (one round-trip,
     follows cursors for large data dirs).  Crucially, the backend expands
     ``ids`` to also include any service whose ``revision_of`` matches one
-    of the requested ids (see backend PR #915), so submitting against a
+    of the requested ids, so submitting against a
     data dir of active services correctly picks up their pending draft
     revisions.  Status / visibility filtering is applied client-side
     against the returned set so callers can pass multiple acceptable
@@ -1082,7 +1082,7 @@ def _resolve_or_fetch_ids(
     - ``--local-ids``: read IDs from listing_v1 files under ``data_dir``
       and resolve them via the seller list endpoint with the ``ids``
       filter (which the backend expands to also include any pending
-      revisions of the requested ids — see backend PR #915). The same
+      revisions of the requested ids). The same
       status/visibility filter ``--all`` would have applied server-side
       is then applied client-side against the returned set.
 
