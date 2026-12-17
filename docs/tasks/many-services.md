@@ -85,7 +85,7 @@ usvc seller templates show <template>
 ```
 
 `templates show` lists each parameter, its type and whether it is required. A
-secret parameter takes the name of one of your [secrets](../secrets-and-variables.md),
+secret parameter takes the name of one of your [secrets](secrets.md),
 never the value. The `template` value is the template's name (or its id, or an
 unambiguous start of the id).
 
