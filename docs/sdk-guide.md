@@ -515,7 +515,7 @@ over the same SDK call.
 ## `client.rooms`
 
 Rooms and their messages. A room is addressed by its UUID or handle. The
-[Rooms guide](guides/rooms.md) explains kinds and giving customers a room.
+[Rooms guide](tasks/rooms.md) explains kinds and giving customers a room.
 
 ```python
 from unitysvc_sellers import Client

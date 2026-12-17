@@ -130,4 +130,4 @@ approval) or `active`, or `rejected`.
 
 - [Element map](../choose/element-map.md): the T7 column.
 - [Exports and access requests](../reference/exports.md),
-  [Pricing](../reference/pricing.md), [Rooms](../guides/rooms.md).
+  [Pricing](../reference/pricing.md), [Rooms](../tasks/rooms.md).
