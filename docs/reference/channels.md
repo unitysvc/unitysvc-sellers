@@ -89,8 +89,15 @@ against the channel's own `base_url`; a templated host is refused there.
 Every `${ secrets.X }` and `${ customer_secrets.X }` reference in a channel
 must be `NAME` or `NAME ?? default`, after the channel's templates are rendered
 with its testing defaults (core `validator.py`, `_secret_reference_errors`).
-A required `${ secrets.X }` must exist among your secrets (checked at
-upload).
+A field whose whole value is a required `${ secrets.X }` needs `X` among your
+secrets, and one that is a required `${ customer_secrets.X }` needs a secret of
+yours named `X`, which stands in for the customer in the platform's tests
+(checked at upload). A reference with `?? default` is not checked.
+
+Never let a customer secret set the `base_url` (or host) of a channel that sends
+your own key, as in `${ customer_secrets.X ?? https://api.example.com }` beside
+`api_key = "${ secrets.KEY }"`: any customer could point it at their own server
+and receive your key. Nothing in validation or upload refuses it.
 
 ## Request rules {#request-rules}
 

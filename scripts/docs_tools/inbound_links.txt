@@ -73,3 +73,4 @@ reference/channels/#container-channels
 reference/channels/#persistent-storage
 reference/exports/
 reference/offering/#external-apps
+reference/exports/#customer-access-requests

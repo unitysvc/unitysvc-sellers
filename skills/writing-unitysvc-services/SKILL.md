@@ -15,7 +15,7 @@ usvc seller --version
 export UNITYSVC_SELLER_API_KEY="svcpass_..."
 ```
 
-- The key says which seller you are. Only commands that reach the platform need it (`specs upload`, `specs expand`, `services ...`, `secrets ...`, `templates ...`); `specs validate`, `specs format` and `specs run-tests` work without it.
+- The key says which seller you are. Only commands that reach the platform need it (`specs upload`, `services ...`, `secrets ...`, `templates ...`, and `specs expand` of a system-template param file); `specs validate`, `specs format` and `specs run-tests` work without it.
 - The commands talk to `https://seller.unitysvc.com/v1`. Set `UNITYSVC_SELLER_API_URL` only when the user names another platform address.
 - Run every command from the repository root (the folder holding `specs/`).
 - A `401` from any `services` / `upload` command means the key is missing or wrong in the shell that ran it.
@@ -77,7 +77,9 @@ Credentials and settings:
 
 - **A credential is never a plain value or a plain parameter.** It is `${ secrets.NAME }` (yours), `${ customer_secrets.NAME }` (the customer's), or a parameter marked `"type": "string", "writeOnly": true` ([secret parameters](https://unitysvc-sellers.readthedocs.io/en/latest/reference/parameters/#secret-parameters)). A host, port, flag or plain destination URL is an ordinary parameter or a literal.
 - **Give secret names a service prefix** (`ACME_API_KEY`, not `API_KEY`): all of a seller's services share one set of names, and so do a customer's.
-- **Every required parameter has a value in the channel's `params.testing_defaults`**, which is what the platform tests the channel with.
+- **Every required parameter has a value in the channel's `params.testing_defaults`**, which is what the platform tests the channel with. For a secret parameter, write the test value as `${ customer_secrets.NAME }`, the form a customer's enrollment holds; in the platform's tests it reads your own secret `NAME`.
+- **A parameter value a customer can end up with never names your secret.** A customer's enrollment parameters may not refer to `${ secrets.X }` (the platform refuses them), so never put a seller-secret reference in a parameter's schema `default`.
+- **Never let a customer secret override the `base_url` (or host) of a channel that sends your own key** (`${ secrets.X }`): any customer could point it at their own server and receive your key. Nothing in validation or upload stops this. [Credentials](https://unitysvc-sellers.readthedocs.io/en/latest/reference/channels/#credentials).
 - **Do not convert an existing `<X>_secret` parameter in place** (the older `${ customer_secrets.{{ params.X_secret }} }` form). Its enrollments hold a secret *name*; a channel changed to read the parameter as the credential would send that name upstream. Add a secret parameter under a new name instead.
 
 Ask the user, don't invent: the price shape and amounts, whether the customer or the seller supplies the upstream key, and the `routing_key` (for example the `model`) when several services share a path. These are commercial or routing decisions.
@@ -94,7 +96,7 @@ usvc seller specs validate
 usvc seller specs format specs
 
 # 3. Run the test scripts against the upstream directly, from this machine.
-usvc seller specs run-tests <name>
+usvc seller specs run-tests <name> --force
 
 # 4. Upload, so the gateway has a route to test.
 usvc seller specs upload <name>
@@ -116,12 +118,12 @@ Testing in detail: [test a service](https://unitysvc-sellers.readthedocs.io/en/l
 **Publishing is a separate step, and only when the user asks for it.** After all four checks pass:
 
 ```bash
-usvc seller services submit <name>
+usvc seller services submit <name> --yes
 usvc seller services show <name>
-usvc seller services set-visibility public <name>
+usvc seller services set-visibility public <name> --yes
 ```
 
-`submit` runs the platform's tests and leaves the service `active`, `review` or `rejected`; an approved service gets the visibility its listing asks for, `unlisted` when it asks none. `usvc seller specs upload <name> --submit` uploads and submits in one step. Statuses, visibility and revisions: [operate live services](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/operate/).
+Both ask for confirmation, and without a terminal the prompt fails: pass `--yes`, after the user has agreed. `submit` runs the platform's tests and leaves the service `active`, `review` or `rejected`; an approved service gets the visibility its listing asks for, `unlisted` when it asks none. `usvc seller specs upload <name> --submit` uploads and submits in one step. Statuses, visibility and revisions: [operate live services](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/operate/).
 
 ## 5. Many similar services: templates and param files
 
@@ -181,16 +183,25 @@ Details: [test a service](https://unitysvc-sellers.readthedocs.io/en/latest/task
 
 ## 7. Secrets the platform needs before upload
 
-- **Every required `${ secrets.NAME }` in a channel must exist among the seller's secrets.**
-- **Every required `${ customer_secrets.NAME }` that is a whole field of a channel or one of its servers needs a seller secret of the same name**, which stands in for the customer in the platform's tests. A reference with `?? default` is optional and not checked.
+Upload checks the channel fields (of a channel or one of its servers) whose whole value is one secret reference; upload does not check that a reference inside a longer string names an existing secret.
+
+- **Every such required `${ secrets.NAME }` must exist among the seller's secrets.**
+- **Every such required `${ customer_secrets.NAME }` needs a seller secret of the same name**, which stands in for the customer in the platform's tests. A reference with `?? default` is optional and not checked.
+
+**Do not run `usvc seller secrets set NAME` yourself.** Without a terminal it reads the value from standard input, and an empty input stores an empty secret. Ask the user to run it in their own terminal, where it prompts without echo. To set secrets from an agent shell, write a manifest whose values come from environment variables the user has set; an unset or empty variable fails the upload instead of storing an empty value:
 
 ```bash
-usvc seller secrets set ACME_API_KEY            # prompts for the value without echo
-usvc seller secrets upload .env.example         # many at once, from a manifest
+# .env.example (commit it: it holds no values)
+ACME_API_KEY="${ACME_API_KEY}"
+```
+
+```bash
+usvc seller secrets upload .env.example --dry-run
+usvc seller secrets upload .env.example
 usvc seller secrets list
 ```
 
-Never put a secret value on the command line or in a file you commit; let the user enter it, or read it from an environment variable through a manifest (`ACME_API_KEY="${ACME_API_KEY}"`). In the platform's tests, `customer_secrets.NAME` reads the seller's own secret `NAME`, so give it a value the tests can use. [Manage secrets](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/secrets/).
+Never put a secret value on the command line or in a file you commit. In the platform's tests, `customer_secrets.NAME` reads the seller's own secret `NAME`, so give it a value the tests can use. [Manage secrets](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/secrets/).
 
 ## 8. Common failures
 
@@ -204,7 +215,7 @@ Never put a secret value on the command line or in a file you commit; let the us
 | `validate`: "listing name … does not match the folder path" | Set `listing.name` to the folder path, or move the folder. |
 | a `specs` command: "no 'templates/' directory found above param file" | Add `templates/.gitkeep` and commit it. |
 | upload: "Cannot publish: … status is 'draft'" | Set `status = "ready"` in the provider, offering and listing. |
-| upload: "Secret '…' referenced at '…' not found" | `usvc seller secrets set <NAME>`, then upload again. |
+| upload: "Secret '…' referenced at '…' not found" | Have the user set the secret (§7), then upload again. |
 | upload: "Customer secret '…' referenced at '…' requires a seller secret with the same name for testing" | Set a seller secret of that name (§7), then upload again. |
 | upload: "System template '…' was not found" | The param file's `template` matches no `templates/<name>/` folder. Fix the name, or run `usvc seller templates list`. |
 | upload: `[Errno 21] Is a directory` | A Markdown document links to a folder (`[x](../other-service/)`). Upload sends every local file a Markdown link points to; link a file, or write the name as text. |
