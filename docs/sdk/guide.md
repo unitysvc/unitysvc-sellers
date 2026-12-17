@@ -105,8 +105,7 @@ client.services.delete(service_id)  # permanent: a service that was never active
 ```
 
 - `update` takes `status`, `visibility`, `routing_vars` and `price`. It ignores
-  any other key without an error, `list_price` included, although the SDK
-  reference shows that name.
+  any other key without an error, `list_price` included.
 - `price` and `routing_vars` change only on an `active` service, and not on one
   made from a template. The next revision that becomes active brings back what
   its spec says.

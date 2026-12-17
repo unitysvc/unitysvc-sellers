@@ -449,7 +449,12 @@ class AsyncServices:
         service_id: str | UUID,
         body: dict[str, Any],
     ) -> ServiceUpdateResponse:
-        """Update a service — status, visibility, routing vars, and/or list price."""
+        """Update a service — status, visibility, routing vars, and/or price.
+
+        The body is that of :meth:`unitysvc_sellers.services.Services.update`.
+        The price key is ``price``, not ``list_price``: the platform ignores
+        any other key without an error, so a ``list_price`` key changes nothing.
+        """
         from ._generated.api.seller_services import services_update
         from ._generated.models.service_update import ServiceUpdate
 

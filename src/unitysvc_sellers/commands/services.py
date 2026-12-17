@@ -1701,17 +1701,25 @@ def update_service(
     set_price: list[str] = typer.Option(
         None,
         "--set-price",
-        help="Set list_price: key=value, JSON '{...}', or plain number for constant pricing (repeatable).",
+        help=(
+            "Has no effect: sends the price as list_price, which the platform ignores, so the price stays."
+            " To change a price, edit list_price in the listing, upload and submit."
+        ),
     ),
     remove_price_field: list[str] = typer.Option(
         None,
         "--remove-price-field",
-        help="Remove a list_price field by key or dotted path (repeatable).",
+        help=(
+            "Has no effect: sends the change as list_price, which the platform ignores, so the price stays."
+            " To change a price, edit list_price in the listing, upload and submit."
+        ),
     ),
     api_key: str | None = api_key_option(),
     base_url: str = base_url_option(),
 ) -> None:
-    """Update visibility, routing vars, and/or list price on a live service.
+    """Update visibility and/or routing vars on a live service.
+
+    The price options have no effect: see --set-price.
 
     Seller-managed visibility updates are limited to ``public`` and
     ``unlisted``. Use ``service_options.default_visibility`` and re-upload

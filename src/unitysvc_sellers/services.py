@@ -241,7 +241,7 @@ class Service:
 
     - :meth:`refresh` — re-fetch the full record via ``services_get``.
     - :meth:`update` — patch fields (status, visibility, routing_vars,
-      list_price). Same body shape as :meth:`Services.update`.
+      price). Same body shape as :meth:`Services.update`.
     - :meth:`delete` — remove the service.
     - :meth:`mark_pending` — make the service routable (``→ pending``)
       without running tests; a pure status change.
@@ -824,10 +824,15 @@ class Services:
         service_id: str | UUID,
         body: dict[str, Any],
     ) -> ServiceUpdateResponse:
-        """Update a service — status, visibility, routing vars, and/or list price.
+        """Update a service — status, visibility, routing vars, and/or price.
 
         All fields are optional. Include only the fields you want to change.
         Multiple fields can be updated in a single request.
+
+        The price key is ``price``, not ``list_price``: the platform ignores
+        any other key without an error, so a ``list_price`` key changes
+        nothing. ``price`` and ``routing_vars`` change only on an ``active``
+        service, and not on one made from a template.
 
         Args:
             service_id: Service to update.
@@ -837,15 +842,15 @@ class Services:
                 {"visibility": "public"}
                 {"routing_vars": {"region": "us-east"}}              # full replacement
                 {"routing_vars": {"set": {"count": 1}}}              # partial update
-                {"list_price": {"type": "constant", "price": "1"}}   # full replacement
-                {"list_price": {"set": {"price": "2"}}}              # partial update
+                {"price": {"type": "constant", "price": "1"}}        # full replacement
+                {"price": {"set": {"price": "2"}}}                   # partial update
 
         Example::
 
             # Set visibility and update price in one call
             client.services.update(service_id, {
                 "visibility": "public",
-                "list_price": {"type": "constant", "price": "1.00"},
+                "price": {"type": "constant", "price": "1.00"},
             })
         """
         from ._generated.api.seller_services import services_update

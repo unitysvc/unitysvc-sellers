@@ -508,7 +508,7 @@ $ usvc seller services [OPTIONS] COMMAND [ARGS]...
 * `deprecate`: Mark services as deprecated.
 * `set-visibility`: Set the visibility of one or more services.
 * `delete`: Permanently delete services.
-* `update`: Update visibility, routing vars, and/or...
+* `update`: Update visibility and/or routing vars on a...
 * `list-tests`: List testable documents for one service or...
 * `show-test`: Show the latest test result for a single...
 * `show-test-results`: Show a service&#x27;s test results: verdict,...
@@ -782,7 +782,9 @@ $ usvc seller services delete [OPTIONS] [name]
 
 ### `usvc seller services update`
 
-Update visibility, routing vars, and/or list price on a live service.
+Update visibility and/or routing vars on a live service.
+
+The price options have no effect: see --set-price.
 
 Seller-managed visibility updates are limited to ``public`` and
 ``unlisted``. Use ``service_options.default_visibility`` and re-upload
@@ -806,8 +808,8 @@ $ usvc seller services update [OPTIONS] [name]
 * `--set-routing-var <list[str]>`: Set routing var(s): key=value or JSON object &#x27;{...}&#x27; (repeatable).
 * `--remove-routing-var <list[str]>`: Remove a routing var by key or dotted path (repeatable).
 * `--load-routing-vars <str>`: Replace all routing vars from a JSON file.
-* `--set-price <list[str]>`: Set list_price: key=value, JSON &#x27;{...}&#x27;, or plain number for constant pricing (repeatable).
-* `--remove-price-field <list[str]>`: Remove a list_price field by key or dotted path (repeatable).
+* `--set-price <list[str]>`: Has no effect: sends the price as list_price, which the platform ignores, so the price stays. To change a price, edit list_price in the listing, upload and submit.
+* `--remove-price-field <list[str]>`: Has no effect: sends the change as list_price, which the platform ignores, so the price stays. To change a price, edit list_price in the listing, upload and submit.
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
 * `--help`: Show this message and exit.
