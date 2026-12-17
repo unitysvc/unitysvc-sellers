@@ -135,7 +135,7 @@ specs/acme/
 ```
 
 See [Add documents](../tasks/documents.md) for the document model and
-[Test Services](../code-examples.md) for runnable code examples.
+[Test a service](../tasks/testing.md) for runnable code examples.
 
 ## Next steps
 

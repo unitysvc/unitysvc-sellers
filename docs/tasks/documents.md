@@ -55,7 +55,7 @@ document inside a user access interface:
 ```
 
 How code examples and connectivity tests are written, and the variables they
-read: [test a service](../code-examples.md).
+read: [test a service](testing.md).
 
 ## Use a preset
 

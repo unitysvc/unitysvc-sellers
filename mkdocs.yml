@@ -56,6 +56,7 @@ plugins:
         guides/generate-catalog.md: tasks/many-services.md
         secrets-and-variables.md: tasks/secrets.md
         documenting-services.md: tasks/documents.md
+        code-examples.md: tasks/testing.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -118,7 +119,7 @@ nav:
       - Write Many Services: tasks/many-services.md
       - Manage Secrets: tasks/secrets.md
       - Add Documents: tasks/documents.md
-      - Test Services: code-examples.md
+      - Test a Service: tasks/testing.md
       - After You Publish: seller-lifecycle.md
       - Operate Live Services: guides/operate-services.md
       - Promotions, Groups & Secrets: guides/catalog-extras.md

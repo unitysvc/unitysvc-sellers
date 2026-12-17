@@ -104,7 +104,7 @@ an empty secret.
 ## Values for testing
 
 The two test runs read secrets from different places
-([test a service](../code-examples.md)):
+([test a service](testing.md)):
 
 - **On your machine** (`specs run-tests`), every reference, `secrets.NAME` and
   `customer_secrets.NAME` alike, reads the environment variable `NAME`. A

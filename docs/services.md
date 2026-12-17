@@ -182,5 +182,5 @@ usvc seller specs run-tests              # locally, with your upstream credentia
 usvc seller services run-tests <name>    # server-side diagnostic on a live service
 ```
 
-→ See **[Code Examples](code-examples.md)** and
+→ See **[Test a service](tasks/testing.md)** and
 **[Add documents](tasks/documents.md)** for authoring testable docs.

@@ -90,4 +90,4 @@ usvc seller services skip-test  acme/llama-8b   # exclude a doc from testing…
 usvc seller services unskip-test acme/llama-8b  # …and put it back
 ```
 
-See [Test Services](../code-examples.md) for authoring the testable documents.
+See [Test a service](../tasks/testing.md) for authoring the testable documents.
