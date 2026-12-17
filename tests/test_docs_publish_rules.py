@@ -75,15 +75,18 @@ def test_only_inactive_channels_without_interfaces(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "addition",
-    ['meta = { channels = ["other"] }\n', 'meta = { test = { status = "skip" } }\n', "is_active = false\n"],
-    ids=["names-another-channel", "skipped", "inactive"],
+    ("addition", "expected"),
+    [
+        ('meta = { channels = ["other"] }\n', ("'default'", "connectivity test")),
+        ('meta = { test = { status = "skip" } }\n', ("'default'", "connectivity test")),
+    ],
+    ids=["names-another-channel", "skipped"],
 )
-def test_me_bound_channel_without_a_test(addition, tmp_path):
+def test_me_bound_channel_without_a_test(addition, expected, tmp_path):
     root = _copy("me-services-app", tmp_path)
     _edit(root, "digest/listing.toml", SCRIPT, SCRIPT + addition)
     _validate_misses_it(root)
-    _only_error(root, "acme/digest", "'default'", "connectivity test")
+    _only_error(root, "acme/digest", *expected)
 
 
 def test_me_bound_channel_named_by_its_test(tmp_path):
@@ -137,6 +140,87 @@ def test_list_price_names_a_missing_channel(tmp_path):
     )
     _validate_misses_it(root)
     _only_error(root, "acme/chat-api:", "list_price", "'premium'")
+
+
+@pytest.mark.parametrize(
+    ("recipe", "listing", "after"),
+    [
+        ("metered-gateway", "chat-api/listing.toml", '"$doc_preset" = "api_connectivity"\n'),
+        ("me-services-app", "digest/listing.toml", SCRIPT),
+        ("hosted-app", "web-app/listing.toml", PRESET),
+    ],
+)
+def test_only_connectivity_test_is_inactive(recipe, listing, after, tmp_path):
+    root = _copy(recipe, tmp_path)
+    _edit(root, listing, after, after + "is_active = false\n")
+    _validate_misses_it(root)
+    _only_error(root, "active connectivity_test")
+
+
+def test_skipped_connectivity_test_still_counts(tmp_path):
+    root = _copy("metered-gateway", tmp_path)
+    preset = '"$doc_preset" = "api_connectivity"\n'
+    _edit(root, "chat-api/listing.toml", preset, preset + 'meta = { test = { status = "skip" } }\n')
+    assert publish_errors(root) == []
+
+
+@pytest.mark.parametrize(
+    "price",
+    [
+        'type = "constant"\nprice = "0"',
+        'type = "step"\nprice = "1"',
+        'type = "one_million_tokens"\nprice = "1"',
+        'type = "one_hour"\nprice = "0"',
+        'type = "channel"\ndefault = "default"\nchannels = { default = { type = "constant", price = "0" } }',
+    ],
+    ids=["zero", "per-step", "per-token", "zero-per-hour", "channel-keyed"],
+)
+def test_container_price_that_earns_nothing_for_running_time(price, tmp_path):
+    root = _copy("hosted-app", tmp_path)
+    _edit(root, "web-app/listing.toml", 'type = "base_cost"', price)
+    _only_error(root, "acme/web-app", "'default'", "list_price")
+
+
+@pytest.mark.parametrize(
+    "price",
+    [
+        'type = "one_hour"\nprice = "1"',
+        'type = "constant"\nprice = "1"',
+        'type = "channel"\ndefault = "default"\nchannels = { default = { type = "base_cost" } }',
+        'type = "add"\nprices = [{ type = "base_cost" }, { type = "constant", price = "1" }]',
+    ],
+    ids=["per-hour", "constant", "channel-base-cost", "base-cost-plus-margin"],
+)
+def test_container_price_that_may_cover_the_cost(price, tmp_path):
+    root = _copy("hosted-app", tmp_path)
+    _edit(root, "web-app/listing.toml", 'type = "base_cost"', price)
+    assert publish_errors(root) == []
+
+
+def test_deprecated_service_still_gets_the_channel_rules(tmp_path):
+    root = _copy("metered-gateway", tmp_path)
+    _edit(root, "chat-api/listing.toml", INTERFACES, "")
+    _edit(root, "chat-api/listing.toml", 'status = "ready"', 'status = "deprecated"')
+    _only_error(root, "acme/chat-api:", "user_access_interfaces")
+
+
+@pytest.mark.parametrize(
+    ("recipe", "pattern", "old", "new"),
+    [
+        (
+            "external-listing",
+            "notes-app/offering.toml",
+            "[details.links]",
+            "[upstream_access_config]\ndefault = 1\n[details.links]",
+        ),
+        ("me-services-app", "digest/listing.toml", SCRIPT, SCRIPT + 'meta = "x"\n'),
+    ],
+    ids=["channel", "meta"],
+)
+def test_malformed_value_is_an_error_not_a_crash(recipe, pattern, old, new, tmp_path):
+    root = _copy(recipe, tmp_path)
+    _edit(root, pattern, old, new)
+    _only_error(root, "malformed")
 
 
 def test_container_service_without_a_connectivity_test(tmp_path):

@@ -10,11 +10,24 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from unitysvc_core.base_cost import base_cost_positions
+from unitysvc_core.models.pricing import (
+    EQUIVALENCE_GROUPS,
+    BaseCostPriceData,
+    ChannelPriceData,
+    UsageData,
+    validate_pricing,
+)
 from unitysvc_core.utils import load_data_file
 
 from unitysvc_sellers.specs_layout import REQUIRED_KINDS, find_service_folders, resolve_specs_root
 
 _ENDPOINT_FIELDS = ("base_url", "host", "bucket", "s3_endpoint")
+# One hour and one month of running, as ``core/compute_cost.py`` PRICE_HORIZONS_HOURS.
+_HORIZONS_HOURS = (
+    1,
+    int(EQUIVALENCE_GROUPS["time"]["one_month"] / EQUIVALENCE_GROUPS["time"]["one_hour"]),
+)
 
 
 def publish_errors(specs_root: Path) -> list[str]:
@@ -27,7 +40,12 @@ def publish_errors(specs_root: Path) -> list[str]:
     errors: list[str] = []
     for folder in find_service_folders(root):
         name = folder.relative_to(root).as_posix()
-        errors.extend(f"{name}: {error}" for error in _folder_errors(folder))
+        try:
+            found = _folder_errors(folder)
+        except (AttributeError, TypeError) as exc:
+            # A value of the wrong shape, e.g. a channel that is not a table.
+            found = [f"malformed spec, run `specs validate`: {exc}"]
+        errors.extend(f"{name}: {error}" for error in found)
     return errors
 
 
@@ -49,6 +67,8 @@ def _folder_errors(folder: Path) -> list[str]:
         for kind in REQUIRED_KINDS
         if data[kind].get("status", "draft") == "draft"
     ]
+    # Only the price floor exempts a deprecated service. The rest still apply: the
+    # backend runs ``validate_service`` after every upload that keeps a service.
     deprecated = any(data[kind].get("status") == "deprecated" for kind in REQUIRED_KINDS)
 
     # An offering with no channel is an external app: `validate` checks those.
@@ -70,12 +90,11 @@ def _channel_errors(channels: dict[str, Any], offering: dict[str, Any], listing:
     if containers and (gateway or grants_only):
         return ["a container channel cannot be combined with other channels"]
 
-    # workers/ingest_tasks/offering.py, _validate_executable_documents: the upload
-    # needs a connectivity test. `validate` exempts a container-only service; the
-    # backend does not.
-    container_only = all(c.get("access_method") == "container" for c in channels.values())
-    if container_only and not any(_is_connectivity_test(d) for d in _documents(listing)):
-        return ["the listing needs a connectivity_test document, for a container service too"]
+    # crud/service_listing.py, validate_listing (and the upload's own check): the
+    # listing's active documents must include a connectivity test. A skipped one
+    # counts. `validate` exempts a container-only service and ignores is_active.
+    if not any(_is_connectivity_test(d) and _is_active(d) for d in _documents(listing)):
+        return ["the listing needs an active connectivity_test document"]
 
     if listing.get("user_access_interfaces"):
         return []
@@ -88,7 +107,7 @@ def _channel_errors(channels: dict[str, Any], offering: dict[str, Any], listing:
     tests = [
         d
         for d in [*_documents(listing), *_documents(offering)]
-        if _is_connectivity_test(d) and d.get("is_active") is not False and not _is_skipped(d)
+        if _is_connectivity_test(d) and _is_active(d) and not _is_skipped(d)
     ]
     # A test that names no channel covers them all.
     scopes = [(d.get("meta") or {}).get("channels") for d in tests]
@@ -103,15 +122,37 @@ def _container_price_errors(channels: dict[str, Any], listing: dict[str, Any]) -
     """``core/compute_cost.py`` ``check_container_offering``, as far as it goes without sizes.
 
     A container channel's price per hour must cover its size's cost. The costs are
-    platform data, but no price at all covers none of them.
+    platform data, but a price that earns nothing for running time covers none.
     """
-    if listing.get("list_price"):
-        return []
     return [
-        f"container channel {name!r} needs a list_price that covers the platform's cost"
+        f"container channel {name!r} needs a list_price that earns something for running time"
         for name, c in channels.items()
-        if c.get("access_method") == "container" and c.get("resources")
+        if c.get("access_method") == "container"
+        and c.get("resources")
+        and not _may_cover_cost(listing.get("list_price"), name)
     ]
+
+
+def _may_cover_cost(price: Any, channel: str) -> bool:
+    """False when ``price`` is certainly below any cost on ``channel``."""
+    if not price:
+        return False
+    try:
+        selected = validate_pricing(price)
+        while isinstance(selected, ChannelPriceData):
+            price = selected.channels.get(channel, selected.channels[selected.default])
+            selected = validate_pricing(price)
+        # A bare base_cost is the cost itself. One inside a composite needs the
+        # size table to evaluate, so it is not judged here.
+        if isinstance(selected, BaseCostPriceData) or base_cost_positions(price):
+            return True
+        return all(
+            selected.calculate_cost(UsageData(one_minute=60 * hours), channel=channel) > 0 for hours in _HORIZONS_HOURS
+        )
+    except ValueError:
+        # A price that cannot be computed from running time alone (per step, per
+        # image): the backend's computation fails the same way and refuses it.
+        return False
 
 
 def _list_price_channel_errors(channels: dict[str, Any], listing: dict[str, Any]) -> list[str]:
@@ -148,6 +189,10 @@ def _documents(data: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _is_connectivity_test(document: dict[str, Any]) -> bool:
     return document.get("category") == "connectivity_test"
+
+
+def _is_active(document: dict[str, Any]) -> bool:
+    return document.get("is_active") is not False
 
 
 def _is_skipped(document: dict[str, Any]) -> bool:
