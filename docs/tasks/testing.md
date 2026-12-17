@@ -174,6 +174,7 @@ usvc seller services skip-test <document-id>
 usvc seller services unskip-test <document-id>
 ```
 
-`list-tests` shows each document's id. Where the platform requires a
-connectivity test, a skipped one does not count:
-[connectivity tests](../reference/documents.md#connectivity-tests).
+`list-tests` shows each document's id. A skipped connectivity test still counts
+as the listing's connectivity test, but not as the test that a `me_bound`
+channel without an endpoint, or a container channel, needs
+([publish rules](publish.md#check-before-uploading)).

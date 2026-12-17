@@ -29,22 +29,23 @@ upload.
 Some rules are checked only by the platform, on upload or on submit. A service
 that breaks one fails there, so check them before you upload:
 
-- **`status` is `ready`** in the provider, offering and listing files. A missing
-  `status` counts as `draft`, and a service with any `draft` file is refused on
-  upload.
+- **`status` is `ready`** (or `deprecated`) in the provider, offering and
+  listing files. A missing `status` counts as `draft`, and a service with any
+  `draft` file is refused on upload.
 - **A channel reached through the gateway needs `user_access_interfaces`** in the
   listing.
 - **A `me_bound` channel without an endpoint** (no `base_url`, `host`, `bucket`
-  or `s3_endpoint`) needs a connectivity test that runs for it: one with no
-  `meta.channels`, or one that names the channel there. A skipped test does not
-  count.
+  or `s3_endpoint`), and a container channel, in a listing without
+  `user_access_interfaces`, need a connectivity test that runs for them: one with
+  no `meta.channels`, or one that names the channel there. A skipped test does
+  not count.
 - **A container channel stands alone**: an offering with a container channel has
   no other active channel.
 - **A channel-keyed `list_price` names real channels**: each channel it prices,
   and its `default`, is a channel of the offering.
-
-The listing must also have an active connectivity test
-([connectivity tests](../reference/documents.md#connectivity-tests)).
+- **A service with channels has an active connectivity test** in its listing
+  ([connectivity tests](../reference/documents.md#connectivity-tests)). A
+  skipped test counts here.
 
 ## Upload
 
