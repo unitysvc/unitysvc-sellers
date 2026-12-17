@@ -93,7 +93,7 @@ with Client() as client:
 
 ## Where to go next
 
--   **[Installation & Quick Start](getting-started.md)** — install the package and publish your first service
+-   **[Installation & Quick Start](quickstart.md)** — install the package and publish your first service
 -   **[Publish](tasks/publish.md)** — upload, submit, and upload only what changed
 -   **[Write Many Services](tasks/many-services.md)** — system templates, platform services, and your own populators
 -   **[CLI Reference](reference/cli.md)** — the complete command listing

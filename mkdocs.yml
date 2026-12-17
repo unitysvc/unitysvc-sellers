@@ -64,6 +64,7 @@ plugins:
         guides/catalog-extras.md: tasks/catalog-extras.md
         guides/rooms.md: tasks/rooms.md
         guides/publish-platform-services.md: tasks/publish-platform-services.md
+        getting-started.md: quickstart.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -106,7 +107,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Get Started:
-      - Quick Start: getting-started.md
+      - Quick Start: quickstart.md
   - Choose:
       - Service Models: choose/service-models.md
       - Element Map: choose/element-map.md

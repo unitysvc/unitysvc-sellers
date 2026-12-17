@@ -855,7 +855,7 @@ CI secrets, and call it from a GitHub Actions workflow:
 
 -   [SDK Reference](sdk/reference.md) — auto-generated class and method
     documentation from source docstrings.
--   [Getting Started](getting-started.md) — install, configure, and
+-   [Quick Start](quickstart.md) — install, configure, and
     upload your first catalog.
 -   [CLI Reference](reference/cli.md) — the complete command and option listing.
 -   [Operate Live Services](tasks/operate.md) and
