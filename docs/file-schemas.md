@@ -11,7 +11,7 @@ the data. The schemas (with their historical version names) are:
 - `provider.json` (`provider_v1`) - Provider metadata and upstream access configuration
 - `offering.json` (`offering_v1`) - Service offering details (upstream provider perspective)
 - `listing.json` (`listing_v1`) - Service listing (user-facing marketplace perspective)
-- `service_group.json` (`service_group_v1`) - Service group definitions for organizing services
+- any `*.json` / `*.toml` file in `groups/` (`service_group_v1`) - Service group definitions for organizing services
 
 ### Upstream access channels vs. user access interfaces
 

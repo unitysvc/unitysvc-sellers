@@ -26,8 +26,10 @@ Two layout rules carry all the meaning:
 - **Folder path = `listing.name`** — the folder under `specs/` is the service
   name (e.g. `acme/llama/8b`).
 
-Promotion and service-group files (`promotion.*`, `service_group.*`) may live
-anywhere in the repo — they're keyed by their `name` field, not their location.
+Promotion and service-group files are JSON or TOML files in `promotions/` and
+`groups/` at the repo root, keyed by their `name` field. Their upload commands
+read the top level of that directory under the current directory, so run them
+from the repo root.
 
 The quickest start is the
 [unitysvc-sellers-template](https://github.com/unitysvc/unitysvc-sellers-template)
