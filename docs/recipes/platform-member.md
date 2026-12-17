@@ -98,6 +98,6 @@ the refresh leaves it alone.
 
 ## Links
 
-- [Publish platform services](../guides/publish-platform-services.md): for
+- [Publish platform services](../tasks/publish-platform-services.md): for
   sellers who publish the platform service itself.
 - [Names](../reference/names.md#cli-selection): selecting services on the CLI.

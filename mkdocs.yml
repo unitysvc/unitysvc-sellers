@@ -63,6 +63,7 @@ plugins:
         seller-lifecycle.md: tasks/publish.md
         guides/catalog-extras.md: tasks/catalog-extras.md
         guides/rooms.md: tasks/rooms.md
+        guides/publish-platform-services.md: tasks/publish-platform-services.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -128,7 +129,7 @@ nav:
       - Operate Live Services: tasks/operate.md
       - Promotions and Groups: tasks/catalog-extras.md
       - Rooms: tasks/rooms.md
-      - Publish Platform Services: guides/publish-platform-services.md
+      - Publish a Platform Service: tasks/publish-platform-services.md
   - Reference:
       - Provider: reference/provider.md
       - Offering: reference/offering.md
