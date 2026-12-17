@@ -1,10 +1,10 @@
-name = "digest"
-summary = "A local news digest"
-description = "Sends a digest localized with your profile."
-status = "ready"
-time_created = "2026-12-17T00:00:00Z"
+name = "digest" # required
+summary = "A local news digest" # required
+description = "Sends a digest localized with your profile." # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
 
-[[upstream_access_config.default.customer_access_requests]]
+[[upstream_access_config.default.customer_access_requests]] # required
 object = "service:me"
 permissions = ["read"]
 options = "profile=address"

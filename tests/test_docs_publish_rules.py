@@ -3,6 +3,7 @@
 Each test copies an example, breaks one thing and expects one error naming it.
 """
 
+import re
 import shutil
 from pathlib import Path
 
@@ -23,7 +24,11 @@ PRESET = '"$doc_preset" = "container_connectivity"\n'
 
 
 def _copy(recipe: str, tmp_path: Path) -> Path:
-    return Path(shutil.copytree(EXAMPLES / recipe, tmp_path / recipe))
+    """Copy an example, without the TOML labels, so an edit can name a bare line."""
+    root = Path(shutil.copytree(EXAMPLES / recipe, tmp_path / recipe))
+    for toml in root.glob("specs/*/*/*.toml"):
+        toml.write_text(re.sub(r" # (required|typical|optional)$", "", toml.read_text(), flags=re.M))
+    return root
 
 
 def _edit(root: Path, pattern: str, old: str, new: str) -> None:

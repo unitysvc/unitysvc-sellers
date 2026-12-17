@@ -1,5 +1,5 @@
-name = "acme"
-contact_email = "seller@example.com"
-homepage = "https://example.com"
-status = "ready"
-time_created = "2026-12-17T00:00:00Z"
+name = "acme" # required
+contact_email = "seller@example.com" # required
+homepage = "https://example.com" # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required

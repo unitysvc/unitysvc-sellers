@@ -1,0 +1,36 @@
+{
+  "description": "Work with a consultant in a shared room.",
+  "name": "consulting",
+  "payout_price": {
+    "percentage": "80",
+    "type": "revenue_share"
+  },
+  "status": "ready",
+  "summary": "Consulting by the hour",
+  "time_created": "2026-12-17T00:00:00Z",
+  "upstream_access_config": {
+    "default": {
+      "customer_access_requests": [
+        {
+          "justification": "Charges for each hour delivered.",
+          "object": "service:bill",
+          "permissions": [
+            "charge"
+          ],
+          "required": true
+        },
+        {
+          "justification": "A private room where we work with you.",
+          "object": "resource:room",
+          "options": "kind=support",
+          "permissions": [
+            "join",
+            "read",
+            "post"
+          ],
+          "required": true
+        }
+      ]
+    }
+  }
+}

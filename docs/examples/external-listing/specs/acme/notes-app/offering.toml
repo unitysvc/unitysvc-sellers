@@ -1,8 +1,8 @@
-name = "notes-app"
-summary = "A note-taking app"
-description = "Sign up and pay at the app's own site."
-status = "ready"
-time_created = "2026-12-17T00:00:00Z"
+name = "notes-app" # required
+summary = "A note-taking app" # required
+description = "Sign up and pay at the app's own site." # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
 
-[details.links]
+[details.links] # required
 homepage = "https://example.com"

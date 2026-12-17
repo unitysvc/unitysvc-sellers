@@ -1,8 +1,8 @@
-name = "acme/digest"
-status = "ready"
-time_created = "2026-12-17T00:00:00Z"
+name = "acme/digest" # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
 
-[documents."Connectivity test"]
+[documents."Connectivity test"] # required
 category = "connectivity_test"
 mime_type = "python"
 file_path = "connectivity.py"

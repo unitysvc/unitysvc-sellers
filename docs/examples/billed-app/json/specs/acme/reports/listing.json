@@ -1,0 +1,22 @@
+{
+  "documents": {
+    "Connectivity test": {
+      "category": "connectivity_test",
+      "file_path": "connectivity.py",
+      "mime_type": "python"
+    }
+  },
+  "list_price": {
+    "description": "per report",
+    "price": "0.40",
+    "type": "step"
+  },
+  "name": "acme/reports",
+  "service_options": {
+    "enrollment": {
+      "limit_per_customer": 1
+    }
+  },
+  "status": "ready",
+  "time_created": "2026-12-17T00:00:00Z"
+}

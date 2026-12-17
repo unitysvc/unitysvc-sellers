@@ -1,14 +1,14 @@
-name = "file-drop"
-summary = "A private folder per customer"
-description = "Each customer reaches their own folder."
-status = "ready"
-time_created = "2026-12-17T00:00:00Z"
+name = "file-drop" # required
+summary = "A private folder per customer" # required
+description = "Each customer reaches their own folder." # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
 
-[upstream_access_config.default]
-base_url = "https://files.example.com/{{ params.folder }}"
-api_key = "${ secrets.ACME_API_KEY }"
+[upstream_access_config.default] # required
+base_url = "https://files.example.com/{{ params.folder }}" # required
+api_key = "${ secrets.ACME_API_KEY }" # typical
 
-[upstream_access_config.default.params.schema]
+[upstream_access_config.default.params.schema] # required
 type = "object"
 required = ["folder"]
 

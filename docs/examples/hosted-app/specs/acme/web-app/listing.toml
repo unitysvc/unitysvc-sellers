@@ -1,9 +1,10 @@
-name = "acme/web-app"
-status = "ready"
-time_created = "2026-12-17T00:00:00Z"
+name = "acme/web-app" # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
 
-[list_price]
+# base_cost passes cost through: you earn nothing unless the price is above cost.
+[list_price] # required
 type = "base_cost"
 
-[documents."Connectivity test"]
+[documents."Connectivity test"] # required
 "$doc_preset" = "container_connectivity"

@@ -1,13 +1,13 @@
-name = "web-app"
-summary = "A web app on its own instance"
-description = "Each enrollment runs its own copy."
-status = "ready"
-time_created = "2026-12-17T00:00:00Z"
-instance_spec = "compose.yaml"
+name = "web-app" # required
+summary = "A web app on its own instance" # required
+description = "Each enrollment runs its own copy." # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
+instance_spec = "compose.yaml" # required
 
-[upstream_access_config.default]
+[upstream_access_config.default] # required
 access_method = "container"
-resources = "nano"
+resources = "nano" # required
 
 [[upstream_access_config.default.entries]]
 name = "web"
