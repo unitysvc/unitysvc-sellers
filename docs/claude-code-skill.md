@@ -108,7 +108,7 @@ The skill knows about:
 - **Verification pipeline** — the four-step gating order and what each step catches.
 - **Common failure modes** — base_url shape mismatches, namespaced-name slug mismatches, validate-but-not-uploaded gaps, gateway 401s, generator-time vs runtime Jinja confusion, the "renamed listing creates a revision instead of in-place update" behavior post-PR #1196.
 
-It points at this repo's docs (`docs/file-schemas.md`, `docs/pricing.md`, `docs/naming-conventions.md`, etc.) for deeper detail rather than duplicating them, so the canonical schema reference stays in one place.
+It points at this repo's docs (`docs/reference/`) for deeper detail rather than duplicating them, so the canonical schema reference stays in one place.
 
 ## Reporting issues / contributing
 
@@ -124,7 +124,7 @@ Skill changes ship with the next release of the `unitysvc-sellers` package, and 
 ## See also
 
 - [Services](services.md) — the service model and `specs/` layout the skill operates on.
-- [Naming Conventions](naming-conventions.md) — full grammar reference.
-- [File Schemas](file-schemas.md) — every field on `provider_v1`, `offering_v1`, `listing_v1`.
+- [Names](reference/names.md) — full grammar reference.
+- [Provider](reference/provider.md), [Offering](reference/offering.md), [Listing](reference/listing.md) — every field on `provider_v1`, `offering_v1`, `listing_v1`.
 - [Author & Upload Specs](guides/author-specs.md) — the `usvc seller specs` commands the skill drives.
 - [Generate a Catalog](guides/generate-catalog.md) — how this fits into a CI/CD pipeline.

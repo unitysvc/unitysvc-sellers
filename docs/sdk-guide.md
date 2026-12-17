@@ -104,6 +104,7 @@ properties:
 | `client.groups`      | `/seller/service-groups/*`                                    | CRUD on service groups                                                  |
 | `client.enrollments` | `/seller/enrollments/*`                                       | Poll the enrollments in your services; lease a key that acts for one    |
 | `client.documents`   | `/seller/documents/*`                                         | Fetch document file content, execute (gateway dispatch), update test    |
+| `client.rooms`       | `/seller/rooms/*`                                             | Rooms, their messages, members and delivery connectors                  |
 | `client.secrets`     | `/seller/secrets/*`                                           | Create, rotate, list, and delete encrypted seller secrets               |
 | `client.tasks`       | `/seller/tasks/*`                                             | Poll Celery task state for async operations (notably service upload)   |
 
@@ -512,6 +513,32 @@ the equivalent `svc.run_tests()` instance method) instead. The CLI
 `usvc seller services run-tests <service_id>` is a thin wrapper
 over the same SDK call.
 
+## `client.rooms`
+
+Rooms and their messages. A room is addressed by its UUID or handle. The
+[Rooms guide](guides/rooms.md) explains kinds and giving customers a room.
+
+```python
+from unitysvc_sellers import Client
+
+with Client() as client:
+    room = client.rooms.get("helpdesk")
+    # client_message_id makes a retry idempotent.
+    client.rooms.post("helpdesk", body="Please help", client_message_id="support-1")
+    client.rooms.update(str(room.id), description="Contact **our support team** here.")
+    members = client.rooms.members(str(room.id))
+    delivery = client.rooms.delivery(str(room.id))
+    if delivery.can_edit:
+        client.rooms.add_connector(str(room.id), "alerts", notify="labs/msg-to-discord")
+    # Owner only: make the room read-only, then reopen it.
+    client.rooms.update(str(room.id), status="readonly")
+    client.rooms.update(str(room.id), status="active")
+```
+
+`update` changes the owner's settings: `name`, a Markdown `description`,
+`retention_seconds` or `status` (`active`, or `readonly`, where only the owner
+and moderators post). Omitted fields are unchanged.
+
 ## `client.secrets`
 
 Manage encrypted seller secrets (API keys, tokens, credentials).
@@ -818,12 +845,12 @@ CI secrets, and call it from a GitHub Actions workflow:
 
 ## See also
 
--   [SDK Reference](sdk-reference.md) — auto-generated class and method
+-   [SDK Reference](sdk/reference.md) — auto-generated class and method
     documentation from source docstrings.
 -   [Getting Started](getting-started.md) — install, configure, and
     upload your first catalog.
--   [CLI Reference](cli-reference.md) — the complete command and option listing.
+-   [CLI Reference](reference/cli.md) — the complete command and option listing.
 -   [Operate Live Services](guides/operate-services.md) and
     [Generate a Catalog](guides/generate-catalog.md) — higher-level catalog patterns.
--   [File Schemas](file-schemas.md) — the provider / offering /
-    listing payload shapes the SDK accepts.
+-   [Provider](reference/provider.md), [Offering](reference/offering.md)
+    and [Listing](reference/listing.md) — the payload shapes the SDK accepts.

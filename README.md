@@ -13,8 +13,8 @@ API (`https://seller.unitysvc.com/v1`). This package provides:
 | | Guide | Reference |
 |-|-------|-----------|
 | **Upstream API** | | [Swagger UI](https://seller.unitysvc.com/docs) · [ReDoc](https://seller.unitysvc.com/redoc) |
-| **Python SDK** | [SDK Guide](https://unitysvc-sellers.readthedocs.io/en/latest/sdk-guide/) | [SDK Reference](https://unitysvc-sellers.readthedocs.io/en/latest/sdk-reference/) (auto-generated from docstrings) |
-| **CLI** | [Quick Start](https://unitysvc-sellers.readthedocs.io/en/latest/getting-started/) | [CLI Reference](https://unitysvc-sellers.readthedocs.io/en/latest/cli-reference/) (auto-generated from `typer`) |
+| **Python SDK** | [SDK Guide](https://unitysvc-sellers.readthedocs.io/en/latest/sdk-guide/) | [SDK Reference](https://unitysvc-sellers.readthedocs.io/en/latest/sdk/reference/) (auto-generated from docstrings) |
+| **CLI** | [Quick Start](https://unitysvc-sellers.readthedocs.io/en/latest/getting-started/) | [CLI Reference](https://unitysvc-sellers.readthedocs.io/en/latest/reference/cli/) (auto-generated from `typer`) |
 
 ## What this package manages
 

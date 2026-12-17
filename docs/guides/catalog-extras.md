@@ -36,7 +36,7 @@ usvc seller promotions delete   launch-week
 
 Key fields: `scope` (which services), `pricing` (the discount), `apply_at`,
 `priority`, `expires_at`, `max_uses`. Full reference in
-[File Schemas](../file-schemas.md).
+[Groups and promotions](../reference/service-group.md#promotions).
 
 ## Service groups
 
@@ -64,7 +64,7 @@ usvc seller groups delete llm
 
 Key fields: `group_type`, `membership_rules` (which services join),
 `parent_group_name`, `access_interface_data_template`, `sort_order`. See
-[File Schemas](../file-schemas.md). A **PlatformService** (`/p/<capability>`) is
+[Groups and promotions](../reference/service-group.md#service-groups). A **PlatformService** (`/p/<capability>`) is
 platform-managed — see [Service Templates](../service-templates.md#2-platform-services-opt-in-through-the-template).
 
 ## Secrets

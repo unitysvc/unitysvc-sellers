@@ -8,7 +8,7 @@ three places:
 - your customers' email, reached through their enrollment address.
 
 This guide covers each, with the SDK and the `usvc seller rooms` CLI. For
-method signatures, see the [SDK Reference](../sdk-reference.md#rooms).
+method signatures, see the [SDK Reference](../sdk/reference.md#rooms).
 
 ## Kinds of rooms
 
@@ -50,7 +50,7 @@ creates the room:
 
 - **What gets created:** a `chat` room owned by the customer, scoped to their enrollment, with the member cap you declare. The customer invites others with a code.
 - **Lifecycle:** the room is open while the enrollment is active. Pausing or cancelling the enrollment closes it without deleting anything, and reactivating opens it again.
-- **Validation:** see [Exports & Dependencies](../exports-and-dependencies.md#resource-only-apps-commons). Run `usvc seller specs validate` before uploading.
+- **Validation:** see [Exports: rooms](../reference/exports.md#resource-only-apps-commons). Run `usvc seller specs validate` before uploading.
 
 ## Roles and access
 

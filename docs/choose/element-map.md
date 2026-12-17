@@ -34,51 +34,51 @@ for example by rules that need platform data.
 
 | Element | File | T1 | T2 | T2 customer key | T3 | T4 | T5 (1) | T6 | T7 | Reference |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `provider.name` | provider | required | required | required | required | required | required | required | required | `reference/provider.md` |
-| `provider.display_name` | provider | optional | optional | optional | optional | optional | optional | optional | optional | `reference/provider.md` |
-| `provider.contact_email` | provider | required | required | required | required | required | required | required | required | `reference/provider.md` |
-| `provider.secondary_contact_email` | provider | optional | optional | optional | optional | optional | optional | optional | optional | `reference/provider.md` |
-| `provider.homepage` | provider | required | required | required | required | required | required | required | required | `reference/provider.md` |
-| `provider.description` | provider | optional | optional | optional | optional | optional | optional | optional | optional | `reference/provider.md` |
-| `provider.status` | provider | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | `reference/provider.md` |
-| `provider.documents` | provider | optional | optional | optional | optional | optional | optional | optional | optional | `reference/documents.md` |
-| `provider.rate_limits` | provider | optional | optional | optional | optional | optional | optional | optional | optional | `reference/provider.md` |
-| `provider.time_created` | provider | required | required | required | required | required | required | required | required | `reference/provider.md` |
-| `provider.services_populator` | provider | optional | optional | optional | optional | optional | optional | optional | optional | `reference/provider.md` |
-| `provider.logo` | provider | optional | optional | optional | optional | optional | optional | optional | optional | `reference/documents.md` |
-| `provider.terms_of_service` | provider | optional | optional | optional | optional | optional | optional | optional | optional | `reference/documents.md` |
-| `offering.name` | offering | required | required | required | required | required | required | required | required | `reference/offering.md` |
-| `offering.display_name` | offering | optional | optional | optional | optional | optional | optional | optional | optional | `reference/offering.md` |
-| `offering.service_type` | offering | optional | optional | optional | optional | optional | optional | optional | optional | `reference/offering.md` |
-| `offering.capabilities` | offering | optional | optional | optional | optional | optional | optional | optional | optional | `reference/offering.md` |
-| `offering.summary` | offering | required | required | required | required | required | required | required | required | `reference/offering.md` |
-| `offering.description` | offering | required | required | required | required | required | required | required | required | `reference/offering.md` |
-| `offering.status` | offering | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | `reference/offering.md` |
-| `offering.details` | offering | required | optional | optional | optional | optional | optional | optional | optional | `reference/offering.md` |
-| `offering.payout_price` | offering | optional | optional | optional | optional | optional | optional | typical | typical | `reference/pricing.md` |
-| `offering.upstream_access_config` | offering | not allowed (3) | required | required | required | required | required | required | required | `reference/channels.md` |
-| `offering.exports` | offering | optional | optional | optional | optional | optional | optional | optional | optional | `reference/exports.md` |
-| `offering.documents` | offering | optional | optional | optional | optional | optional (4) | optional | optional | optional | `reference/documents.md` |
-| `offering.currency` | offering | optional | optional | optional | optional | optional | optional | optional | optional | `reference/pricing.md` |
-| `offering.tags` | offering | optional | optional | optional | optional | optional | optional | optional | optional | `reference/offering.md` |
-| `offering.time_created` | offering | required | required | required | required | required | required | required | required | `reference/offering.md` |
-| `offering.logo` | offering | optional | optional | optional | optional | optional | optional | optional | optional | `reference/documents.md` |
-| `offering.instance_spec` | offering | not allowed | not allowed | not allowed | not allowed | required (4) | not allowed | not allowed | not allowed | `reference/channels.md` |
-| `listing.name` | listing | required | required | required | required | required | required | required | required | `reference/listing.md` |
-| `listing.display_name` | listing | optional | optional | optional | optional | optional | optional | optional | optional | `reference/listing.md` |
-| `listing.status` | listing | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | `reference/listing.md` |
-| `listing.list_price` | listing | not allowed | optional | optional | optional | required (publish) | optional | typical | typical | `reference/pricing.md` |
-| `listing.currency` | listing | optional | optional | optional | optional | optional | optional | optional | optional | `reference/pricing.md` |
-| `listing.user_access_interfaces` | listing | not allowed | required (publish) | required (publish) | required (publish) | optional | not used (5) | not used (5) | not used (5) | `reference/interfaces.md` |
-| `listing.documents` | listing | optional | required (6) | required (6) | required (6) | required (publish) (6) | required (6) | required (6) | required (6) | `reference/documents.md` |
-| `listing.audience` | listing | optional | optional | optional | optional | optional | optional | optional | optional | `reference/listing.md` |
-| `listing.service_options` | listing | optional | optional | optional | optional | optional | optional | typical | typical | `reference/listing.md` |
-| `listing.time_created` | listing | required | required | required | required | required | required | required | required | `reference/listing.md` |
-| `channel.base_url` | offering | not allowed (3) | required | required | required | optional | not used (7) | not used (7) | not used (7) | `reference/channels.md` |
-| `channel.api_key` | offering | not allowed (3) | typical | typical (8) | typical | optional (9) | not used (10) | not used (10) | not used (10) | `reference/channels.md` |
-| `channel.params` | offering | not allowed (3) | optional | optional | required (11) | optional | optional | optional | optional | `reference/parameters.md` |
-| `channel.customer_access_requests` | offering | not allowed (3) | optional | optional | optional | optional | required (publish) | required (publish) (12) | required (publish) (12) | `reference/exports.md` |
-| `channel.resources` | offering | not allowed | not allowed | not allowed | not allowed | required | not allowed | not allowed | not allowed | `reference/channels.md` |
+| `provider.name` | provider | required | required | required | required | required | required | required | required | [reference/provider.md](../reference/provider.md) |
+| `provider.display_name` | provider | optional | optional | optional | optional | optional | optional | optional | optional | [reference/provider.md](../reference/provider.md) |
+| `provider.contact_email` | provider | required | required | required | required | required | required | required | required | [reference/provider.md](../reference/provider.md) |
+| `provider.secondary_contact_email` | provider | optional | optional | optional | optional | optional | optional | optional | optional | [reference/provider.md](../reference/provider.md) |
+| `provider.homepage` | provider | required | required | required | required | required | required | required | required | [reference/provider.md](../reference/provider.md) |
+| `provider.description` | provider | optional | optional | optional | optional | optional | optional | optional | optional | [reference/provider.md](../reference/provider.md) |
+| `provider.status` | provider | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | [reference/provider.md](../reference/provider.md) |
+| `provider.documents` | provider | optional | optional | optional | optional | optional | optional | optional | optional | [reference/documents.md](../reference/documents.md) |
+| `provider.rate_limits` | provider | optional | optional | optional | optional | optional | optional | optional | optional | [reference/provider.md](../reference/provider.md) |
+| `provider.time_created` | provider | required | required | required | required | required | required | required | required | [reference/provider.md](../reference/provider.md) |
+| `provider.services_populator` | provider | optional | optional | optional | optional | optional | optional | optional | optional | [reference/provider.md](../reference/provider.md) |
+| `provider.logo` | provider | optional | optional | optional | optional | optional | optional | optional | optional | [reference/documents.md](../reference/documents.md) |
+| `provider.terms_of_service` | provider | optional | optional | optional | optional | optional | optional | optional | optional | [reference/documents.md](../reference/documents.md) |
+| `offering.name` | offering | required | required | required | required | required | required | required | required | [reference/offering.md](../reference/offering.md) |
+| `offering.display_name` | offering | optional | optional | optional | optional | optional | optional | optional | optional | [reference/offering.md](../reference/offering.md) |
+| `offering.service_type` | offering | optional | optional | optional | optional | optional | optional | optional | optional | [reference/offering.md](../reference/offering.md) |
+| `offering.capabilities` | offering | optional | optional | optional | optional | optional | optional | optional | optional | [reference/offering.md](../reference/offering.md) |
+| `offering.summary` | offering | required | required | required | required | required | required | required | required | [reference/offering.md](../reference/offering.md) |
+| `offering.description` | offering | required | required | required | required | required | required | required | required | [reference/offering.md](../reference/offering.md) |
+| `offering.status` | offering | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | [reference/offering.md](../reference/offering.md) |
+| `offering.details` | offering | required | optional | optional | optional | optional | optional | optional | optional | [reference/offering.md](../reference/offering.md) |
+| `offering.payout_price` | offering | optional | optional | optional | optional | optional | optional | typical | typical | [reference/pricing.md](../reference/pricing.md) |
+| `offering.upstream_access_config` | offering | not allowed (3) | required | required | required | required | required | required | required | [reference/channels.md](../reference/channels.md) |
+| `offering.exports` | offering | optional | optional | optional | optional | optional | optional | optional | optional | [reference/exports.md](../reference/exports.md) |
+| `offering.documents` | offering | optional | optional | optional | optional | optional (4) | optional | optional | optional | [reference/documents.md](../reference/documents.md) |
+| `offering.currency` | offering | optional | optional | optional | optional | optional | optional | optional | optional | [reference/pricing.md](../reference/pricing.md) |
+| `offering.tags` | offering | optional | optional | optional | optional | optional | optional | optional | optional | [reference/offering.md](../reference/offering.md) |
+| `offering.time_created` | offering | required | required | required | required | required | required | required | required | [reference/offering.md](../reference/offering.md) |
+| `offering.logo` | offering | optional | optional | optional | optional | optional | optional | optional | optional | [reference/documents.md](../reference/documents.md) |
+| `offering.instance_spec` | offering | not allowed | not allowed | not allowed | not allowed | required (4) | not allowed | not allowed | not allowed | [reference/channels.md](../reference/channels.md) |
+| `listing.name` | listing | required | required | required | required | required | required | required | required | [reference/listing.md](../reference/listing.md) |
+| `listing.display_name` | listing | optional | optional | optional | optional | optional | optional | optional | optional | [reference/listing.md](../reference/listing.md) |
+| `listing.status` | listing | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | required (publish) (2) | [reference/listing.md](../reference/listing.md) |
+| `listing.list_price` | listing | not allowed | optional | optional | optional | required (publish) | optional | typical | typical | [reference/pricing.md](../reference/pricing.md) |
+| `listing.currency` | listing | optional | optional | optional | optional | optional | optional | optional | optional | [reference/pricing.md](../reference/pricing.md) |
+| `listing.user_access_interfaces` | listing | not allowed | required (publish) | required (publish) | required (publish) | optional | not used (5) | not used (5) | not used (5) | [reference/interfaces.md](../reference/interfaces.md) |
+| `listing.documents` | listing | optional | required (6) | required (6) | required (6) | required (publish) (6) | required (6) | required (6) | required (6) | [reference/documents.md](../reference/documents.md) |
+| `listing.audience` | listing | optional | optional | optional | optional | optional | optional | optional | optional | [reference/listing.md](../reference/listing.md) |
+| `listing.service_options` | listing | optional | optional | optional | optional | optional | optional | typical | typical | [reference/listing.md](../reference/listing.md) |
+| `listing.time_created` | listing | required | required | required | required | required | required | required | required | [reference/listing.md](../reference/listing.md) |
+| `channel.base_url` | offering | not allowed (3) | required | required | required | optional | not used (7) | not used (7) | not used (7) | [reference/channels.md](../reference/channels.md) |
+| `channel.api_key` | offering | not allowed (3) | typical | typical (8) | typical | optional (9) | not used (10) | not used (10) | not used (10) | [reference/channels.md](../reference/channels.md) |
+| `channel.params` | offering | not allowed (3) | optional | optional | required (11) | optional | optional | optional | optional | [reference/parameters.md](../reference/parameters.md) |
+| `channel.customer_access_requests` | offering | not allowed (3) | optional | optional | optional | optional | required (publish) | required (publish) (12) | required (publish) (12) | [reference/exports.md](../reference/exports.md) |
+| `channel.resources` | offering | not allowed | not allowed | not allowed | not allowed | required | not allowed | not allowed | not allowed | [reference/channels.md](../reference/channels.md) |
 
 Notes:
 

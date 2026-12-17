@@ -175,7 +175,7 @@ def check_repo(repo: Path) -> list[Finding]:
     findings: list[Finding] = []
     for page in pages:
         relative = page.relative_to(repo).as_posix()
-        if relative == "docs/cli-reference.md" or relative.startswith(("docs/superpowers/", "docs/dev-notes/")):
+        if relative == "docs/reference/cli.md" or relative.startswith(("docs/superpowers/", "docs/dev-notes/")):
             continue
         if page.is_file():
             findings += check_text(page.read_text(encoding="utf-8"), page, root)

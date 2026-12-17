@@ -6,7 +6,7 @@ then lists the spec sections it needs, with an annotated example. For the
 mechanics of writing and uploading a spec, see
 [Author & Upload Specs](author-specs.md); for the delivery patterns a channel can
 take, [Service Types](../service-types.md); for price objects,
-[Pricing](../pricing.md); for every field, [File Schemas](../file-schemas.md).
+[Pricing](../reference/pricing.md); for every field, [the Reference](../reference/offering.md).
 
 !!! note "Status"
     Checked against the platform topics (`seller`, `access-methods`, `channel`,
@@ -149,7 +149,7 @@ One or more named **channels**. A channel's *contents* decide its type, which is
 | --- | --- | --- | --- | --- |
 | **B.1 your credential** | `unbound` | `access_method` (`http`, `http` + `storage_type: "s3"`, `smtp`), the upstream address, `api_key` / `secret_key` / `password` as `${ secrets.NAME }`, `routing_key`, `rate_limit_refs` | Nothing; they call with their key | No |
 | **B.2 the customer's secret** | `secret_bound` | The same, with `${ customer_secrets.NAME }` for the key, the endpoint, or both | A stored secret: their own provider key or webhook | No |
-| **B.3 per-enrollment parameters** | `enrollable` | `params.schema` (JSON Schema), templates reading `{{ params.* }}` or `{{ enrollment.code }}`, a [secret parameter](../file-schemas.md#secret-parameters) (`"writeOnly": true`) for a key the customer enters | Parameters at enrollment: a region, a target, their own endpoint (BYOE) | No |
+| **B.3 per-enrollment parameters** | `enrollable` | `params.schema` (JSON Schema), templates reading `{{ params.* }}` or `{{ enrollment.code }}`, a [secret parameter](../reference/parameters.md#secret-parameters) (`"writeOnly": true`) for a key the customer enters | Parameters at enrollment: a region, a target, their own endpoint (BYOE) | No |
 | **B.4 access to the customer's Me** | `me_bound` | `customer_access_requests`: one entry per surface with `object` (`service:notify`, `service:email`, `service:ai`, `service:storage`, `service:bill`, `service:me` with `profile=` / `intents=` / `preferences=` options, `service:log`, `resource:room`), `permissions`, `options`, `limits`, `required`, `justification`. Optionally `params.schema` and `invoke` (`input_schema`, `min_interval_seconds`, `expected_latency`) | Itemized approval before enrolling; a leased key with exactly those grants | Yes, within what they approved. `service:bill` is how you charge |
 | **B.5 your own channel** | `external` | `type: "external"`, `url`, `description` | Nothing at UnitySVC | No; nothing is routed, the site is probed daily |
 | **B.6 a container** (proposed) | container | `access_method: "container"`, `spec` (the Compose document), `resources` (`cpu`, `memory`, `ephemeral_disk`), `entries` (`name`, `service`, `port`, `auth`, `path`); one channel per tier; optional B.4 requests for what the instance may use | A tier choice at enrollment | Only through B.4 requests |

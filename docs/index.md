@@ -97,8 +97,8 @@ with Client() as client:
 -   **[Installation & Quick Start](getting-started.md)** — install the package and publish your first service
 -   **[Services](services.md)** — service specs, the two upload routes, and the status lifecycle
 -   **[Service Templates](service-templates.md)** — system templates, platform services, and your own populators
--   **[CLI Reference](cli-reference.md)** — the complete command listing
--   **[SDK Guide](sdk-guide.md)** / **[SDK Reference](sdk-reference.md)** — usage patterns and generated class docs
+-   **[CLI Reference](reference/cli.md)** — the complete command listing
+-   **[SDK Guide](sdk-guide.md)** / **[SDK Reference](sdk/reference.md)** — usage patterns and generated class docs
 -   **[Service Types](service-types.md)** — Managed, BYOK, BYOE, recurrent, and parameterized services
 -   **[Seller Lifecycle](seller-lifecycle.md)** — what happens after upload: review, billing, payouts
 -   **[Claude Code Skill](claude-code-skill.md)** — let Claude author services to platform conventions automatically

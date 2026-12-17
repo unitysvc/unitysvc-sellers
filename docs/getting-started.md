@@ -92,7 +92,7 @@ The fastest way to a correct skeleton is to start from the
 [unitysvc-sellers-template](https://github.com/unitysvc/unitysvc-sellers-template)
 or copy an existing public provider repo under the
 [unitysvc-labs org](https://github.com/unitysvc-labs). Fill in the fields by hand
-([File Schemas](file-schemas.md)), export them from the dashboard, or have an AI
+([Reference](reference/offering.md)), export them from the dashboard, or have an AI
 assistant draft them (see the [Claude Code Skill](claude-code-skill.md)).
 
 Then validate, test, and upload:
@@ -153,7 +153,7 @@ A failed platform test must be fixed before a Developer service activates.
 - [Services](services.md) — the service model, the two routes, the status lifecycle
 - [Author & Upload Specs](guides/author-specs.md) — the `specs/` repo in depth
 - [Operate Live Services](guides/operate-services.md) — status, visibility, updates
-- [CLI Reference](cli-reference.md) — every command and option
+- [CLI Reference](reference/cli.md) — every command and option
 
 ## Troubleshooting
 

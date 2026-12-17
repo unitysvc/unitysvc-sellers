@@ -39,7 +39,13 @@ plugins:
   - search
   # One entry per page that moves, added in the change that moves it.
   - redirects:
-      redirect_maps: {}
+      redirect_maps:
+        cli-reference.md: reference/cli.md
+        pricing.md: reference/pricing.md
+        naming-conventions.md: reference/names.md
+        exports-and-dependencies.md: reference/exports.md
+        tech-notes/user-access-interface-template.md: reference/interfaces.md
+        sdk-reference.md: sdk/reference.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -107,16 +113,23 @@ nav:
       - Rooms: guides/rooms.md
       - Publish Platform Services: guides/publish-platform-services.md
   - Reference:
-      - File Schemas: file-schemas.md
-      - Pricing: pricing.md
-      - Exports & Dependencies: exports-and-dependencies.md
-      - Names & Routing: naming-conventions.md
-      - User Access Interface Templates: tech-notes/user-access-interface-template.md
-      - CLI Reference: cli-reference.md
+      - Provider: reference/provider.md
+      - Offering: reference/offering.md
+      - Listing: reference/listing.md
+      - Channels: reference/channels.md
+      - Interfaces: reference/interfaces.md
+      - Parameters: reference/parameters.md
+      - Pricing: reference/pricing.md
+      - Documents: reference/documents.md
+      - Exports: reference/exports.md
+      - Groups & Promotions: reference/service-group.md
+      - Names: reference/names.md
+      - CLI Reference: reference/cli.md
       - Claude Code Skill: claude-code-skill.md
+      - File Schemas (moved): file-schemas.md
   - Python SDK:
       - SDK Guide: sdk-guide.md
-      - SDK Reference: sdk-reference.md
+      - SDK Reference: sdk/reference.md
 
 # Design notes — versioned with the code, not part of the published site.
 not_in_nav: |

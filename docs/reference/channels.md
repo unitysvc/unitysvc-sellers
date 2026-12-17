@@ -1,0 +1,381 @@
+# Channels {#upstream-access-config}
+
+An offering's `upstream_access_config` is an object of channels keyed by
+channel name. A channel is one way the service is delivered: which upstream the
+gateway forwards to, with which credentials, and what the enrolling customer
+supplies or approves. Each channel can be priced on its own (see
+[Pricing](pricing.md#channelpricedata)). An external app, used at its own site,
+declares no channel: omit `upstream_access_config` or leave it `{}`.
+
+Citations name files in `unitysvc-core` 0.3.28 (core), or the platform backend
+(backend) for rules only the upload checks.
+
+## Choosing the channel model {#access-method}
+
+`access_method` selects the channel's model and its server model (core
+`models/channel.py:603`):
+
+| `access_method` | Channel | Server |
+|---|---|---|
+| `http` (the default) | [HttpChannel](#httpchannel) | [HttpServer](#httpserver) |
+| `smtp` | [SmtpChannel](#smtpchannel) | [SmtpServer](#smtpserver) |
+| `s3` | [S3Channel](#s3channel) | [S3Server](#s3server) |
+| `mcp` | [McpChannel](#mcpchannel) | [McpServer](#mcpserver) |
+| `container` | [ContainerChannel](#containerchannel) | [HttpServer](#httpserver) |
+
+Channel names follow [the channel-name rules](names.md#channel-names).
+
+## Channel type {#channel-type}
+
+`type` is one of `unbound`, `secret_bound`, `enrollable` and `me_bound`, and is
+normally derived: leave it out and the platform works it out from the channel
+at upload (core `models/channel.py:285`). A seller may declare `enrollable`
+to state it (core `models/channel.py:313`). A declared type must equal the
+derived one, or the upload is refused (backend
+`app/core/channel_classification.py:277`, `stamp_channel_meta`).
+
+The backend derives it in this order (backend
+`app/core/channel_classification.py:162`, `derive_channel_type`):
+
+1. A `container` channel is `enrollable`.
+2. A channel with a non-empty `customer_access_requests` is `me_bound`.
+3. A channel that reads `{{ params.* }}` or `{{ enrollment.* }}` anywhere is
+   `enrollable`.
+4. A channel that reads a `${ customer_secrets.X }` the customer must supply
+   (no default, or an empty one) is `secret_bound`. Platform-reserved (`__`)
+   and hidden (`_`) names do not count.
+5. Anything else is `unbound`.
+
+There is no `external` type. An app used at its own site declares no channel,
+and the upload refuses `"type": "external"` (backend
+`app/workers/ingest_tasks/offering.py:457`, `validate_upstream_access_config`).
+
+## Servers {#servers}
+
+A channel's connection fields live in `servers`, one entry per endpoint. With
+one endpoint, write its fields on the channel itself: they are read as
+`servers[0]`. When the channel also has a `servers` list, each server takes
+every channel field it does not set (core `models/channel.py:335`). At upload,
+`servers` must be a non-empty list, server names must be unique, and every
+server must declare the same fields (backend
+`app/workers/ingest_tasks/offering.py:457`).
+
+## Credentials {#credentials}
+
+`api_key`, on a channel or a server, is one of (core `validator.py:268`,
+`validate_api_key_secrets`):
+
+| Value | Meaning |
+|---|---|
+| `${ secrets.NAME }` | A secret of yours. |
+| `${ customer_secrets.NAME }` | A secret of the customer's. |
+| `{{ params.NAME }}` | An enrollment parameter whose schema marks it `"writeOnly": true` (see [secret parameters](parameters.md#secret-parameters)). |
+| `""` or `__strip__` | Remove the caller's platform key and send none. |
+| `__forward__` | Forward the caller's platform key. Only to a host ending in `.svcpass.com` or `.unitysvc.com` (core `validator.py:47`, `:389`). |
+| `__sigv4__` | Sign the request with AWS SigV4. The channel needs `access_key`, `secret_key` and `sigv4_service` (core `validator.py:42`, `:425`). |
+
+The same check covers `params.testing_defaults.api_key`.
+
+Every `${ secrets.X }` and `${ customer_secrets.X }` reference in a channel
+must be `NAME` or `NAME ?? default`, after the channel's templates are rendered
+with its testing defaults (core `validator.py:529`,
+`_secret_reference_errors`). At upload a required `${ secrets.X }` must exist
+among your secrets (backend `app/workers/ingest_tasks/documents.py:25`,
+`validate_api_key_secret`).
+
+## Request rules {#request-rules}
+
+An HTTP channel's `request_rules` answer requests at the gateway, in order,
+before dispatch (core `models/channel.py:158`):
+
+- At most 32 rules, with unique names (`models/channel.py:379`).
+- `when` is not empty and at most 1024 bytes; leave it out to answer every
+  request (`models/channel.py:187`).
+- A response body is at most 8192 bytes; a string body needs `content_type`;
+  at most 16 headers, none the gateway manages (`models/channel.py:129`).
+
+## Container channels {#container-channels}
+
+A container channel runs the offering's instance spec on the platform (core
+`models/channel.py:510`):
+
+- Its `type` is `enrollable`, or left out (`models/channel.py:590`).
+- The offering has exactly one instance spec: the `instance_spec` field or one
+  document of category `instance_spec` (core `models/offering_v1.py:96`).
+- `environment` values may contain only two templates: `{{ params.NAME }}` and
+  `{{ enrollment.apikey }}` (`models/channel.py:565`).
+- `entries` names must be unique, and each entry's service must have a size in
+  `resources` (`models/channel.py:590`).
+- A `persist` volume takes `uid` and `gid` together, or neither
+  (`models/channel.py:473`).
+- It cannot be combined with other channels in one offering (backend
+  `app/crud/service.py:750`, `_validate_channel_tests`), and its `list_price`
+  must cover the platform's cost of its size (backend
+  `app/core/compute_cost.py:497`, `check_container_offering`).
+
+## Retired keys {#retired-keys}
+
+These keys are refused with what to do instead (core `models/channel.py:288`):
+`raw`, `is_primary`, `user_parameters_schema`, `user_parameters_ui_schema`,
+`ops_testing_parameters`, `grants` (now `customer_access_requests`),
+`rate_limits` (name the provider's limits in `rate_limit_refs`),
+`storage_type`, `response_rules`, `timeout_ms`, `transport`,
+`customer_secrets_required` and `customer_secrets_optional`.
+
+## HTTP
+
+### HttpChannel
+
+<!-- fields:HttpChannel -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `type` | one of `unbound`, `secret_bound`, `enrollable`, `me_bound` |  |  | Normally derived by the platform; declare 'enrollable' to state it |
+| `description` | string |  |  |  |
+| `is_active` | boolean |  | `true` |  |
+| `sort_order` | integer |  |  | Channel rank, lowest first |
+| `request_formats` | list of string |  |  | Request formats the channel serves |
+| `rate_limit_refs` | list of string |  |  | Names of the provider's rate limits this channel consumes |
+| `applicable_interfaces` | list of string |  |  | The user access interfaces that reach this channel (display only) |
+| `customer_access_requests` | list of object |  |  | What the enrolling customer is asked to approve; see unitysvc_core.grants |
+| `params` | [ChannelParams](parameters.md#channelparams) |  |  |  |
+| `access_method` | `http` |  | `http` |  |
+| `servers` | list of [HttpServer](#httpserver) |  | `[]` |  |
+| `request_rules` | list of [RequestRule](#requestrule) |  |  | Rules the gateway checks in order before dispatch; the first that holds answers the request |
+<!-- /fields -->
+
+### HttpServer
+
+<!-- fields:HttpServer -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string |  |  | Server name, unique within the channel |
+| `weight` | integer |  |  | Relative share of traffic among the channel's servers |
+| `acceptable_formats` | list of string |  |  | Request formats this server accepts |
+| `base_url` | string | yes |  | Upstream base URL |
+| `api_key` | string |  |  | A secret reference, or one of '', '__strip__', '__forward__', '__sigv4__' |
+| `routing_key` | object |  |  | Values the gateway routes on, e.g. model |
+| `upstream_format` | string |  |  | The request format the upstream speaks |
+| `read_timeout_ms` | integer or string |  |  | How long the gateway waits on this server for response bytes, in ms (gateway default 300000) |
+| `request_transformer` | [RequestTransformer](#requesttransformer) |  |  |  |
+| `access_key` | string |  |  |  |
+| `secret_key` | string |  |  |  |
+| `session_token` | string |  |  |  |
+| `region` | string |  |  |  |
+| `sigv4_service` | string |  |  |  |
+| `method` | string |  |  |  |
+| `payload_format` | string |  |  | Body format sent upstream, e.g. msg |
+| `auth_mode` | string |  |  | forward, static, customer_token or none |
+| `auth_token` | string |  |  |  |
+| `headers` | object of string |  |  |  |
+| `max_message_bytes` | integer or string |  |  |  |
+| `tls_verify` | boolean or string |  |  |  |
+| `smtp_target` | string |  |  |  |
+| `smtp_host` | string |  |  |  |
+| `smtp_port` | integer or string |  |  |  |
+| `smtp_tls` | boolean or string |  |  |  |
+| `smtp_username` | string |  |  |  |
+| `smtp_password` | string |  |  |  |
+| `mail_from` | string |  |  |  |
+| `mail_to` | string |  |  |  |
+<!-- /fields -->
+
+### RequestTransformer
+
+<!-- fields:RequestTransformer -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `llm_translator` | string or object |  |  | Translate between LLM request dialects (a preset name or its config) |
+| `msg_transformer` | object |  |  | Map the standard msg envelope |
+| `proxy_rewrite` | object |  |  | Rewrite the upstream path and headers |
+| `body_transformer` | object |  |  | Rewrite the request body |
+| `set_body` | string |  |  | Replace the request body with this template |
+<!-- /fields -->
+
+### RequestRule
+
+<!-- fields:RequestRule -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string |  |  | Shown in logs and the X-UnitySVC-Rule response header |
+| `when` | string |  |  | A Lua expression evaluated by the gateway, e.g. header["x-github-event"] == "ping"; absent means every request |
+| `respond` | [RuleResponse](#ruleresponse) | yes |  |  |
+<!-- /fields -->
+
+### RuleResponse
+
+<!-- fields:RuleResponse -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `status` | integer | yes |  | HTTP status, 200-599 |
+| `body` | object or list of any or string |  |  | An object or array is sent as JSON; a string is sent as is, with content_type |
+| `content_type` | string |  |  | Content type of a string body, e.g. text/plain |
+| `headers` | object of string |  |  | Extra response headers |
+<!-- /fields -->
+
+## SMTP
+
+### SmtpChannel
+
+<!-- fields:SmtpChannel -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `type` | one of `unbound`, `secret_bound`, `enrollable`, `me_bound` |  |  | Normally derived by the platform; declare 'enrollable' to state it |
+| `description` | string |  |  |  |
+| `is_active` | boolean |  | `true` |  |
+| `sort_order` | integer |  |  | Channel rank, lowest first |
+| `request_formats` | list of string |  |  | Request formats the channel serves |
+| `rate_limit_refs` | list of string |  |  | Names of the provider's rate limits this channel consumes |
+| `applicable_interfaces` | list of string |  |  | The user access interfaces that reach this channel (display only) |
+| `customer_access_requests` | list of object |  |  | What the enrolling customer is asked to approve; see unitysvc_core.grants |
+| `params` | [ChannelParams](parameters.md#channelparams) |  |  |  |
+| `access_method` | `smtp` | yes |  |  |
+| `servers` | list of [SmtpServer](#smtpserver) |  | `[]` |  |
+<!-- /fields -->
+
+### SmtpServer
+
+<!-- fields:SmtpServer -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string |  |  | Server name, unique within the channel |
+| `weight` | integer |  |  | Relative share of traffic among the channel's servers |
+| `acceptable_formats` | list of string |  |  | Request formats this server accepts |
+| `host` | string | yes |  |  |
+| `port` | integer or string |  |  |  |
+| `username` | string |  |  |  |
+| `password` | string |  |  |  |
+| `tls` | boolean or string |  |  |  |
+| `to` | string |  |  | Recipient that replaces the message's own |
+<!-- /fields -->
+
+## S3
+
+### S3Channel
+
+<!-- fields:S3Channel -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `type` | one of `unbound`, `secret_bound`, `enrollable`, `me_bound` |  |  | Normally derived by the platform; declare 'enrollable' to state it |
+| `description` | string |  |  |  |
+| `is_active` | boolean |  | `true` |  |
+| `sort_order` | integer |  |  | Channel rank, lowest first |
+| `request_formats` | list of string |  |  | Request formats the channel serves |
+| `rate_limit_refs` | list of string |  |  | Names of the provider's rate limits this channel consumes |
+| `applicable_interfaces` | list of string |  |  | The user access interfaces that reach this channel (display only) |
+| `customer_access_requests` | list of object |  |  | What the enrolling customer is asked to approve; see unitysvc_core.grants |
+| `params` | [ChannelParams](parameters.md#channelparams) |  |  |  |
+| `access_method` | `s3` | yes |  |  |
+| `servers` | list of [S3Server](#s3server) |  | `[]` |  |
+<!-- /fields -->
+
+### S3Server
+
+<!-- fields:S3Server -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string |  |  | Server name, unique within the channel |
+| `weight` | integer |  |  | Relative share of traffic among the channel's servers |
+| `acceptable_formats` | list of string |  |  | Request formats this server accepts |
+| `bucket` | string | yes |  |  |
+| `region` | string |  |  |  |
+| `s3_endpoint` | string |  |  |  |
+| `access_key` | string |  |  |  |
+| `secret_key` | string |  |  |  |
+| `session_token` | string |  |  |  |
+| `base_path` | string |  |  | Key prefix inside the bucket |
+| `addressing_style` | one of `path`, `virtual` |  |  |  |
+| `proxy_mode` | one of `proxy`, `redirect` |  |  |  |
+<!-- /fields -->
+
+## MCP
+
+### McpChannel
+
+<!-- fields:McpChannel -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `type` | one of `unbound`, `secret_bound`, `enrollable`, `me_bound` |  |  | Normally derived by the platform; declare 'enrollable' to state it |
+| `description` | string |  |  |  |
+| `is_active` | boolean |  | `true` |  |
+| `sort_order` | integer |  |  | Channel rank, lowest first |
+| `request_formats` | list of string |  |  | Request formats the channel serves |
+| `rate_limit_refs` | list of string |  |  | Names of the provider's rate limits this channel consumes |
+| `applicable_interfaces` | list of string |  |  | The user access interfaces that reach this channel (display only) |
+| `customer_access_requests` | list of object |  |  | What the enrolling customer is asked to approve; see unitysvc_core.grants |
+| `params` | [ChannelParams](parameters.md#channelparams) |  |  |  |
+| `access_method` | `mcp` | yes |  |  |
+| `servers` | list of [McpServer](#mcpserver) |  | `[]` |  |
+<!-- /fields -->
+
+### McpServer
+
+<!-- fields:McpServer -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string |  |  | Server name, unique within the channel |
+| `weight` | integer |  |  | Relative share of traffic among the channel's servers |
+| `acceptable_formats` | list of string |  |  | Request formats this server accepts |
+| `base_url` | string | yes |  |  |
+| `auth_mode` | string |  |  | customer_token, forward, static or none |
+| `api_key` | string |  |  |  |
+| `credential` | string |  |  |  |
+| `headers` | object of string |  |  |  |
+| `allowed_hosts` | list of string |  |  |  |
+<!-- /fields -->
+
+## Container
+
+### ContainerChannel
+
+<!-- fields:ContainerChannel -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `type` | one of `unbound`, `secret_bound`, `enrollable`, `me_bound` |  |  | Normally derived by the platform; declare 'enrollable' to state it |
+| `description` | string |  |  |  |
+| `is_active` | boolean |  | `true` |  |
+| `sort_order` | integer |  |  | Channel rank, lowest first |
+| `request_formats` | list of string |  |  | Request formats the channel serves |
+| `rate_limit_refs` | list of string |  |  | Names of the provider's rate limits this channel consumes |
+| `applicable_interfaces` | list of string |  |  | The user access interfaces that reach this channel (display only) |
+| `customer_access_requests` | list of object |  |  | What the enrolling customer is asked to approve; see unitysvc_core.grants |
+| `params` | [ChannelParams](parameters.md#channelparams) |  |  |  |
+| `access_method` | `container` | yes |  |  |
+| `servers` | list of [HttpServer](#httpserver) |  | `[]` |  |
+| `resources` | string or object of string | yes |  | The size an instance runs on: one size name for a one-service spec, or a map from each service name to its size. The platform maps a size to Kubernetes resources and a price. A size may end in ``:resumable``: the platform may interrupt the instance and start it again, possibly elsewhere. |
+| `entries` | list of [ContainerEntry](#containerentry) |  |  | PROVISIONAL (#105 open 1): the URLs the instance is reached at |
+| `environment` | object of object of string |  |  | Environment values per service of the instance spec, ``{service: {NAME: value}}``. A value may be, or contain, ``{{ params.NAME }}``: this channel's enrollment parameter, bound when the instance starts (unitysvc/unitysvc#3023); or ``{{ enrollment.apikey }}``: an API key the platform makes for the enrollment with what the customer approved of ``customer_access_requests``, so the channel must make a required request (unitysvc/unitysvc#3210). Overrides the same name in the spec. |
+| `volumes` | object of [ScratchVolume](#scratchvolume) or [PersistVolume](#persistvolume) |  |  | How each named volume of the instance spec is backed, ``{volume: {type: persist, ...}}`` (unitysvc/unitysvc#3098); ``type`` is ``scratch`` (the default) or ``persist``. Each key must be a top-level volume of the spec. A volume not named here is scratch, so one file can back a channel that persists a volume and one that does not. |
+<!-- /fields -->
+
+### ContainerEntry
+
+<!-- fields:ContainerEntry -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `name` | string | yes |  | Entry name, unique within the channel; a DNS label |
+| `service` | string | yes |  | The Compose service that serves it |
+| `port` | integer | yes |  | The service's container port |
+| `path` | string |  |  | Path the entry opens at; starts with / |
+| `auth` | one of `login`, `key`, `app` | yes |  | Who may reach it: the customer's login, a UnitySVC key, or no UnitySVC check (the app's own) |
+<!-- /fields -->
+
+### ScratchVolume
+
+<!-- fields:ScratchVolume -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `type` | `scratch` |  | `scratch` |  |
+<!-- /fields -->
+
+### PersistVolume
+
+<!-- fields:PersistVolume -->
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `type` | `persist` | yes |  |  |
+| `source` | string |  |  | Where the files live: ``{{ storage.path }}/<folder>`` (the instance's own folder in the customer's storage; default: a folder named like the volume) or ``{{ home.path }}/<folder>`` (a folder of the customer's home, which the customer must grant). Nothing else is accepted. |
+| `mode` | one of `rw`, `ro` |  | `rw` | ``rw``: restored and copied back; ``ro``: restored only, never copied back |
+| `exclude` | list of string |  |  | Globs, relative to the directory, that are neither restored nor copied back |
+| `uid` | integer |  |  | Owner of the restored files; with gid, or neither |
+| `gid` | integer |  |  |  |
+<!-- /fields -->

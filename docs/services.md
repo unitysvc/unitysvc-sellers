@@ -34,7 +34,7 @@ The three parts are authored separately but **uploaded together** as one
 service. The platform derives the service's **name** from `listing.name` (falling
 back to `offering.name`) and its **status** from the parts' statuses.
 
-→ Field-by-field schemas live in **[File Schemas](file-schemas.md)**.
+→ Field-by-field schemas live in the **[Reference](reference/provider.md)** pages.
 
 ## The `specs/` layout
 

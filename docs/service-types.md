@@ -99,7 +99,7 @@ Request flow: `Customer → API key → Gateway → seller's upstream creds → 
 Managed channels usually spend quota from your provider account. Define the
 quota once in `provider.json` under named `rate_limits`, then reference those
 names from seller-owned channels with `rate_limit_refs`. See
-[Provider-account rate-limit refs](file-schemas.md#provider-account-rate-limit-refs).
+[Provider-account rate-limit refs](reference/provider.md#provider-account-rate-limit-refs).
 
 ### BYOK (Bring Your Own Key)
 
@@ -125,7 +125,7 @@ The **namespace** of the reference — not its location — declares who owns th
 | `${ secrets.NAME }` | Seller | Seller's secret store |
 | `${ customer_secrets.NAME }` | Customer (BYOK) | Customer's secret store |
 
-A `${ customer_secrets.X }` reference is also its own declaration — the platform auto-detects the customer-required secret by scanning for it; no enrollment parameter is needed. See [File Schemas](file-schemas.md) for the full BYOK model.
+A `${ customer_secrets.X }` reference is also its own declaration — the platform auto-detects the customer-required secret by scanning for it; no enrollment parameter is needed. See [Channels](reference/channels.md#channel-type) for how the platform derives a channel's type.
 
 True production BYOK traffic spends the customer's provider quota, not yours, so
 do not add `rate_limit_refs` to a BYOK channel. (`ops_rate_limit_refs` is not a
@@ -133,7 +133,7 @@ channel key; it is refused.)
 
 ### BYOE (Bring Your Own Endpoint)
 
-A **BYOE channel** uses the customer's key *and* a customer-templated `base_url`, so the customer provides the URL of their own service instance (e.g., self-hosted Ollama). Enrollment required. The channel declares the [enrollment parameters](file-schemas.md#enrollment-parameters) it reads, and the key is a [secret parameter](file-schemas.md#secret-parameters): the customer pastes it when enrolling, and the platform keeps it as a secret:
+A **BYOE channel** uses the customer's key *and* a customer-templated `base_url`, so the customer provides the URL of their own service instance (e.g., self-hosted Ollama). Enrollment required. The channel declares the [enrollment parameters](reference/parameters.md) it reads, and the key is a [secret parameter](reference/parameters.md#secret-parameters): the customer pastes it when enrolling, and the platform keeps it as a secret:
 
 ```json
 // specs/ollama/byoe/offering.json — templates resolve from enrollment parameters
@@ -165,11 +165,11 @@ Two-phase resolution:
 1. **Jinja rendering** (enrollment parameters): `{{ params.base_url }}` → `http://my-server:11434`, `{{ params.api_key }}` → the `${ customer_secrets.NAME }` reference the enrollment stores for the pasted key
 2. **Secret resolution**: `${ customer_secrets.NAME }` → the actual key value from the customer's secret store
 
-The older form, `"api_key": "${ customer_secrets.{{ params.api_key_secret }} }"`, where the customer creates a secret first and enters its name, is still valid. Do not convert an existing parameter in place; see [Secret parameters](file-schemas.md#secret-parameters).
+The older form, `"api_key": "${ customer_secrets.{{ params.api_key_secret }} }"`, where the customer creates a secret first and enters its name, is still valid. Do not convert an existing parameter in place; see [Secret parameters](reference/parameters.md#secret-parameters).
 
 ### Multi-channel services
 
-A single offering isn't limited to one channel. `upstream_access_config` can hold several **upstream access channels** at once — for example a `managed` channel and a `byok` channel reaching the same upstream — and the gateway picks one per request (by `routing_key` match, or forced with `_channel=<name>`). Each channel can carry its own price via a channel-keyed `list_price`, so the same model can be billed per-token on the seller's key and free on the customer's. See [Channel-based Pricing](pricing.md#channel-based-pricing-channel) for the `upstream_access_config` + `list_price` shape.
+A single offering isn't limited to one channel. `upstream_access_config` can hold several **upstream access channels** at once — for example a `managed` channel and a `byok` channel reaching the same upstream — and the gateway picks one per request (by `routing_key` match, or forced with `_channel=<name>`). Each channel can carry its own price via a channel-keyed `list_price`, so the same model can be billed per-token on the seller's key and free on the customer's. See [Channel-based Pricing](reference/pricing.md#channel-based-pricing-channel) for the `upstream_access_config` + `list_price` shape.
 
 ### Multi-server channels (capacity & failover)
 
@@ -205,7 +205,7 @@ How the gateway resolves a channel:
 2. **No `servers`** — use the channel's own top-level fields (the single-server case is unchanged).
 
 Server entries are typed by the channel's `access_method` (an `http` server has `base_url` / `api_key`;
-an `smtp` server has `host` / `port`; see [Servers](file-schemas.md#servers)), exactly the fields you'd
+an `smtp` server has `host` / `port`; see [Servers](reference/channels.md#servers)), exactly the fields you'd
 otherwise place at the channel level, plus optional `name`, `weight` and `acceptable_formats`. When a
 channel has both, each server inherits the channel-level connection fields it does not set itself.
 
@@ -222,7 +222,7 @@ All servers in a channel must be the **same `channel_type`** — failover never 
 `byok` server is never swapped for a `managed` one (which would change whose key and bill applies).
 Because the servers are interchangeable, the channel keeps **one** name, **one** `channel_type`, and
 **one** price: multi-server is invisible to the customer and to
-[channel pricing](pricing.md#channel-based-pricing-channel).
+[channel pricing](reference/pricing.md#channel-based-pricing-channel).
 
 ### Recurrent services
 
@@ -262,10 +262,10 @@ base_url = "https://ntfy.svcpass.com/{{ enrollment.code }}"
 The customer reaches the enrollment at `${API_GATEWAY_BASE_URL}/e/CEFF`, an address the platform
 provides. A user access interface stays canonical: it never reads `{{ enrollment.code }}`, except
 as the whole SMTP `routing_key.username` or S3 bucket segment (see
-[Canonical user access interfaces](file-schemas.md#canonical-user-access-interfaces)).
+[Canonical user access interfaces](reference/interfaces.md#canonical-user-access-interfaces)).
 
 
-See [file-schemas.md](file-schemas.md#jinja2-template-values) for the full templating model, and
+See [Parameters](reference/parameters.md#template-values) for the full templating model, and
 [service-templates.md](service-templates.md) for instantiating these patterns from a template.
 
 ## Comparison Table

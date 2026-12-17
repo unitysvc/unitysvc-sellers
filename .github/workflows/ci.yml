@@ -76,12 +76,12 @@ jobs:
       - name: Verify CLI reference is up-to-date
         run: |
           ./scripts/generate_cli_reference.sh
-          if ! git diff --quiet docs/cli-reference.md; then
-            echo "::error::docs/cli-reference.md is out of date!"
+          if ! git diff --quiet docs/reference/cli.md; then
+            echo "::error::docs/reference/cli.md is out of date!"
             echo ""
             echo "Run ./scripts/generate_cli_reference.sh to regenerate."
             echo ""
-            git diff docs/cli-reference.md | head -40
+            git diff docs/reference/cli.md | head -40
             exit 1
           fi
           echo "CLI reference is up-to-date."

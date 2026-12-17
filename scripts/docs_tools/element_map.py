@@ -193,15 +193,12 @@ def errors(repo: Path) -> list[str]:
 _LABELS = {"required": "required", "typical": "typical", "optional": "optional", "not_allowed": "not allowed"}
 
 
-def _reference(target: str, docs_dir: Path) -> str:
-    """A link when the reference page exists, else its name as plain text."""
-    page = target.split("#", 1)[0]
-    if (docs_dir / page).is_file():
-        return f"[{target}](../{target})"
-    return f"`{target}`"
+def _reference(target: str) -> str:
+    """A link to the reference page, relative to ``choose/``."""
+    return f"[{target}](../{target})"
 
 
-def render(element_map: ElementMap, docs_dir: Path = DOCS) -> str:
+def render(element_map: ElementMap) -> str:
     out = [
         "<!-- Generated from docs/element-map.yaml by scripts/docs_tools/element_map.py; do not edit. -->",
         "",
@@ -251,7 +248,7 @@ def render(element_map: ElementMap, docs_dir: Path = DOCS) -> str:
             cell = element.cells[column]
             text = (cell.label or _LABELS[cell.state]) + (" (publish)" if cell.publish_only else "")
             cells.append(text + marker(cell.note))
-        reference = _reference(element.reference, docs_dir)
+        reference = _reference(element.reference)
         out.append(f"| `{element.path}` | {element.file} | " + " | ".join(cells) + f" | {reference} |")
     if notes:
         out += ["", "Notes:", ""]
