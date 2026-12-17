@@ -46,7 +46,7 @@ See [Interfaces](reference/interfaces.md#canonical-user-access-interfaces).
 
 ### Migrating to unitysvc-core 0.3.0 {#migrating-to-unitysvc-core-030}
 
-See [the migration notes](dev-notes/core-0.3.0-migration.md).
+See [the migration notes](reference/migrating-core-030.md).
 
 ## Secrets: seller-owned vs customer-owned
 

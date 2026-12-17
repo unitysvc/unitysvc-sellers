@@ -1,8 +1,8 @@
 # Interfaces
 
 A listing's `user_access_interfaces` are the addresses customers call: an
-object keyed by interface name, each value an access interface. Citations name
-files in `unitysvc-core` 0.3.28 (core), or the platform backend (backend).
+object keyed by interface name, each value an access interface. 
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 An interface is the service's address, the same for every caller. What a
 request does once it arrives (which upstream, which credentials, which
@@ -22,10 +22,23 @@ enrollment) is the channel's job: see [Channels](channels.md).
 | `sort_order` | integer |  | `0` | Display order |
 <!-- /fields -->
 
+## Routing keys {#routing-keys}
+
+Several services can share one gateway path, such as
+`${API_GATEWAY_BASE_URL}/v1/chat`. The gateway then tells them apart by the
+request's routing key, which it builds from the request body: for an API call,
+its `model` field, as in `{"model": "gpt-4"}`.
+
+- An interface with a `routing_key` answers a request whose key equals it
+  exactly: the same keys and the same values.
+- An interface without a `routing_key` answers any request on its path, but
+  only when no interface on that path matches the request's key exactly.
+- A request that carries no key matches every interface on the path.
+
 ## Canonical user access interfaces {#canonical-user-access-interfaces}
 
 Core renders `{{ service_name }}` (the listing's `name`) and then requires
-(`models/validators.py:1172`, `validate_listing_interfaces_are_canonical`):
+(`models/validators.py`, `validate_listing_interfaces_are_canonical`):
 
 - **A gateway address.** The `base_url` is one of `${API_GATEWAY_BASE_URL}`,
   `${S3_GATEWAY_BASE_URL}`, `${SMTP_GATEWAY_BASE_URL}` or
@@ -57,36 +70,34 @@ has no `/e/` path:
 }
 ```
 
-An enrollment code is six characters of Crockford base32 (backend
-`app/core/enrollment_code.py:20`).
+An enrollment code is six characters of Crockford base32.
 
 Every Jinja reference must also resolve: `routing_vars.X` against the
 listing's `service_options.routing_vars`, `enrollment.X` against `code` and
 `id`. A listing declares no parameters, so `params.X` never resolves (core
-`models/validators.py:1258`, `validate_listing_jinja_var_references`).
+`models/validators.py`, `validate_listing_jinja_var_references`).
 
 ## Rules by gateway {#rules-by-gateway}
 
 | Gateway | Rule | Code (core) |
 |---|---|---|
-| API | Path rules: see [Names](names.md#gateway-paths). | `models/validators.py:569` |
-| SMTP | `base_url` is exactly `${SMTP_GATEWAY_BASE_URL}`, and `routing_key.username` selects the service. | `models/validators.py:828` |
-| S3 | The bucket alias after `${S3_GATEWAY_BASE_URL}/` follows the S3 bucket-name rules, without the `xn--` prefix or the `-s3alias` / `--ol-s3` suffixes. | `models/validators.py:502`, `:533` |
-| MCP | `base_url` is exactly `${MCP_GATEWAY_BASE_URL}`, `access_method` is `mcp`, and `routing_key.namespace` is at most 24 characters of `^[a-z0-9][a-z0-9_]*$`. | `models/validators.py:266`, `:934` |
+| API | Path rules: see [Names](names.md#gateway-paths). | `models/validators.py`, `validate_listing_gateway_base_urls` |
+| SMTP | `base_url` is exactly `${SMTP_GATEWAY_BASE_URL}`, and `routing_key.username` selects the service. | `models/validators.py`, `validate_listing_smtp_base_urls` |
+| S3 | The bucket alias after `${S3_GATEWAY_BASE_URL}/` follows the S3 bucket-name rules, without the `xn--` prefix or the `-s3alias` / `--ol-s3` suffixes. | `models/validators.py`, `validate_s3_gateway_alias`, `validate_listing_s3_base_urls` |
+| MCP | `base_url` is exactly `${MCP_GATEWAY_BASE_URL}`, `access_method` is `mcp`, and `routing_key.namespace` is at most 24 characters of `^[a-z0-9][a-z0-9_]*$`. | `models/validators.py`, `MCP_NAMESPACE_MAX_LEN`, `validate_listing_mcp_base_urls` |
 
 An offering with an `mcp` channel, or with the capability `mcp-delegation`,
 needs `service_type: "mcp"`, and an `mcp` service needs an `mcp` channel (core
-`models/validators.py:879`, `validate_mcp_offering`).
+`models/validators.py`, `validate_mcp_offering`).
 
 ## Interface names {#interface-names}
 
-Keys match `^[a-z0-9][a-z0-9_-]*$` (core `models/validators.py:1014`).
+Keys match `^[a-z0-9][a-z0-9_-]*$` (core `models/validators.py`, `_INTERFACE_NAME_PATTERN`).
 
 ## When a listing has interfaces {#when-required}
 
 - A service with an active channel that the gateway forwards to (one that is
   neither a container channel nor a `me_bound` channel without an endpoint)
-  needs at least one interface. The upload checks this, not `specs validate`
-  (backend `app/crud/service.py`, `_validate_channel_tests`).
+  needs at least one interface (checked at upload).
 - An external app (an offering with no channel) has no interface and no
-  `list_price` (core `validator.py:851`, `validate_external_app_listing`).
+  `list_price` (core `validator.py`, `validate_external_app_listing`).

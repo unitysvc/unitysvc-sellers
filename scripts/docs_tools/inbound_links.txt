@@ -26,3 +26,7 @@ service-templates/
 claude-code-skill/
 file-schemas/#migrating-to-unitysvc-core-030
 file-schemas/#capabilities
+reference/cli/
+sdk/reference/
+reference/migrating-core-030/
+reference/offering/#capabilities

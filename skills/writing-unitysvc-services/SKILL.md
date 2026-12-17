@@ -19,7 +19,7 @@ source ~/.zshrc
 
 `~/.zshrc` defines `UNITYSVC_SELLER_API_KEY`, `UNITYSVC_SELLER_API_URL` (= `https://seller.staging.unitysvc.com/v1/`), and `UNITYSVC_API_KEY` (the same svcpass key used to authenticate as a customer to the gateway). If a command returns 401 or "Missing svcpass API key", you forgot to source.
 
-**Spec version.** This skill describes the spec of `unitysvc-core` 0.3.0, required by the unitysvc-sellers release after 0.3.14 (`unitysvc-core>=0.3.0`). Its validator refuses specs written for older releases: enrollment parameters on the listing (`user_parameters_schema`, `user_parameters_ui_schema`, `service_options.ops_testing_parameters`), retired channel keys (`raw`, `is_primary`, `rate_limits`, `storage_type`, `timeout_ms`, `transport`, `response_rules`, `grants`, …), unknown channel keys, channel names with spaces or `@`, and non-canonical user access interfaces. Demo and production repos may still carry the old shapes until they are migrated; when copying from them, translate per **§11** and `docs/dev-notes/core-0.3.0-migration.md`.
+**Spec version.** This skill describes the spec of `unitysvc-core` 0.3.0, required by the unitysvc-sellers release after 0.3.14 (`unitysvc-core>=0.3.0`). Its validator refuses specs written for older releases: enrollment parameters on the listing (`user_parameters_schema`, `user_parameters_ui_schema`, `service_options.ops_testing_parameters`), retired channel keys (`raw`, `is_primary`, `rate_limits`, `storage_type`, `timeout_ms`, `transport`, `response_rules`, `grants`, …), unknown channel keys, channel names with spaces or `@`, and non-canonical user access interfaces. Demo and production repos may still carry the old shapes until they are migrated; when copying from them, translate per **§11** and `docs/reference/migrating-core-030.md`.
 
 ## 1. Find the right pattern first — don't write blind
 
@@ -528,7 +528,7 @@ A credential parameter is marked `"type": "string", "writeOnly": true` in `schem
 
 Rules (`specs validate` and backend ingest): a channel reading `{{ params.* }}` must declare `params`; it may read only params its `schema` declares; every **required** param needs a value in `testing_defaults` (a schema `default` does not count); every required param must be read by that channel or by document content (another channel's use doesn't count). Numeric/boolean connection fields accept template strings (`"port": "{{ params.port }}"`).
 
-Migrating an old spec: listing `user_parameters_schema` → channel `params.schema`; `user_parameters_ui_schema` → `params.ui_schema`; `service_options.ops_testing_parameters` → `params.testing_defaults` — on **each** channel that reads them. See `docs/dev-notes/core-0.3.0-migration.md`.
+Migrating an old spec: listing `user_parameters_schema` → channel `params.schema`; `user_parameters_ui_schema` → `params.ui_schema`; `service_options.ops_testing_parameters` → `params.testing_defaults` — on **each** channel that reads them. See `docs/reference/migrating-core-030.md`.
 
 ### `params.testing_defaults` shape — literals, except secret parameters
 

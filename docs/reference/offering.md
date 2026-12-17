@@ -2,9 +2,8 @@
 
 `offering.toml` (or `.json`, schema `offering_v1`) describes what the service
 is and how the platform reaches it: its channels, what the platform pays you,
-what it exports to other services. Citations name files in `unitysvc-core`
-0.3.28 (core), or the platform backend (backend) for rules only the upload
-checks.
+what it exports to other services. 
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ### OfferingV1
 
@@ -36,29 +35,31 @@ The field tables of the parts live on their own pages:
 
 ## Rules {#rules}
 
-- **`name`** is a service name without `/`: see [Names](names.md#grammar)
-  (core `models/offering_v1.py:119`).
+- **`name`** follows the service-name grammar, so it may have `/`-separated
+  segments, as in `Qwen/Qwen2.5-Coder-7B-Instruct`: see
+  [Names](names.md#grammar) (core `models/offering_v1.py`,
+  `validate_name_format`, which calls `validate_service_identifier`). It is the
+  upstream's own name, not the service name.
 - **LLM offerings.** When `service_type` is `llm`, `details.context_length`
   and `details.parameter_count` are both present, each a positive integer or
-  `null` for unknown (core `validator.py:616`).
+  `null` for unknown (core `validator.py`, `validate_llm_offering_metadata`).
 - **`details.model`**, when present, matches `^[a-z0-9][a-z0-9._:-]*$`: lower
-  case, no `org/` prefix (core `validator.py:674`).
+  case, no `org/` prefix (core `validator.py`, `validate_offering_model_name`).
 - **Instance spec.** An offering with a container channel has exactly one
   instance spec, the `instance_spec` field or one document of category
   `instance_spec`; any other offering has none (core
-  `models/offering_v1.py:96`).
+  `models/offering_v1.py`, `_one_instance_spec`).
 - **MCP.** An `mcp` channel or the capability `mcp-delegation` needs
   `service_type: "mcp"`, and an `mcp` service needs an `mcp` channel (core
-  `models/validators.py:879`).
+  `models/validators.py`, `validate_mcp_offering`).
 - **`payout_price`** may not contain `base_cost`, which is a list price only
-  (core `base_cost.py:102`).
+  (core `base_cost.py`, `validate_base_cost_payout_price`).
 
 ## Product links {#product-links}
 
 `details.links` maps display labels to the product's own pages. When present
 it holds at most 10 links, labels of at most 40 characters, `https://` URLs
-without credentials, and a `homepage` (core `models/validators.py:1307`,
-`validate_details_links`).
+without credentials, and a `homepage` (core `models/validators.py`, `validate_details_links`).
 
 ```json
 "details": {
@@ -77,26 +78,26 @@ without credentials, and a `homepage` (core `models/validators.py:1307`,
 An offering with no channel (`upstream_access_config` omitted or `{}`) is an
 external app, used at its own site:
 
-- `details.links.homepage` is required (core `models/validators.py:1307`).
+- `details.links.homepage` is required (core `models/validators.py`, `validate_details_links`).
 - Its listing has no `user_access_interfaces` and no `list_price` (core
-  `validator.py:851`).
-- It needs no connectivity test (core `validator.py:869`).
+  `validator.py`, `validate_external_app_listing`).
+- It needs no connectivity test (core `validator.py`, `validate_connectivity_test_exists`).
 
 There is no `external` channel type: see [Channels](channels.md#channel-type).
 
 ## Capabilities {#capabilities}
 
 Each entry of `capabilities` is either an official id or your own declaration
-written `name | explanation` (backend `app/core/capabilities.py`):
+written `name | explanation`. These rules are checked at upload:
 
 - A bare entry must be an official id, exactly. Any other bare string is
-  refused at upload.
+  refused.
 - In `name | explanation`, the text splits at the first `|`. The name is at
   most 64 characters, the explanation at most 500, neither with control
-  characters (`capabilities.py:21`).
-- An offering has at most 32 capabilities (`capabilities.py:23`).
+  characters.
+- An offering has at most 32 capabilities.
 
-The official ids (backend `app/core/capabilities.yml`):
+The official ids:
 
 | Kind | Ids |
 |---|---|

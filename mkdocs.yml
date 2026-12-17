@@ -126,19 +126,19 @@ nav:
       - Names: reference/names.md
       - CLI Reference: reference/cli.md
       - Claude Code Skill: claude-code-skill.md
+      - Migrating to unitysvc-core 0.3.0: reference/migrating-core-030.md
       - File Schemas (moved): file-schemas.md
   - Python SDK:
       - SDK Guide: sdk-guide.md
       - SDK Reference: sdk/reference.md
 
-# Design notes — versioned with the code, not part of the published site.
-not_in_nav: |
-  /dev-notes/*.md
-
-# Plans and specs for work on this repo, and Markdown that belongs to an example
-# spec rather than the site; not built at all.
+# Not built at all: plans and specs for work on this repo, design notes
+# (versioned with the code, not published), the data the element map page is
+# rendered from, and Markdown that belongs to an example spec.
 exclude_docs: |
   /superpowers/
+  /dev-notes/
+  /element-map.yaml
   /examples/**/*.md
 
 # `mkdocs build --strict` fails on warnings only, and these default to info.

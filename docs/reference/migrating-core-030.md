@@ -1,8 +1,8 @@
 # Migrating to unitysvc-core 0.3.0
 
-Moved from the old File Schemas page. A record of what changed in
-`unitysvc-core` 0.3.0, for specs written before it; the current rules are in
-the [reference](../reference/channels.md).
+What changed in `unitysvc-core` 0.3.0, for specs written before it. The
+current rules are in [Channels](channels.md), [Parameters](parameters.md) and
+[Interfaces](interfaces.md).
 
 `unitysvc-core` 0.3.0 refuses the listing-level parameter fields and the retired channel keys. Update specs before moving to a unitysvc-sellers release that requires it.
 
@@ -94,7 +94,7 @@ When several channels read the same parameter, each declares it. A required para
 | `"raw": {...}` | Move its keys onto the channel (or server) itself. |
 | `grants` / `depends_on` | Rename to `customer_access_requests`. |
 | `customer_secrets_required`, `customer_secrets_optional` | Remove them; the platform derives them at upload. |
-| A channel name with a space or `@` (`"OpenAI API"`) | Rename to a valid [channel name](../reference/names.md#channel-names) (`managed`); update channel-keyed `list_price` keys to match. |
+| A channel name with a space or `@` (`"OpenAI API"`) | Rename to a valid [channel name](names.md#channel-names) (`managed`); update channel-keyed `list_price` keys to match. |
 
 For example, an S3 channel:
 
@@ -129,4 +129,4 @@ And an MCP channel:
 "unitysvc": { "access_method": "mcp", "base_url": "https://mcp.example.com/mcp", "auth_mode": "none" }
 ```
 
-Listings also change: a user access interface must be a [canonical gateway address](../reference/interfaces.md#canonical-user-access-interfaces), so an interface that read `{{ enrollment.code }}`, `{{ params.X }}` or `{{ routing_vars.X }}` (other than the SMTP and S3 exceptions), or pointed at an external URL, must be removed or rewritten.
+Listings also change: a user access interface must be a [canonical gateway address](interfaces.md#canonical-user-access-interfaces), so an interface that read `{{ enrollment.code }}`, `{{ params.X }}` or `{{ routing_vars.X }}` (other than the SMTP and S3 exceptions), or pointed at an external URL, must be removed or rewritten.

@@ -5,9 +5,9 @@ customers pay for a set of services. Each is one file: `groups/*.json` or
 `*.toml` (schema `service_group_v1`), and `promotions/*.json` or `*.toml`
 (schema `promotion_v1`), uploaded with `usvc seller groups upload` and
 `usvc seller promotions upload` from the directory that holds them (sellers
-`src/unitysvc_sellers/upload.py:1386`, `:1430`). Both upserts match on `name`.
-Citations name files in `unitysvc-core` 0.3.28 (core), or the platform backend
-(backend).
+`src/unitysvc_sellers/upload.py`, `upload_promotions`, `upload_groups`). Both
+upserts match on `name`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ## Service groups {#service-groups}
 
@@ -31,11 +31,11 @@ Citations name files in `unitysvc-core` 0.3.28 (core), or the platform backend
 
 - `name` and `parent_group_name` are slugs: lowercase letters, digits, `-`
   and `_`, starting with a letter or digit, at most 100 characters (core
-  `models/service_group_data.py:28`).
+  `models/service_group_data.py`, `_GROUP_NAME_PATTERN`).
 - A new seller group with no `parent_group_name` goes under your root group,
   and is created `private`. Updating a group by name changes its
-  `display_name`, `description`, `membership_rules` and `sort_order` (backend
-  `app/api/routes/seller/groups.py:209`, `upsert_seller_group`).
+  `display_name`, `description`, `membership_rules` and `sort_order` (checked
+  at upload).
 
 ```json
 {
@@ -48,8 +48,8 @@ Citations name files in `unitysvc-core` 0.3.28 (core), or the platform backend
 `membership_rules.expression` is evaluated against each service. Its names are
 `service_id`, `seller_id`, `provider_id`, `seller_name`, `provider_name`,
 `name`, `display_name`, `service_type`, `status`, `listing_type`, `tags` and
-`is_featured` (core `models/service_group_data.py:86`). A seller's group matches only that
-seller's services (backend `app/api/routes/seller/groups.py:96`).
+`is_featured` (core `models/service_group_data.py`, `membership_rules`). A seller's group matches only that
+seller's services.
 
 ## Promotions {#promotions}
 
@@ -69,12 +69,13 @@ seller's services (backend `app/api/routes/seller/groups.py:96`).
 | `max_uses` | integer |  |  | Maximum total redemptions (code-based only) |
 <!-- /fields -->
 
-`pricing` is a price applied to the existing one, for example
-`{"type": "multiply", "factor": "0.80"}`, and must be one the pricing engine
-accepts (backend `app/services/promotion.py:48`).
+`pricing` is a price applied to the running charge, and must be one the
+pricing engine accepts (checked at upload). To take a share off, scale
+`customer_charge` with an `expr`: `{"type": "expr", "expr": "customer_charge * 0.80"}`
+is 20% off. A `multiply` needs a `base`, so `{"type": "multiply", "factor": "0.80"}`
+alone is refused.
 
-`scope` chooses who and what (backend `app/api/routes/seller/promotions.py:122`,
-`_materialize_scope`):
+`scope` chooses who and what (applied at upload):
 
 | `scope` key | Value | Effect |
 |---|---|---|
@@ -87,7 +88,6 @@ accepts (backend `app/services/promotion.py:48`).
 | `services` | a list of service names | those services, through a group made for the promotion |
 | neither | | all your services |
 
-- Developer sellers cannot create or change promotions (backend
-  `app/api/routes/seller/promotions.py:319`).
+- Developer sellers cannot create or change promotions (checked at upload).
 - A new promotion may cover only services whose payout is a revenue share
-  (backend `app/api/routes/seller/promotions.py:336`).
+  (checked at upload).

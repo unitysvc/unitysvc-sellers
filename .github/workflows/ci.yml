@@ -73,6 +73,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[docs]"
+      - name: Install the unitysvc-core release the reference pages describe
+        run: |
+          CORE_VERSION=$(sed -n 's/^CORE_VERSION = "\(.*\)"$/\1/p' scripts/docs_tools/reference.py)
+          test -n "$CORE_VERSION"
+          pip install "unitysvc-core==$CORE_VERSION"
+      - name: Verify the reference tables match the models
+        run: python scripts/docs_tools/reference.py --check
       - name: Verify CLI reference is up-to-date
         run: |
           ./scripts/generate_cli_reference.sh

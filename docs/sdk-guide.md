@@ -319,9 +319,8 @@ with Client() as client:
     # Create or update by name. Returns a Promotion bound to its id.
     promo = client.promotions.upsert({
         "name": "summer2026",
-        "code": "SUMMER2026",
-        "pricing": {"type": "percentage_off", "percentage": "25.00"},
-        "scope": {"service_type": "llm"},
+        "pricing": {"type": "expr", "expr": "customer_charge * 0.75"},  # 25% off
+        "scope": {"customers": {"code": "SUMMER2026"}, "service_groups": ["my-llm-services"]},
         "apply_at": "request",
         "priority": 10,
         "status": "active",
@@ -538,6 +537,15 @@ with Client() as client:
 `update` changes the owner's settings: `name`, a Markdown `description`,
 `retention_seconds` or `status` (`active`, or `readonly`, where only the owner
 and moderators post). Omitted fields are unchanged.
+
+A room reports its retention in four fields. `retention_seconds` is how long
+it keeps messages, and `keep_forever` is true when that is indefinitely
+(`retention_seconds` is null). `max_retention_seconds` is the longest it may
+keep them: the cap its enrollment's request set, or the kind's maximum, or
+null when neither caps it. `owner_sets_retention` says whether the owner may
+change `retention_seconds` at all; when it does, the new value must be 0 or
+more and at most `max_retention_seconds`. A `support` or `helpdesk` room keeps
+every message, and its retention cannot be changed.
 
 ## `client.secrets`
 

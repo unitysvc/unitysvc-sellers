@@ -5,9 +5,9 @@ what other services may ask of it. A channel's `customer_access_requests` asks
 the enrolling customer to let this service use other services, or platform
 resources, on their behalf. The customer approves each request when they
 enroll, and what they approve becomes the policy of the key the service uses
-for them. All of it is defined in `unitysvc-core` 0.3.28 `grants.py` (core),
-whose module docstring describes the model; the backend (backend) adds the
-upload checks.
+for them. All of it is defined in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> `grants.py` (core),
+whose module docstring describes the model. A rule marked *checked at upload*
+is applied by the platform when you upload.
 
 ## Exports {#exports-field}
 
@@ -28,7 +28,7 @@ upload checks.
 ```
 
 `exports` takes the keys `permissions`, `options` and `options_ui_schema`
-(core `grants.py:255`, `parse_exports`).
+(core `grants.py`, `parse_exports`).
 
 ### Permissions {#permissions}
 
@@ -37,13 +37,13 @@ upload checks.
   `invoke` only if declared.
 - A permission name matches `^[a-z][a-z0-9_]*$`, and each route is
   `<METHOD> /<path>`, where the method is `*` or an HTTP method and the path
-  may use `*` (core `grants.py:157`, `:161`).
+  may use `*` (core `grants.py`, `_ROUTE`, `_PERMISSION_NAME`).
 - Permissions are never inferred from HTTP methods.
 
 ### Options {#options}
 
 `options` is a JSON Schema object of what a grant may customize (core
-`grants.py:292`, `_check_options_schema`):
+`grants.py`, `_check_options_schema`):
 
 - `"type": "object"`, and only declared properties are accepted.
 - Every option is optional: no `required`.
@@ -77,8 +77,7 @@ On any channel of `upstream_access_config`:
 ]
 ```
 
-A request takes these keys (core `grants.py:233`, `:444`,
-`validate_access_requests`):
+A request takes these keys (core `grants.py`, `_REQUEST_KEYS`, `validate_access_requests`):
 
 | Key | Required | Meaning |
 |---|---|---|
@@ -97,14 +96,14 @@ each fixes an option to a different value. A channel with requests is
 `specs validate` checks only the shape of each request. The upload also checks
 each against the target's published `exports`: every permission must be one
 the target exports, `invoke` included, and every option must be exported and
-valid for it (backend `app/workers/ingest_tasks/offering.py:142`).
+valid for it (checked at upload).
 
 ### Longer-lived keys {#apikey}
 
 A key leased for the enrollment lives an hour. One `apikey` request asks for
 longer: it takes only `object`, `required`, `justification` and
 `limits.api_key_lifespan`, whole seconds from 1 to 86400, and grants nothing
-(core `grants.py:141`–`149`, `:629`).
+(core `grants.py`, `APIKEY_OBJECT`, `_check_apikey_request`).
 
 ```json
 {"object": "apikey", "required": false, "limits": {"api_key_lifespan": 14400},
@@ -115,11 +114,13 @@ longer: it takes only `object`, `required`, `justification` and
 
 `resource:room` asks for a room the platform provisions for the enrollment. Its
 `kind` option is one of `chat`, `support`, `announcement` and `discussion`, and
-the kind bounds the permissions (core `grants.py:202`, `ROOM_KINDS`).
-`max_members` and `max_retention` (seconds) cap the room. Enrollments
-provision only `chat` and `support` rooms today, and a `support` room keeps
-all its messages, so it takes no `max_retention` (backend
-`app/core/room_kinds.py:288`, `check_room_requests`).
+the kind bounds the permissions (core `grants.py`, `ROOM_KINDS`).
+`max_members` and `max_retention` (seconds) cap the room: the room's owner
+may then keep messages for at most `max_retention` seconds. Enrollments
+provision only `chat` and `support` rooms, and a `support` room keeps all its
+messages, so it takes no `max_retention` (both checked at upload). See
+[`client.rooms`](../sdk-guide.md#clientrooms) for how a room reports its
+retention.
 
 A channel whose only content is such a request needs no upstream server, and
 its service no user access interface; it then needs a connectivity test of its
@@ -142,7 +143,7 @@ own (see [Documents](documents.md#connectivity-tests)).
 ## Limits {#limits}
 
 Any service can be limited, since the platform meters every call (core
-`grants.py:163`, `:409`):
+`grants.py`, `_LIMIT`, `validate_limits`):
 
 | Key | Value |
 |---|---|

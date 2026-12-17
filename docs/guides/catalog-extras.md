@@ -14,10 +14,10 @@ you then activate or pause it remotely.
 // promotions/launch-week.json
 {
     "name": "launch-week",
-    "description": "20% off all LLM listings",
-    "scope": { "service_type": "llm" },          // which services it applies to
-    "pricing": { "type": "percentage", "value": "20" },
-    "apply_at": "list_price",
+    "description": "20% off my LLM services",
+    "scope": { "service_groups": ["my-llm-services"] },  // which services it applies to
+    "pricing": { "type": "expr", "expr": "customer_charge * 0.80" },
+    "apply_at": "request",
     "priority": 100,
     "status": "paused"
 }
@@ -45,12 +45,11 @@ A **service group** bundles related services behind one addressable path
 member. You author a JSON or TOML file in `groups/` and upload it.
 
 ```json
-// groups/llm.json
+// groups/my-llm-services.json
 {
-    "name": "llm",
-    "display_name": "LLM pool",
-    "group_type": "load_balance",
-    "membership_rules": { "service_type": "llm" },
+    "name": "my-llm-services",
+    "display_name": "My LLM services",
+    "membership_rules": { "expression": "service_type == 'llm'" },
     "status": "active"
 }
 ```
@@ -58,12 +57,13 @@ member. You author a JSON or TOML file in `groups/` and upload it.
 ```bash
 usvc seller groups upload      # every file in groups/ (no dry run)
 usvc seller groups list
-usvc seller groups show llm
-usvc seller groups delete llm
+usvc seller groups show my-llm-services
+usvc seller groups delete my-llm-services
 ```
 
-Key fields: `group_type`, `membership_rules` (which services join),
-`parent_group_name`, `access_interface_data_template`, `sort_order`. See
+Key fields: `membership_rules` (which services join),
+`parent_group_name`, `access_interface_data_template`, `sort_order`. The
+platform derives `group_type`. See
 [Groups and promotions](../reference/service-group.md#service-groups). A **PlatformService** (`/p/<capability>`) is
 platform-managed — see [Service Templates](../service-templates.md#2-platform-services-opt-in-through-the-template).
 

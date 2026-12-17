@@ -1,8 +1,8 @@
 # Provider {#schema-provider_v1}
 
 `provider.toml` (or `.json`, schema `provider_v1`) describes who operates the
-upstream: one per provider directory. Citations name files in `unitysvc-core`
-0.3.28 (core).
+upstream: one per provider directory. Citations name the file and function in
+unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core).
 
 ### ProviderV1
 
@@ -25,7 +25,7 @@ upstream: one per provider directory. Citations name files in `unitysvc-core`
 <!-- /fields -->
 
 `name` follows [the provider-name rules](names.md#provider-names) (core
-`models/provider_v1.py:64`). A namespaced service name starts with it (see
+`models/provider_v1.py`, `validate_name_format`). A namespaced service name starts with it (see
 [Names](names.md#namespaced-and-top-level-names)).
 
 `documents` takes the same document objects as an offering's: see
@@ -35,11 +35,19 @@ upstream: one per provider directory. Citations name files in `unitysvc-core`
 
 `rate_limits` declares the limits of your account with the upstream. A channel
 consumes them by naming them in its `rate_limit_refs` (see
-[Channels](channels.md#httpchannel)).
+[Channels](channels.md#httpchannel)); every channel of yours that names a
+limit draws on the same bucket (core `models/provider_data.py`,
+`ProviderAccountRateLimit`).
+
+- A limit is your account's, shared by every service and customer routed
+  through that credential. You do not state any one customer's allowance: the
+  gateway derives a customer's share from your account's limit.
+- With `rate_limits` omitted, the gateway enforces no provider limit
+  (core `models/provider_data.py`, `ProviderData.rate_limits`).
 
 `concurrent` counts requests in flight and takes no `window`; every other unit
 is counted over a `window`, which is then required (core
-`models/provider_data.py:68`).
+`models/provider_data.py`, `_window_matches_unit`).
 
 ### ProviderAccountRateLimit
 
@@ -59,7 +67,7 @@ is counted over a `window`, which is then required (core
 run by `usvc seller specs populate`. The command prefers a
 `services_populator` in `templates/config.json` or a top-level `config.json`,
 run from the repository root; one in a provider file is the older place, run
-from that file's directory (sellers `src/unitysvc_sellers/populate.py:55`).
+from that file's directory (sellers `src/unitysvc_sellers/populate.py`, `_populator_sources`).
 
 ### ServicesPopulator
 

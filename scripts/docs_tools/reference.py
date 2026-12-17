@@ -13,11 +13,19 @@ with::
 
     python scripts/docs_tools/reference.py          # rewrite
     python scripts/docs_tools/reference.py --check  # exit 1 if a table is stale
+
+The tables describe one release of ``unitysvc-core``, ``CORE_VERSION``, which
+the pages state wherever they write ``<!-- core-version -->...<!-- /core-version -->``.
+It is the only place the version is written: the script refuses to run against
+any other installed release, the tests that compare the tables with the models
+skip, and the docs CI job installs exactly this release. To move to a new
+release, change ``CORE_VERSION``, install it, and rerun the script.
 """
 
 from __future__ import annotations
 
 import enum
+import importlib.metadata
 import re
 import sys
 import types
@@ -35,6 +43,10 @@ from unitysvc_core.models.promotion_data import PromotionV1
 from unitysvc_core.models.provider_v1 import ProviderV1
 from unitysvc_core.models.service_group_data import ServiceGroupV1
 
+# The unitysvc-core release the reference pages describe. The docs CI job reads
+# it from this line, so keep it a plain string literal.
+CORE_VERSION = "0.3.28"
+
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 REFERENCE = DOCS / "reference"
@@ -43,6 +55,7 @@ REFERENCE = DOCS / "reference"
 # fields is a spec model too, and has one table.
 FILE_MODELS: tuple[type[BaseModel], ...] = (ProviderV1, OfferingV1, ListingV1, ServiceGroupV1, PromotionV1)
 
+_VERSION = re.compile(r"(<!-- core-version -->)[^<]*(<!-- /core-version -->)")
 _BLOCK = re.compile(r"(<!-- fields:(?P<name>\w+) -->\n)(?P<body>.*?)(<!-- /fields -->)", re.DOTALL)
 # A union of more models than this is named by count, with a link to its page.
 _MAX_LISTED = 4
@@ -213,6 +226,7 @@ def sync_reference(docs: Path, *, check: bool) -> list[Path]:
         links = {name: (p[0].name if p[0] != page else "") + f"#{name.lower()}" for name, p in where.items()}
         text = page.read_text(encoding="utf-8")
         new = _BLOCK.sub(lambda m, links=links: m[1] + render_fields(models[m["name"]], links) + m[4], text)
+        new = _VERSION.sub(lambda m: m[1] + CORE_VERSION + m[2], new)
         if new != text:
             stale.append(page)
             if not check:
@@ -220,10 +234,28 @@ def sync_reference(docs: Path, *, check: bool) -> list[Path]:
     return stale
 
 
+def installed_core_version() -> str:
+    """The installed ``unitysvc-core`` release (the package has no ``__version__``)."""
+    return importlib.metadata.version("unitysvc-core")
+
+
+def installed_core_is_described() -> bool:
+    """Whether the installed ``unitysvc-core`` is the release the pages describe."""
+    return installed_core_version() == CORE_VERSION
+
+
 def main(argv: list[str]) -> int:
     check = argv == ["--check"]
     if argv and not check:
         print("usage: reference.py [--check]", file=sys.stderr)
+        return 2
+    if not installed_core_is_described():
+        print(
+            f"unitysvc-core {installed_core_version()} is installed, but the reference pages describe "
+            f"{CORE_VERSION} (CORE_VERSION in {Path(__file__).name}). Install that release, or change "
+            "CORE_VERSION to move the pages to the installed one.",
+            file=sys.stderr,
+        )
         return 2
     stale = sync_reference(DOCS, check=check)
     for page in stale:

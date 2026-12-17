@@ -3,8 +3,8 @@
 A channel's `params` declares the values the enrolling customer fills in. The
 channel reads each one as `{{ params.NAME }}`, which makes it an
 [`enrollable` channel](channels.md#channel-type). Parameters belong to the
-channel that reads them; a listing declares none. Citations name files in
-`unitysvc-core` 0.3.28 (core).
+channel that reads them; a listing declares none. Citations name the file and function in
+unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core).
 
 ### ChannelParams
 
@@ -19,11 +19,11 @@ channel that reads them; a listing declares none. Citations name files in
 ## Rules {#rules}
 
 `specs validate` checks each channel's parameters (core
-`parameter_usage.py:153`, `validate_channel_parameters`):
+`parameter_usage.py`, `validate_channel_parameters`):
 
 - A channel that reads `{{ params.* }}` declares `params`.
 - `params` has only the keys `schema`, `ui_schema` and `testing_defaults`
-  (`parameter_usage.py:128`).
+  (`parameter_usage.py`, `CHANNEL_PARAMS_FIELDS`).
 - `schema` is a JSON Schema object, valid under Draft 7, and self-contained:
   no `$ref`.
 - A channel reads only the parameters its `schema` declares.
@@ -33,8 +33,7 @@ channel that reads them; a listing declares none. Citations name files in
 
 Each required parameter must also be read, by its own channel or by the
 content of a document; another channel's use does not count. A deprecated
-offering or listing is exempt (core `parameter_usage.py:225`,
-`validate_required_parameter_usage`).
+offering or listing is exempt (core `parameter_usage.py`, `validate_required_parameter_usage`).
 
 A listing's `user_parameters_schema` is refused: declare the parameters in the
 `params` of the channel that reads them (same function).
@@ -45,10 +44,10 @@ A parameter of `"type": "string"` with `"writeOnly": true` is a secret
 parameter. The platform saves the value the customer gives as one of their
 secrets, and the enrollment holds a `${ customer_secrets.NAME }` reference in
 its place. `"format": "password"` only masks the input, and its value is kept
-as given (core `parameter_usage.py:34`, `secret_parameters`).
+as given (core `parameter_usage.py`, `secret_parameters`).
 
 A channel's `api_key` may be exactly `{{ params.NAME }}` only when `NAME` is a
-secret parameter (core `validator.py:268`, `validate_api_key_secrets`).
+secret parameter (core `validator.py`, `validate_api_key_secrets`).
 
 ```json
 {
@@ -70,7 +69,7 @@ secret parameter (core `validator.py:268`, `validate_api_key_secrets`).
 ## Templates a channel may read {#template-values}
 
 `specs validate` renders a channel with these values, using `testing_defaults`
-for its parameters (core `validator.py:529`, `_secret_reference_errors`):
+for its parameters (core `validator.py`, `_secret_reference_errors`):
 
 | Form | Value |
 |---|---|

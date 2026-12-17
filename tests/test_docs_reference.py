@@ -6,7 +6,17 @@ import re
 from pathlib import Path
 
 import pytest
-from docs_tools.reference import DOCS, blocks, render_fields, spec_models, sync_reference
+from docs_tools.reference import (
+    CORE_VERSION,
+    DOCS,
+    ROOT,
+    blocks,
+    installed_core_is_described,
+    installed_core_version,
+    render_fields,
+    spec_models,
+    sync_reference,
+)
 from pydantic import BaseModel, Field
 
 import unitysvc_sellers
@@ -29,10 +39,21 @@ WRAPPERS = [
 ]
 
 
+# The tables describe CORE_VERSION. Against another installed release they would
+# differ for reasons no change here made, so these tests skip; the docs CI job
+# installs CORE_VERSION and runs ``reference.py --check``.
+describes_installed_core = pytest.mark.skipif(
+    not installed_core_is_described(),
+    reason=f"the pages describe unitysvc-core {CORE_VERSION}; {installed_core_version()} is installed",
+)
+
+
+@describes_installed_core
 def test_tables_are_fresh():
     assert sync_reference(DOCS, check=True) == [], "run: python scripts/docs_tools/reference.py"
 
 
+@describes_installed_core
 def test_every_spec_model_has_exactly_one_table():
     found = blocks(DOCS)
     names = [model.__name__ for model in spec_models()]
@@ -49,6 +70,19 @@ def test_sync_rewrites_a_stale_table_and_check_does_not(tmp_path: Path):
     assert sync_reference(tmp_path, check=False) == [page]
     assert "| `up_to` |" in page.read_text()
     assert sync_reference(tmp_path, check=True) == []
+
+
+def test_sync_writes_the_core_version(tmp_path: Path):
+    page = tmp_path / "reference" / "p.md"
+    page.parent.mkdir()
+    page.write_text("Core <!-- core-version -->0.0.1<!-- /core-version -->.\n")
+    assert sync_reference(tmp_path, check=False) == [page]
+    assert page.read_text() == f"Core <!-- core-version -->{CORE_VERSION}<!-- /core-version -->.\n"
+
+
+def test_ci_installs_the_core_version_the_pages_describe():
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    assert "CORE_VERSION" in ci and "reference.py --check" in ci
 
 
 def test_sync_refuses_a_block_for_an_unknown_model(tmp_path: Path):

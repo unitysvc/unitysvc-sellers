@@ -2,8 +2,8 @@
 
 `listing.toml` (or `.json`, schema `listing_v1`) describes how the service is
 sold: its name, its price to customers, the addresses customers call and the
-documents they read. Citations name files in `unitysvc-core` 0.3.28 (core), or
-the platform backend (backend) for rules only the upload checks.
+documents they read. 
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ### ListingV1
 
@@ -29,28 +29,27 @@ The field tables of the parts live on their own pages:
 ## Rules {#rules}
 
 - **`name`** is the service name: see [Names](names.md). A namespaced name
-  starts with the provider's name (core `validator.py:1383`).
+  starts with the provider's name (core `validator.py`, `_namespace_errors`).
 - **External apps.** When the offering declares no channel, the listing has no
-  `user_access_interfaces` and no `list_price` (core `validator.py:851`).
+  `user_access_interfaces` and no `list_price` (core `validator.py`, `validate_external_app_listing`).
 - **Connectivity test.** The listing has a document of category
   `connectivity_test`, unless the offering declares no channel or only
-  container channels (core `validator.py:869`). See
+  container channels (core `validator.py`, `validate_connectivity_test_exists`). See
   [Documents](documents.md#connectivity-tests).
 - **Parameters** are declared on channels; a listing's
-  `user_parameters_schema` is refused (core `parameter_usage.py:225`).
+  `user_parameters_schema` is refused (core `parameter_usage.py`, `validate_required_parameter_usage`).
 - **`list_price`**: `base_cost` prices a container channel only (core
-  `base_cost.py:74`). A channel-keyed price names only channels the offering
-  declares (backend `app/crud/service.py:976`, `_validate_list_price_channels`).
-- **Status.** The upload refuses a service whose provider, offering or listing
-  is `draft`, and an omitted `status` is `draft` (backend
-  `app/workers/ingest_tasks/service.py:870`).
+  `base_cost.py`, `validate_base_cost_list_price`). A channel-keyed price names only channels the offering
+  declares (checked at upload).
+- **Status.** A service whose provider, offering or listing is `draft` is
+  refused, and an omitted `status` is `draft` (checked at upload).
 
 ## Audience {#audience}
 
 `audience` lists short phrases saying who the service is for and what a buyer
 must know before enrolling. At most 8 phrases, each 1 to 120 characters,
 plain text (no URLs or markup, no line breaks), none twice (core
-`models/listing_data.py:121`).
+`models/listing_data.py`, `validate_audience`).
 
 ```json
 "audience": [
@@ -61,7 +60,7 @@ plain text (no URLs or markup, no line breaks), none twice (core
 
 ## Service options {#service-options}
 
-`service_options` takes only these keys (core `models/validators.py:373`,
+`service_options` takes only these keys (core `models/validators.py`, `SUPPORTED_SERVICE_OPTIONS`,
 `validate_service_options`):
 
 | Key | Value |

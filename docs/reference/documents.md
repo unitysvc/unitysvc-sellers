@@ -2,7 +2,7 @@
 
 `documents` on a provider, an offering or a listing is an object of documents
 keyed by title. A document is a file in the repository (`file_path`) or a page
-elsewhere (`external_url`). Citations name files in `unitysvc-core` 0.3.28
+elsewhere (`external_url`). Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version -->
 (core). How to write the documents themselves is in
 [Documenting services](../documenting-services.md).
 
@@ -26,27 +26,25 @@ elsewhere (`external_url`). Citations name files in `unitysvc-core` 0.3.28
 ## Rules {#rules}
 
 - **`file_path`** is a relative path to a file that exists, never a URL; use
-  `external_url` for a URL (core `validator.py:181`).
+  `external_url` for a URL (core `validator.py`, `_file_reference_errors`).
 - **`meta.output_contains`** is refused. A test passes or fails on its exit
-  code (core `models/documents.py:48`).
+  code (core `models/documents.py`, `_no_output_contains`).
 
 ## Connectivity tests {#connectivity-tests}
 
 A listing has at least one document of category `connectivity_test` (core
-`validator.py:869`). An external app and a container-only service need none.
-At upload one of them must be active (backend `app/crud/service_listing.py`,
-`validate_listing`).
+`validator.py`, `validate_connectivity_test_exists`). An external app and a container-only service need none.
+One of them must be active (checked at upload).
 
 A test's `meta.channels` names the channels it runs for; a test without it runs
 for all of them. When the listing has no user access interface, each
 `me_bound` channel without an endpoint, and each container channel, needs an
-active test, not skipped, that runs for it (backend `app/crud/service.py:750`,
-`_validate_channel_tests`).
+active test, not skipped, that runs for it (checked at upload).
 
 ## Instance specs {#instance-specs}
 
 A document of category `instance_spec` is the Compose file a container
-channel runs (core `models/documents.py:60`):
+channel runs (core `models/documents.py`, `_instance_spec_format`):
 
 - `meta.format` is a supported format (`compose`, the default).
 - It has exactly one of `file_path` and `external_url`.

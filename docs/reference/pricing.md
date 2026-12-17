@@ -3,25 +3,25 @@
 Two fields hold a price: the offering's `payout_price` (what the platform pays
 you) and the listing's `list_price` (what the customer pays). Both take the
 same price object, chosen by its `type`, and each file's `currency` says what
-the amounts are in. Citations name files in `unitysvc-core` 0.3.28 (core), the
-platform backend (backend), or the platform frontend (frontend).
+the amounts are in. 
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ## Rules {#rules}
 
 - **Amounts are strings or integers.** A float is refused, so write `"0.50"`,
-  not `0.50` (core `models/pricing.py:36`, `:67`).
+  not `0.50` (core `models/pricing.py`, `_validate_price_string`, `_validate_amount_string`).
 - **Token prices** give `price`, or both `input` and `output`. With `input` and
   `output` only, `price` is filled with the summary `(input + 4 × output) / 5`
-  (core `models/pricing.py:454`).
+  (core `models/pricing.py`, `validate_price_fields`).
 - **`revenue_share`** pays you a percentage of what the customer was charged,
-  so it suits `payout_price` (core `models/pricing.py:888`).
+  so it suits `payout_price` (core `models/pricing.py`, `RevenueSharePriceData`).
 - **`expr`** is meant for `payout_price`, where its result needs no explanation
-  to a customer (core `models/pricing.py:1557`).
+  to a customer (core `models/pricing.py`, `ExprPriceData`).
 - **`base_cost`** is a `list_price` type only, and prices a container channel:
-  see [base_cost](#basecostpricedata) (core `base_cost.py:74`, `:102`).
+  see [base_cost](#basecostpricedata) (core `base_cost.py`, `validate_base_cost_list_price`, `validate_base_cost_payout_price`).
 - **`channel`**: `default` must be one of `channels` (core
-  `models/pricing.py:1849`). In a `list_price`, every channel it names must be a
-  channel of the offering (backend `app/crud/service.py:976`).
+  `models/pricing.py`, `_validate_default_and_price`). In a `list_price`, every channel it names must be a
+  channel of the offering (checked at upload).
 
 ## Price types {#price-types}
 
@@ -45,7 +45,7 @@ platform backend (backend), or the platform frontend (frontend).
 ## Metrics and `based_on` {#based-on}
 
 `tiered`, `graduated` and `expr` read a metric by name, resolved in this order
-(core `models/pricing.py:1458`, `_get_metric_value`):
+(core `models/pricing.py`, `_get_metric_value`):
 
 1. `request_count` or `customer_charge`.
 2. A unit of an equivalence group, converted from whichever unit of the group
@@ -54,7 +54,7 @@ platform backend (backend), or the platform frontend (frontend).
 4. An arithmetic expression over these names, with `+`, `-`, `*`, `/` and
    numbers.
 
-The equivalence groups (core `models/pricing.py:1386`, `EQUIVALENCE_GROUPS`):
+The equivalence groups (core `models/pricing.py`, `EQUIVALENCE_GROUPS`):
 
 | Group | Units |
 |---|---|
@@ -66,8 +66,7 @@ The equivalence groups (core `models/pricing.py:1386`, `EQUIVALENCE_GROUPS`):
 
 ## The `description` {#description}
 
-The marketplace parses a price's `description` to style its parts (frontend
-`lib/pricing.ts:294`, `parsePriceDescription`). It matters most where `type`
+The marketplace parses a price's `description` to style its parts. It matters most where `type`
 carries no unit a customer counts: a `channel` price, and a `constant` price
 that is really per message, say.
 
@@ -213,9 +212,8 @@ the metered time. Bare, the customer pays exactly that cost; compose it with
 `multiply` or `add` for a margin. When it stores the listing, the platform
 writes the cost of a month of running into `price` (the dearest channel's,
 when the leaf prices several), replacing what you wrote; each run is priced
-from the size table as it is then (backend `app/core/compute_cost.py:211`,
-`summarize_base_cost`). A container channel's `list_price` must cover its
-cost (backend `app/core/compute_cost.py:497`).
+from the size table as it is then. A container channel's `list_price` must
+cover its cost (checked at upload).
 
 ```json
 "list_price": { "type": "multiply", "factor": "1.2", "base": { "type": "base_cost" } }
@@ -361,7 +359,7 @@ A price per [channel](channels.md): `channels` maps a channel name to any
 price, and `default` names the channel whose price applies when a request's
 channel is unknown or unset. When you set no `price`, its summary is the
 highest of its channels' prices
-(core `models/pricing.py:1849`).
+(core `models/pricing.py`, `_validate_default_and_price`).
 
 ```json
 "list_price": {

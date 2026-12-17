@@ -1,10 +1,8 @@
 # Names
 
 The rules for the names in a spec: the service name, the provider name, channel
-names, interface names, and the gateway path in a `base_url`. Every rule here is
-checked by `usvc seller specs validate`. Citations name files in
-`unitysvc-core` 0.3.28 (core), or the platform backend (backend) when only
-the upload checks a rule.
+names, interface names, and the gateway path in a `base_url`. 
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ## The service name is `listing.name`
 
@@ -24,7 +22,7 @@ name = "cohere/command-r-plus"
 ### Grammar {#grammar}
 
 A service name has the form `<name>[@<variant>]` (core
-`models/validators.py:103`, `validate_service_identifier`):
+`models/validators.py`, `validate_service_identifier`):
 
 | Rule | Detail |
 |---|---|
@@ -50,30 +48,31 @@ name = "-leading-dash" # starts with '-'
 ### Namespaced and top-level names {#namespaced-and-top-level-names}
 
 A name with a `/` before any `@` is namespaced, and its first segment must be
-your provider's `name` (core `validator.py:1383`, `_namespace_errors`; backend
-`app/workers/ingest_tasks/listing.py:150`). A name with no `/` is top-level.
-The validator accepts its grammar; the backend notes that gating top-level
-names against a reservation list is still to come
-(`app/workers/ingest_tasks/listing.py:142`).
+your provider's `name` (core `validator.py`, `_namespace_errors`; also
+checked at upload). A name with no `/` is top-level.
+
+A member of a platform service is named `<platform>/<provider>/...`: its
+provider's `name` is the **second** segment. The upload accepts that form.
+`specs validate`, run where it finds the provider's file, checks only the first
+segment and reports it.
 
 ## Provider names {#provider-names}
 
 `provider.name` takes letters, digits, `.`, `-` and `_`, starts and ends with a
-letter or digit, and has no `/` (core `models/validators.py:11`,
-`validate_name`).
+letter or digit, and has no `/` (core `models/validators.py`, `validate_name`).
 
 ## Channel names {#channel-names}
 
 A channel name is a key of `upstream_access_config` and of a channel-keyed
 price. It follows the segment grammar above, but a single character is allowed
 and `@` is not, since `@` selects a channel in `<name>@<channel>` (core
-`models/validators.py:194`, `validate_channel_name`; checked for every key at
-`models/channel.py:630`).
+`models/validators.py`, `validate_channel_name`; checked for every key at
+`models/channel.py`, `_validate_names`).
 
 ## Interface names {#interface-names}
 
 A key of `user_access_interfaces` matches `^[a-z0-9][a-z0-9_-]*$` (core
-`models/validators.py:1014`).
+`models/validators.py`, `_INTERFACE_NAME_PATTERN`).
 
 ## Gateway paths in `base_url` {#gateway-paths}
 
@@ -89,19 +88,18 @@ base_url = "${API_GATEWAY_BASE_URL}/a/cohere-latest"
 ```
 
 A literal first segment of two or more characters is also accepted, with
-listings told apart by `routing_key` (core `models/validators.py:569`,
-`validate_listing_gateway_base_urls`).
+listings told apart by `routing_key` (core `models/validators.py`, `validate_listing_gateway_base_urls`).
 
 ### Reserved prefixes {#reserved-prefixes}
 
 - **One-character first segments** are reserved for the platform. Only `a` is
   open to listings, and the rest of the path after `a/` must follow the name
   grammar, so `a/` alone and `a/x` are refused (core
-  `models/validators.py:569`).
+  `models/validators.py`, `validate_listing_gateway_base_urls`).
 - **`/p/<route>`** is the address of a platform service. Only a listing under
   `platform-services/` may use it, written exactly
   `${API_GATEWAY_BASE_URL}/p/<route>` with one route shared by all its
-  interfaces (core `models/validators.py:658`,
+  interfaces (core `models/validators.py`, `_PLATFORM_BASE_URL_RE`,
   `validate_platform_listing_base_urls`).
 
 ```toml
@@ -117,7 +115,7 @@ base_url = "https://api.cohere.com/v2"                       # not a gateway add
 Commands that take a service `NAME` match it against the service name as a
 shell-style pattern: case-sensitive, with `*` spanning `/`, and `%` accepted
 for `*` so the pattern needs no quoting (sellers
-`src/unitysvc_sellers/utils.py:120`, `service_name_matches`). A literal name
+`src/unitysvc_sellers/utils.py`, `service_name_matches`). A literal name
 matches one service; `cohere/*` matches a provider's namespaced services.
 
 ```bash

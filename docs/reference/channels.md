@@ -7,13 +7,14 @@ supplies or approves. Each channel can be priced on its own (see
 [Pricing](pricing.md#channelpricedata)). An external app, used at its own site,
 declares no channel: omit `upstream_access_config` or leave it `{}`.
 
-Citations name files in `unitysvc-core` 0.3.28 (core), or the platform backend
-(backend) for rules only the upload checks.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core) that
+`usvc seller specs validate` runs. A rule marked *checked at upload* is applied
+by the platform when you upload, not by `specs validate`.
 
 ## Choosing the channel model {#access-method}
 
 `access_method` selects the channel's model and its server model (core
-`models/channel.py:603`):
+`models/channel.py`, `_access_method`):
 
 | `access_method` | Channel | Server |
 |---|---|---|
@@ -29,13 +30,11 @@ Channel names follow [the channel-name rules](names.md#channel-names).
 
 `type` is one of `unbound`, `secret_bound`, `enrollable` and `me_bound`, and is
 normally derived: leave it out and the platform works it out from the channel
-at upload (core `models/channel.py:285`). A seller may declare `enrollable`
-to state it (core `models/channel.py:313`). A declared type must equal the
-derived one, or the upload is refused (backend
-`app/core/channel_classification.py:277`, `stamp_channel_meta`).
+at upload (core `models/channel.py`, `ChannelType`). A seller may declare `enrollable`
+to state it (core `models/channel.py`, `_ChannelBase.type`). A declared type must equal the
+derived one (checked at upload).
 
-The backend derives it in this order (backend
-`app/core/channel_classification.py:162`, `derive_channel_type`):
+The platform derives it in this order (at upload):
 
 1. A `container` channel is `enrollable`.
 2. A channel with a non-empty `customer_access_requests` is `me_bound`.
@@ -47,22 +46,26 @@ The backend derives it in this order (backend
 5. Anything else is `unbound`.
 
 There is no `external` type. An app used at its own site declares no channel,
-and the upload refuses `"type": "external"` (backend
-`app/workers/ingest_tasks/offering.py:457`, `validate_upstream_access_config`).
+and `"type": "external"` is refused (checked at upload).
 
 ## Servers {#servers}
 
 A channel's connection fields live in `servers`, one entry per endpoint. With
 one endpoint, write its fields on the channel itself: they are read as
 `servers[0]`. When the channel also has a `servers` list, each server takes
-every channel field it does not set (core `models/channel.py:335`). At upload,
-`servers` must be a non-empty list, server names must be unique, and every
-server must declare the same fields (backend
-`app/workers/ingest_tasks/offering.py:457`).
+every channel field it does not set (core `models/channel.py`,
+`_lift_connection_fields`). A `servers` list must not be empty, server names
+must be unique, and every server must declare the same fields (checked at
+upload).
+
+A connection field that takes a number or a boolean (`port`, `tls`,
+`read_timeout_ms`, `max_message_bytes`, `tls_verify`, `smtp_port`,
+`smtp_tls`) also takes a string, so it can be a template such as
+`{{ params.port }}` (core `models/channel.py`, `HttpServer`, `SmtpServer`).
 
 ## Credentials {#credentials}
 
-`api_key`, on a channel or a server, is one of (core `validator.py:268`,
+`api_key`, on a channel or a server, is one of (core `validator.py`,
 `validate_api_key_secrets`):
 
 | Value | Meaning |
@@ -70,52 +73,57 @@ server must declare the same fields (backend
 | `${ secrets.NAME }` | A secret of yours. |
 | `${ customer_secrets.NAME }` | A secret of the customer's. |
 | `{{ params.NAME }}` | An enrollment parameter whose schema marks it `"writeOnly": true` (see [secret parameters](parameters.md#secret-parameters)). |
+| `${ customer_secrets.{{ params.NAME }} }` | The older per-enrollment form: the customer enters the *name* of one of their secrets as parameter `NAME`. Still accepted. |
+| a value containing `{% ... %}` | A Jinja conditional, rendered at enrollment; this rule does not check it further. |
 | `""` or `__strip__` | Remove the caller's platform key and send none. |
-| `__forward__` | Forward the caller's platform key. Only to a host ending in `.svcpass.com` or `.unitysvc.com` (core `validator.py:47`, `:389`). |
-| `__sigv4__` | Sign the request with AWS SigV4. The channel needs `access_key`, `secret_key` and `sigv4_service` (core `validator.py:42`, `:425`). |
+| `__forward__` | Forward the caller's platform key. Only when `base_url` has a fixed host that is `svcpass.com` or `unitysvc.com`, or ends in `.svcpass.com` or `.unitysvc.com` (core `validator.py`, `TRUSTED_FORWARD_HOST_SUFFIXES`, `validate_forward_disposition`). |
+| `__sigv4__` | Sign the request with AWS SigV4. The channel needs `access_key`, `secret_key` and `sigv4_service` (core `validator.py`, `SIGV4_REQUIRED_FIELDS`, `validate_sigv4_disposition`). |
 
-The same check covers `params.testing_defaults.api_key`.
+The same check covers `params.testing_defaults.api_key`, which must be a
+`${ secrets.X }` or `${ customer_secrets.X }` reference or a `{% ... %}`
+template: a disposition or `{{ params.NAME }}` is refused there.
+
+`specs validate` checks the `__forward__` host on a channel-level `api_key`,
+against the channel's own `base_url`; a templated host is refused there.
 
 Every `${ secrets.X }` and `${ customer_secrets.X }` reference in a channel
 must be `NAME` or `NAME ?? default`, after the channel's templates are rendered
-with its testing defaults (core `validator.py:529`,
-`_secret_reference_errors`). At upload a required `${ secrets.X }` must exist
-among your secrets (backend `app/workers/ingest_tasks/documents.py:25`,
-`validate_api_key_secret`).
+with its testing defaults (core `validator.py`, `_secret_reference_errors`).
+A required `${ secrets.X }` must exist among your secrets (checked at
+upload).
 
 ## Request rules {#request-rules}
 
 An HTTP channel's `request_rules` answer requests at the gateway, in order,
-before dispatch (core `models/channel.py:158`):
+before dispatch (core `models/channel.py`, `RequestRule`):
 
-- At most 32 rules, with unique names (`models/channel.py:379`).
+- At most 32 rules, with unique names (`models/channel.py`, `_unique_rule_names`).
 - `when` is not empty and at most 1024 bytes; leave it out to answer every
-  request (`models/channel.py:187`).
+  request (`models/channel.py`, `_check_condition`).
 - A response body is at most 8192 bytes; a string body needs `content_type`;
-  at most 16 headers, none the gateway manages (`models/channel.py:129`).
+  at most 16 headers, none the gateway manages (`models/channel.py`, `_check_response`).
 
 ## Container channels {#container-channels}
 
 A container channel runs the offering's instance spec on the platform (core
-`models/channel.py:510`):
+`models/channel.py`, `ContainerChannel`):
 
-- Its `type` is `enrollable`, or left out (`models/channel.py:590`).
+- Its `type` is `enrollable`, or left out (`models/channel.py`, `_check_container`).
 - The offering has exactly one instance spec: the `instance_spec` field or one
-  document of category `instance_spec` (core `models/offering_v1.py:96`).
+  document of category `instance_spec` (core `models/offering_v1.py`, `_one_instance_spec`).
 - `environment` values may contain only two templates: `{{ params.NAME }}` and
-  `{{ enrollment.apikey }}` (`models/channel.py:565`).
+  `{{ enrollment.apikey }}` (`models/channel.py`, `_check_environment`).
 - `entries` names must be unique, and each entry's service must have a size in
-  `resources` (`models/channel.py:590`).
+  `resources` (`models/channel.py`, `_check_container`).
 - A `persist` volume takes `uid` and `gid` together, or neither
-  (`models/channel.py:473`).
-- It cannot be combined with other channels in one offering (backend
-  `app/crud/service.py:750`, `_validate_channel_tests`), and its `list_price`
-  must cover the platform's cost of its size (backend
-  `app/core/compute_cost.py:497`, `check_container_offering`).
+  (`models/channel.py`, `_check_owner`).
+- It cannot be combined with other channels in one offering, and its
+  `list_price` must cover the platform's cost of its size (both checked at
+  upload).
 
 ## Retired keys {#retired-keys}
 
-These keys are refused with what to do instead (core `models/channel.py:288`):
+These keys are refused with what to do instead (core `models/channel.py`, `RETIRED_CHANNEL_KEYS`):
 `raw`, `is_primary`, `user_parameters_schema`, `user_parameters_ui_schema`,
 `ops_testing_parameters`, `grants` (now `customer_access_requests`),
 `rate_limits` (name the provider's limits in `rate_limit_refs`),
