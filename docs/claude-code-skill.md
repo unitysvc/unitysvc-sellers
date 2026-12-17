@@ -127,4 +127,4 @@ Skill changes ship with the next release of the `unitysvc-sellers` package, and 
 - [Names](reference/names.md) — full grammar reference.
 - [Provider](reference/provider.md), [Offering](reference/offering.md), [Listing](reference/listing.md) — every field on `provider_v1`, `offering_v1`, `listing_v1`.
 - [Author & Upload Specs](guides/author-specs.md) — the `usvc seller specs` commands the skill drives.
-- [Generate a Catalog](guides/generate-catalog.md) — how this fits into a CI/CD pipeline.
+- [Write many services](tasks/many-services.md) — how this fits into a CI/CD pipeline.

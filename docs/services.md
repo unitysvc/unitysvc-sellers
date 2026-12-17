@@ -88,9 +88,9 @@ them, all handled by the same `specs` commands:
   hand (or export them from the dashboard). → [Author & Upload Specs](guides/author-specs.md)
 - **Param files** — when several services share one shape, author one local
   template + a tiny `{ template, parameters }` file each, rendered on the fly. →
-  [Compact Specs with Param Files](guides/param-files.md)
+  [Write many services](tasks/many-services.md)
 - **A populator** — generate (and keep in sync) many services from a source list. →
-  [Generate a Catalog](guides/generate-catalog.md)
+  [Write many services](tasks/many-services.md#populators)
 
 ```bash
 usvc seller specs upload          # uploads every service in the repo
@@ -123,7 +123,7 @@ instead of local rendering. Secret-typed parameters take a **secret name** —
 create it first with `usvc seller secrets` — never the raw value.
 
 → System templates, platform services, and authoring your own are covered in
-**[Service Templates](service-templates.md)**.
+**[Write many services](tasks/many-services.md)**.
 
 ## Service status and updates
 

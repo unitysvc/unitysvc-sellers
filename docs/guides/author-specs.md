@@ -139,6 +139,6 @@ See [Document Services](../documenting-services.md) for the document model and
 
 ## Next steps
 
-- [Generate a Catalog](generate-catalog.md) — produce many services from a source list
+- [Write many services](../tasks/many-services.md) — produce many services from a source list
 - [Operate Live Services](operate-services.md) — submit, set visibility, update
 - [Provider](../reference/provider.md), [Offering](../reference/offering.md), [Listing](../reference/listing.md) — every field of `provider` / `offering` / `listing`

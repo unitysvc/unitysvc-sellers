@@ -65,7 +65,7 @@ Key fields: `membership_rules` (which services join),
 `parent_group_name`, `access_interface_data_template`, `sort_order`. The
 platform derives `group_type`. See
 [Groups and promotions](../reference/service-group.md#service-groups). A **PlatformService** (`/p/<capability>`) is
-platform-managed — see [Service Templates](../service-templates.md#2-platform-services-opt-in-through-the-template).
+platform-managed — see [join a platform service](../recipes/platform-member.md).
 
 ## Secrets
 
@@ -86,7 +86,7 @@ owns it (see [the customer's key](../recipes/metered-gateway.md#customer-key)):
 - `${ secrets.UPSTREAM_API_KEY }` — a **seller-owned** secret (managed services).
 - `${ customer_secrets.UPSTREAM_API_KEY }` — a **customer-owned** secret (BYOK).
 
-When [instantiating a template](create-from-template.md), a secret-typed
+When [instantiating a template](../tasks/many-services.md#system-templates), a secret-typed
 parameter takes the **secret name**, not the value — so create the secret first.
 
 ## SDK

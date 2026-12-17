@@ -96,7 +96,7 @@ with Client() as client:
 
 -   **[Installation & Quick Start](getting-started.md)** — install the package and publish your first service
 -   **[Services](services.md)** — service specs, the two upload routes, and the status lifecycle
--   **[Service Templates](service-templates.md)** — system templates, platform services, and your own populators
+-   **[Write Many Services](tasks/many-services.md)** — system templates, platform services, and your own populators
 -   **[CLI Reference](reference/cli.md)** — the complete command listing
 -   **[SDK Guide](sdk-guide.md)** / **[SDK Reference](sdk/reference.md)** — usage patterns and generated class docs
 -   **[Service Models](choose/service-models.md)** — which model fits, with a recipe and a validated example for each

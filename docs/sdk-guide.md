@@ -859,6 +859,6 @@ CI secrets, and call it from a GitHub Actions workflow:
     upload your first catalog.
 -   [CLI Reference](reference/cli.md) — the complete command and option listing.
 -   [Operate Live Services](guides/operate-services.md) and
-    [Generate a Catalog](guides/generate-catalog.md) — higher-level catalog patterns.
+    [Write many services](tasks/many-services.md) — higher-level catalog patterns.
 -   [Provider](reference/provider.md), [Offering](reference/offering.md)
     and [Listing](reference/listing.md) — the payload shapes the SDK accepts.

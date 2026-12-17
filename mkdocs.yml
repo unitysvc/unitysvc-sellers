@@ -50,6 +50,10 @@ plugins:
         guides/choose-a-service-model.md: choose/service-models.md
         guides/platform-service-members.md: recipes/platform-member.md
         dev-notes/core-0.3.0-migration.md: reference/migrating-core-030.md
+        service-templates.md: tasks/many-services.md
+        guides/create-from-template.md: tasks/many-services.md
+        guides/param-files.md: tasks/many-services.md
+        guides/generate-catalog.md: tasks/many-services.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -109,10 +113,7 @@ nav:
   - Tasks:
       - Set Up a Repository: tasks/repository.md
       - Author & Upload Specs: guides/author-specs.md
-      - Service Templates: service-templates.md
-      - Compact Specs with Param Files: guides/param-files.md
-      - Create from a Template: guides/create-from-template.md
-      - Generate a Catalog: guides/generate-catalog.md
+      - Write Many Services: tasks/many-services.md
       - Secrets & Variables: secrets-and-variables.md
       - Document Services: documenting-services.md
       - Test Services: code-examples.md

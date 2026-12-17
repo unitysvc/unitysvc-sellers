@@ -123,7 +123,7 @@ usvc seller specs upload acme/gpt --submit
 
 Secret-typed parameters take a **secret name** (create it first with
 `usvc seller secrets set …`), never the raw value. See
-[Service Templates](service-templates.md) for system templates, platform
+[Write many services](tasks/many-services.md) for system templates, platform
 services, and authoring your own.
 
 ## 5. Submit for review
