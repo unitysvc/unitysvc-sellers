@@ -214,7 +214,7 @@ the merge.
 
 - Manage live services, visibility and revisions: [operate](operate.md).
 - Promotions and service groups are uploaded with their own commands:
-  [promotions and groups](../guides/catalog-extras.md).
+  [promotions and groups](catalog-extras.md).
 - Accounts, invoices and payouts:
   [seller](https://unitysvc.com/docs?audience=seller&topic=seller) and
   [invoices and payouts](https://unitysvc.com/docs?audience=seller&topic=invoices-payouts).
