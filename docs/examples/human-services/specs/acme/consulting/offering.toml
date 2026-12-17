@@ -1,0 +1,22 @@
+name = "consulting"
+summary = "Consulting by the hour"
+description = "Work with a consultant in a shared room."
+status = "ready"
+time_created = "2026-12-17T00:00:00Z"
+
+[[upstream_access_config.default.customer_access_requests]]
+object = "service:bill"
+permissions = ["charge"]
+required = true
+justification = "Charges for each hour delivered."
+
+[[upstream_access_config.default.customer_access_requests]]
+object = "resource:room"
+permissions = ["join", "read", "post"]
+options = "kind=support"
+required = true
+justification = "A private room where we work with you."
+
+[payout_price]
+type = "revenue_share"
+percentage = "80"

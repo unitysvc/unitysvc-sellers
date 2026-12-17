@@ -1,0 +1,10 @@
+name = "acme/file-drop"
+status = "ready"
+time_created = "2026-12-17T00:00:00Z"
+
+[user_access_interfaces.default]
+access_method = "http"
+base_url = "${API_GATEWAY_BASE_URL}/{{ service_name }}"
+
+[documents."Connectivity test"]
+"$doc_preset" = "api_connectivity"

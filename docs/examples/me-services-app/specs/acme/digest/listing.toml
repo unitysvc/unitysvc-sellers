@@ -1,0 +1,8 @@
+name = "acme/digest"
+status = "ready"
+time_created = "2026-12-17T00:00:00Z"
+
+[documents."Connectivity test"]
+category = "connectivity_test"
+mime_type = "python"
+file_path = "connectivity.py"

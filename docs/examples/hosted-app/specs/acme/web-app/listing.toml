@@ -1,0 +1,9 @@
+name = "acme/web-app"
+status = "ready"
+time_created = "2026-12-17T00:00:00Z"
+
+[list_price]
+type = "base_cost"
+
+[documents."Connectivity test"]
+"$doc_preset" = "container_connectivity"

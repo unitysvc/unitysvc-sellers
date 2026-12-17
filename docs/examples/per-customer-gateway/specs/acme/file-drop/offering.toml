@@ -1,0 +1,20 @@
+name = "file-drop"
+summary = "A private folder per customer"
+description = "Each customer reaches their own folder."
+status = "ready"
+time_created = "2026-12-17T00:00:00Z"
+
+[upstream_access_config.default]
+base_url = "https://files.example.com/{{ params.folder }}"
+api_key = "${ secrets.ACME_API_KEY }"
+
+[upstream_access_config.default.params.schema]
+type = "object"
+required = ["folder"]
+
+[upstream_access_config.default.params.schema.properties.folder]
+type = "string"
+pattern = "^[a-z0-9-]+$"
+
+[upstream_access_config.default.params.testing_defaults]
+folder = "ops"

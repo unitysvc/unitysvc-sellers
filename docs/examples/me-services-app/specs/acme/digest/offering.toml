@@ -1,0 +1,12 @@
+name = "digest"
+summary = "A local news digest"
+description = "Sends a digest localized with your profile."
+status = "ready"
+time_created = "2026-12-17T00:00:00Z"
+
+[[upstream_access_config.default.customer_access_requests]]
+object = "service:me"
+permissions = ["read"]
+options = "profile=address"
+required = true
+justification = "Reads your address to localize the digest."

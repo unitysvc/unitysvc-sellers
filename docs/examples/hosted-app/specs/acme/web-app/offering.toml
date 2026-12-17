@@ -1,0 +1,16 @@
+name = "web-app"
+summary = "A web app on its own instance"
+description = "Each enrollment runs its own copy."
+status = "ready"
+time_created = "2026-12-17T00:00:00Z"
+instance_spec = "compose.yaml"
+
+[upstream_access_config.default]
+access_method = "container"
+resources = "nano"
+
+[[upstream_access_config.default.entries]]
+name = "web"
+service = "web"
+port = 80
+auth = "app"

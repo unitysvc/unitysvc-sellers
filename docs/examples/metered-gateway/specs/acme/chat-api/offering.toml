@@ -1,0 +1,9 @@
+name = "chat-api"
+summary = "Chat API on our key"
+description = "Calls go to the upstream with the seller's key."
+status = "ready"
+time_created = "2026-12-17T00:00:00Z"
+
+[upstream_access_config.default]
+base_url = "https://api.example.com/v1"
+api_key = "${ secrets.ACME_API_KEY }"
