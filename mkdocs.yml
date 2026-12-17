@@ -33,9 +33,13 @@ theme:
     - search.highlight
     - content.code.copy
     - content.code.annotate
+    - content.tabs.link
 
 plugins:
   - search
+  # One entry per page that moves, added in the change that moves it.
+  - redirects:
+      redirect_maps: {}
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -65,60 +69,64 @@ markdown_extensions:
       alternate_style: true
   - pymdownx.details
   - pymdownx.inlinehilite
-  - pymdownx.snippets
+  - pymdownx.snippets:
+      check_paths: true
   - toc:
       permalink: true
   - tables
   - attr_list
   - md_in_html
 
-# Structure per DOCS_REORG_PLAN.md. Phases 1–2 (Home, Concepts, Guides) are
-# rewritten; Phase 3 (Reference de-stale) is in progress.
+# Sections by job (docs/superpowers/specs/2026-12-17-docs-reorg-design.md). The
+# older pages stay listed until the pages that replace them exist.
 nav:
   - Home: index.md
   - Get Started:
       - Quick Start: getting-started.md
   - Choose:
+      - Service Models: choose/service-models.md
       - Element Map: choose/element-map.md
-  - Concepts:
       - Services: services.md
       - Service Types: service-types.md
-      - Service Templates: service-templates.md
-      - Pricing: pricing.md
-      - Secrets & Variables: secrets-and-variables.md
-      - Exports & Dependencies: exports-and-dependencies.md
-      - Names & Routing: naming-conventions.md
-      - After You Publish: seller-lifecycle.md
-  - Guides:
-      - Choose a Service Model: guides/choose-a-service-model.md
+      - Choosing in Detail: guides/choose-a-service-model.md
+  - Recipes:
+      - Container Services: guides/container-services.md
+      - Platform Service Members: guides/platform-service-members.md
+  - Tasks:
       - Author & Upload Specs: guides/author-specs.md
+      - Service Templates: service-templates.md
       - Compact Specs with Param Files: guides/param-files.md
       - Create from a Template: guides/create-from-template.md
-      - Platform Service Members: guides/platform-service-members.md
-      - Publish Platform Services: guides/publish-platform-services.md
       - Generate a Catalog: guides/generate-catalog.md
+      - Secrets & Variables: secrets-and-variables.md
       - Document Services: documenting-services.md
       - Test Services: code-examples.md
-      - Container Services: guides/container-services.md
+      - After You Publish: seller-lifecycle.md
       - Operate Live Services: guides/operate-services.md
-      - Rooms: guides/rooms.md
       - Promotions, Groups & Secrets: guides/catalog-extras.md
+      - Rooms: guides/rooms.md
+      - Publish Platform Services: guides/publish-platform-services.md
   - Reference:
+      - File Schemas: file-schemas.md
+      - Pricing: pricing.md
+      - Exports & Dependencies: exports-and-dependencies.md
+      - Names & Routing: naming-conventions.md
+      - User Access Interface Templates: tech-notes/user-access-interface-template.md
       - CLI Reference: cli-reference.md
+      - Claude Code Skill: claude-code-skill.md
+  - Python SDK:
       - SDK Guide: sdk-guide.md
       - SDK Reference: sdk-reference.md
-      - File Schemas: file-schemas.md
-  - Advanced:
-      - User Access Interface Templates: tech-notes/user-access-interface-template.md
-      - Claude Code Skill: claude-code-skill.md
 
 # Design notes — versioned with the code, not part of the published site.
 not_in_nav: |
   /dev-notes/*.md
 
-# Plans and specs for work on this repo; not built at all.
+# Plans and specs for work on this repo, and Markdown that belongs to an example
+# spec rather than the site; not built at all.
 exclude_docs: |
   /superpowers/
+  /examples/**/*.md
 
 # `mkdocs build --strict` fails on warnings only, and these default to info.
 validation:

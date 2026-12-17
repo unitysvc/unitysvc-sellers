@@ -89,3 +89,5 @@ jobs:
         run: mkdocs build --strict -d site
       - name: Verify pages and anchors linked from outside still exist
         run: python scripts/docs_tools/inbound.py site
+      - name: Verify the chooser's cartoons are still published
+        run: python scripts/docs_tools/cartoons.py
