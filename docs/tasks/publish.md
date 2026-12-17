@@ -88,10 +88,19 @@ After a service is stored, upload writes its id to `service.json` in its folder:
 }
 ```
 
-Commit it. The platform finds a service by its name, and uses this id to choose
-between services of the same name. For a revision, the file keeps the id of the
-live service. Deleting the file does not create a new service; to publish a
-copy, give it a new name.
+Commit it. On upload the platform looks first for your service with the
+listing's name; when there are several, the id chooses among them. When you have
+no service of that name, it uses the service this id names, and renames it.
+So:
+
+- renaming a service in its spec, keeping `service.json`, renames that service;
+- a copied folder that keeps the original's `service.json` and gets a new name
+  renames the original. To publish a copy, give it a new name **and** delete the
+  copied `service.json`;
+- deleting `service.json` alone does not create a new service while one of that
+  name exists.
+
+For a revision, the file keeps the id of the live service.
 
 `usvc seller specs validate --has-service-id` fails when a service has no
 `service.json` with an id, for example before a release that must only update

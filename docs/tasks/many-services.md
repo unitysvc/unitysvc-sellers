@@ -55,8 +55,8 @@ service: a param file read as a system template is not listed.
 
 Upload writes the service id to `<name>.service.json` beside the param file
 (`specs/acme/notes-app.service.json`). Commit it, as you would a folder's
-`service.json`. Later uploads update the service of the same name; the id only
-chooses between services of that name ([service.json](publish.md#servicejson)).
+`service.json`: later uploads update that service. How the name and the id
+decide which service an upload changes: [service.json](publish.md#servicejson).
 
 ### Corrections that survive regeneration
 

@@ -170,7 +170,9 @@ To stop a document from running, on your machine and on the platform, set its
 status = "skip"
 ```
 
-For a service already uploaded, the same can be set on the platform's copy:
+For a service already uploaded, a code example can be skipped on the platform's
+copy. The platform refuses to skip a connectivity test this way; skip one in the
+spec and upload, if you must.
 
 ```bash
 usvc seller services list-tests acme/chat-api      # doc_id: the first 8 characters
@@ -182,7 +184,9 @@ usvc seller services unskip-test <full-document-id>
 `skip-test` and `unskip-test` need the full id. `list-tests` shows only its first
 8 characters; `show-test` with those characters prints the full id, and
 `services show acme/chat-api --format json` lists every document with its full
-`id`. A skipped connectivity test still counts
-as the listing's connectivity test, but not as the test that a `me_bound`
-channel without an endpoint, or a container channel, needs
+`id`. `unskip-test` also clears the document's recorded runs, so it runs again.
+
+A connectivity test skipped in the spec still counts as the listing's
+connectivity test, but not as the test that a `me_bound` channel without an
+endpoint, or a container channel, needs
 ([publish rules](publish.md#check-before-uploading)).
