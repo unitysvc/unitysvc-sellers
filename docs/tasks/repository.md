@@ -70,8 +70,9 @@ usvc seller specs format --check specs   # report, change nothing (for CI)
 
 Run the commands from the repository root.
 
-- `specs validate` validates `./specs` if it exists, else `./services/specs`,
-  else the folder it was given (or the current folder).
+- `specs validate [DIR]` takes the folder it is given, or the current folder,
+  and validates `DIR/specs` if it exists, else `DIR/services/specs`, else `DIR`
+  itself.
 - The other `specs` commands, `specs upload` included, search the current folder
   and everything under it for service folders, so running them inside `specs/`
   works too. Each service is found by its listing file and named by

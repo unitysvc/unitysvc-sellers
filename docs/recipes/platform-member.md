@@ -68,8 +68,9 @@ usvc seller specs upload member-services/llm-premium/acme/chat-model --submit
 
 `specs expand` asks the platform to render the template with your parameters
 and writes the result under `expanded/`, without creating a service. Upload
-writes `chat-model.service.json` with the member's service id; commit it, so
-the next upload updates the same service. `usvc seller services show` names the
+writes `chat-model.service.json` with the member's service id; commit it. The
+next upload updates the service of the same name, and the id chooses between
+services of that name ([service.json](../tasks/publish.md#servicejson)). `usvc seller services show` names the
 platform service a member backs, and `--local-ids` commands such as
 `usvc seller services submit --local-ids` read the sidecars too, taking the
 provider from the segment after the platform service.

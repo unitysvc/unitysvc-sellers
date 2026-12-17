@@ -98,8 +98,9 @@ usvc seller specs upload acme/notes-app --submit
 ```
 
 The upload creates the service on the platform and writes its id to
-`specs/acme/notes-app/service.json`. Commit that file: the next upload then
-updates the same service instead of creating another one
+`specs/acme/notes-app/service.json`. Commit that file. The platform finds a
+service by its name, so the next upload updates this service; the id only
+chooses between services of the same name
 ([service.json](tasks/publish.md#servicejson)).
 
 `--submit` sends the service for review in the same step. It is `pending` while

@@ -42,7 +42,10 @@ file_path = "connectivity.sh.j2"
   needs, such as a model name the gateway would otherwise add.
 - **The key is in the environment** as `UNITYSVC_API_KEY`, never in the script:
   locally the channel's resolved `api_key`, on the platform a key for the
-  gateway.
+  gateway. A channel whose `api_key` is `__sigv4__` gets its resolved AWS keys
+  instead, locally as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+  `AWS_SESSION_TOKEN` and `AWS_DEFAULT_REGION` (those it sets); the other
+  `__...__` values set no key.
 - `meta.channels` limits a test to some channels, `meta.interfaces` renders a
   code example for one access interface, and `meta.sleep_after_test` (seconds)
   pauses after it runs, for a rate-limited upstream.
@@ -93,7 +96,8 @@ with Docker on your machine, and each entry is called
   you pass `--force`.
 - In the folder you ran from, for each failed test: `failed_<service>_...` (the
   rendered script) with `.out`, `.err` and `.env`. **The `.env` file holds the
-  upstream key in plain text** (`UNITYSVC_API_KEY=...`), so that
+  upstream key in plain text** (`UNITYSVC_API_KEY=...`, or the AWS keys of a
+  `__sigv4__` channel), so that
   `source failed_....env` reproduces the run. Delete these files when done, and
   keep them out of git:
 
@@ -169,12 +173,16 @@ status = "skip"
 For a service already uploaded, the same can be set on the platform's copy:
 
 ```bash
-usvc seller services list-tests acme/chat-api
-usvc seller services skip-test <document-id>
-usvc seller services unskip-test <document-id>
+usvc seller services list-tests acme/chat-api      # doc_id: the first 8 characters
+usvc seller services show-test 6c55d6d9            # id: the full document id
+usvc seller services skip-test <full-document-id>
+usvc seller services unskip-test <full-document-id>
 ```
 
-`list-tests` shows each document's id. A skipped connectivity test still counts
+`skip-test` and `unskip-test` need the full id. `list-tests` shows only its first
+8 characters; `show-test` with those characters prints the full id, and
+`services show acme/chat-api --format json` lists every document with its full
+`id`. A skipped connectivity test still counts
 as the listing's connectivity test, but not as the test that a `me_bound`
 channel without an endpoint, or a container channel, needs
 ([publish rules](publish.md#check-before-uploading)).

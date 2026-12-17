@@ -71,7 +71,8 @@ name:
 | `draft`, `pending`, `rejected` | content replaced; status back to `draft` | the service is deleted |
 | `review` | content replaced; status back to `draft` (unchanged content keeps `review`) | the service is deleted |
 | `active` | a [revision](operate.md#change-a-live-service-by-uploading); the live service is untouched | the service becomes `deprecated` |
-| `deprecated`, `suspended` | a revision, which brings the service back when it becomes active | it stays `deprecated` |
+| `deprecated` | a revision, which brings the service back when it becomes active (also for unchanged content) | it stays `deprecated` |
+| `suspended` | a revision, as for `deprecated`; unchanged content leaves the service `suspended` | the service becomes `deprecated` |
 
 A name that another seller has active is refused. A service made from a
 template cannot be changed by uploading its files: change the template's
