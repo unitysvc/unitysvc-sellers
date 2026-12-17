@@ -39,7 +39,7 @@ export UNITYSVC_SELLER_API_KEY="svcpass_..."
 Every field of every file is in the reference, starting with the
 [listing](reference/listing.md); every command is in the
 [CLI reference](reference/cli.md). To have Claude Code write services by these
-rules, install the [Claude Code skill](claude-code-skill.md).
+rules, install the [Claude Code skill](reference/claude-code-skill.md).
 
 ## Support
 

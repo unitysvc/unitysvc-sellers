@@ -52,7 +52,7 @@ with Client() as client:  # reads UNITYSVC_SELLER_API_KEY
 This repository also ships a [Claude Code](https://claude.com/claude-code) skill,
 `skills/writing-unitysvc-services/SKILL.md`, that teaches Claude to write
 services by these rules:
-[Claude Code skill](https://unitysvc-sellers.readthedocs.io/en/latest/claude-code-skill/).
+[Claude Code skill](https://unitysvc-sellers.readthedocs.io/en/latest/reference/claude-code-skill/).
 
 ## License
 

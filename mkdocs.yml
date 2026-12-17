@@ -66,6 +66,7 @@ plugins:
         guides/rooms.md: tasks/rooms.md
         guides/publish-platform-services.md: tasks/publish-platform-services.md
         getting-started.md: quickstart.md
+        claude-code-skill.md: reference/claude-code-skill.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -145,7 +146,7 @@ nav:
       - Groups & Promotions: reference/service-group.md
       - Names: reference/names.md
       - CLI Reference: reference/cli.md
-      - Claude Code Skill: claude-code-skill.md
+      - Claude Code Skill: reference/claude-code-skill.md
       - Migrating to unitysvc-core 0.3.0: reference/migrating-core-030.md
       - File Schemas (moved): file-schemas.md
   - Python SDK:
