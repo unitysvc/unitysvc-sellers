@@ -69,3 +69,7 @@ tasks/publish/#servicejson
 tasks/secrets/
 tasks/secrets/#values-for-testing
 tasks/testing/
+reference/channels/#container-channels
+reference/channels/#persistent-storage
+reference/exports/
+reference/offering/#external-apps
