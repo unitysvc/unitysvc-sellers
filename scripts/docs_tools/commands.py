@@ -1,0 +1,124 @@
+"""Find ``usvc seller`` commands written in the docs that the CLI does not have.
+
+A command is read from ``usvc seller`` (or ``usvc_seller``) up to a backtick, a
+newline not escaped with ``\\``, ``#``, ``;``, ``&``, or a ``|`` outside
+``[...]``. Put ``<!-- command-check: ignore -->`` on the line above a command
+that is meant not to exist.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from typer.main import get_command
+
+IGNORE = "<!-- command-check: ignore -->"
+
+_START = re.compile(r"(?<![\w-])(?:usvc[ \t]+seller|usvc_seller)(?![\w-])")
+# One piece of a command line; whatever matches no branch ends the command.
+_PIECE = re.compile(
+    r"""
+    (?P<space> \\\r?\n | [ \t]+ )
+  | (?P<quoted> (?<![^\s=\[]) (?: '[^'`\n]*' | "[^"`\n]*" ) )
+  | (?P<open> \[ )
+  | (?P<close> \] )
+  | (?P<pipe> \\?\| )
+  | (?P<word> (?: [^\s\[\]|`#;&\\] | \\(?![\r\n|]) )+ )
+    """,
+    re.VERBOSE,
+)
+_OPTION = re.compile(r"--?[A-Za-z]")
+# Anything else in a command position (NAME, <command>, ..., {a,b}) is a placeholder.
+_COMMAND_NAME = re.compile(r"[a-z][a-z0-9_-]*")
+
+
+@dataclass(frozen=True)
+class Finding:
+    path: Path
+    line: int
+    kind: Literal["command", "option"]
+    token: str
+    text: str
+
+
+def _read_command(text: str, pos: int) -> tuple[list[str], int]:
+    """Return the words of the command continuing at ``pos``, and where it ends."""
+    words: list[str] = []
+    depth = 0
+    while match := _PIECE.match(text, pos):
+        kind = match.lastgroup
+        if kind == "pipe" and not depth:
+            break
+        if kind == "open":
+            depth += 1
+        elif kind == "close":
+            depth -= 1
+        elif kind in ("word", "quoted"):
+            words.append(match.group())
+        pos = match.end()
+    return words, pos
+
+
+def _unknown_tokens(words: list[str], root: Any) -> list[tuple[Literal["command", "option"], str]]:
+    """Walk ``words`` down the command tree and return those it does not have."""
+    unknown: list[tuple[Literal["command", "option"], str]] = []
+    node = root
+    takes_value = False
+    for word in words:
+        word = word.strip("(),").rstrip(".:")
+        if takes_value:
+            takes_value = False
+            continue
+        if word == "--":
+            break
+        subcommands = getattr(node, "commands", None)
+        if _OPTION.match(word):
+            name, equals, _ = word.partition("=")
+            option = next((p for p in node.params if name in (*p.opts, *p.secondary_opts)), None)
+            if option is None:
+                if name != "--help":
+                    unknown.append(("option", name))
+            else:
+                takes_value = not (equals or getattr(option, "is_flag", False) or getattr(option, "count", False))
+        elif subcommands is not None and word:
+            if word in subcommands:
+                node = subcommands[word]
+                continue
+            if _COMMAND_NAME.fullmatch(word):
+                unknown.append(("command", word))
+            # Which command follows is unknown, so its options cannot be checked.
+            break
+    return unknown
+
+
+def check_text(text: str, path: Path, root: Any) -> list[Finding]:
+    """Check every command in ``text`` against ``root``, a click-style command."""
+    lines = text.split("\n")
+    findings: list[Finding] = []
+    for start in _START.finditer(text):
+        line = text.count("\n", 0, start.start()) + 1
+        if line > 1 and lines[line - 2].strip() == IGNORE:
+            continue
+        words, end = _read_command(text, start.end())
+        command = text[start.start() : end].strip()
+        findings += [Finding(path, line, kind, token, command) for kind, token in _unknown_tokens(words, root)]
+    return findings
+
+
+def check_repo(repo: Path) -> list[Finding]:
+    """Check the README, docs and skills of the repository at ``repo``."""
+    from unitysvc_sellers.cli import app
+
+    root = get_command(app)
+    pages = [repo / "README.md", *sorted(repo.glob("docs/**/*.md")), *sorted(repo.glob("skills/**/*.md"))]
+    findings: list[Finding] = []
+    for page in pages:
+        relative = page.relative_to(repo).as_posix()
+        if relative == "docs/cli-reference.md" or relative.startswith(("docs/superpowers/", "docs/dev-notes/")):
+            continue
+        if page.is_file():
+            findings += check_text(page.read_text(encoding="utf-8"), page, root)
+    return findings
