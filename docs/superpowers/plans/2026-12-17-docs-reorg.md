@@ -20,7 +20,7 @@
 - T1–T7 (from the seller docs) name typical uses of platform features, not types in code. Which features make a pattern follows the seller docs; how they are specified follows code.
 - One home per fact. A page that replaces text deletes it in the same PR.
 - A moved page gets an `mkdocs-redirects` entry in the same PR.
-- Run tests with `env -u COLUMNS pytest` (a narrow `COLUMNS` breaks a table test). Baseline: 761 passed, `mkdocs build --strict` exits 0.
+- Run tests with `env -u COLUMNS pytest` (a narrow `COLUMNS` breaks a table test). Baseline: 852 passed, `mkdocs build --strict` exits 0.
 
 ## Review Focus
 
@@ -245,9 +245,9 @@ def test_fields_are_described(model):                  # offering_data, listing_
 
 **Interfaces:** `render_fields(model: type[BaseModel]) -> str` (Field | Type | Required | Default | Description); `sync_reference(docs: Path, *, check: bool) -> list[Path]` fills `<!-- fields:ModelName -->…<!-- /fields -->`.
 
-- [ ] **Step 1:** Tests: tables are fresh; every spec model appears in exactly one marker; every name in `unitysvc_sellers.__all__` that is a class or function, the wrapper and list classes (`Service`, `ServiceList`, `Promotion`, `PromotionList`, `Group`, `GroupList`) and every `Client` namespace class has a `:::` entry in `sdk/reference.md`.
-- [ ] **Step 2:** Implement and write the prose: only rules the model cannot express, each cited from code (the cross-field rules in `validator.py`; names in `models/validators.py`; `params` in `parameter_usage.py`). State that channel `type` is derived (`unbound`, `secret_bound`, `enrollable`, `me_bound`) and that there is no `external` type.
-- [ ] **Step 3:** `file-schemas.md` becomes a stub keeping the six anchors. Delete `pricing.md`, `naming-conventions.md`, `exports-and-dependencies.md`, the tech note and `sdk-reference.md`; add redirects. All checks PASS. Commit.
+- [ ] **Step 1:** Tests: tables are fresh; every spec model appears in exactly one marker; every name in `unitysvc_sellers.__all__` that is a class or function, the wrapper and list classes (`Service`, `ServiceList`, `Promotion`, `PromotionList`, `Group`, `GroupList`, and the async `AsyncService`, `AsyncServiceList`, `AsyncPromotion`, `AsyncPromotionList`, `AsyncGroup`, `AsyncGroupList`) and every `Client` namespace class has a `:::` entry in `sdk/reference.md`.
+- [ ] **Step 2:** Implement and write the prose: only rules the model cannot express, each cited from code (the cross-field rules in `validator.py`; names in `models/validators.py`; `params` in `parameter_usage.py`). State that channel `type` (`unbound`, `secret_bound`, `enrollable`, `me_bound`) is normally derived, that a seller may declare `enrollable` (`models/channel.py:313` in core), and that there is no `external` type.
+- [ ] **Step 3:** `file-schemas.md` becomes a stub keeping the anchors listed in `inbound_links.txt`. Delete `pricing.md`, `naming-conventions.md`, `exports-and-dependencies.md`, the tech note and `sdk-reference.md`; add redirects. The pages and anchors that `README.md` and `skills/` link to (listed in `inbound_links.txt`) are inbound too: each must still resolve. All checks PASS. Commit.
 
 ---
 
@@ -296,7 +296,7 @@ Each page is written from the commands and code in this table, not from the page
 
 **Interfaces:** each example defines `def main(client: Client) -> None` (`async_list`: `async def main(client: AsyncClient) -> None`).
 
-State: only `Service`, `Group`, `Promotion` are wrappers with methods; other namespaces return plain models; `AsyncClient` has no upload methods; `secrets` has `list`, `get`, `set`, `delete`. End with "REST API" linking `https://seller.unitysvc.com/docs` and `/redoc`.
+State: only `Service`, `Group`, `Promotion` and their async forms `AsyncService`, `AsyncGroup`, `AsyncPromotion` are wrappers with methods (lists: `ServiceList`, `GroupList`, `PromotionList`, `AsyncServiceList`, `AsyncGroupList`, `AsyncPromotionList`); other namespaces return plain models; `AsyncClient` has no `upload`, `upload_file`, `upload_promotions` or `upload_groups`, but `AsyncClient.services.upload` and `.upload_platform_service` exist; `secrets` has `list`, `get`, `set`, `delete`. End with "REST API" linking `https://seller.unitysvc.com/docs` and `/redoc`.
 
 - [ ] **Step 1:** Test: run each `main` with a client whose HTTP calls are mocked by respx, payloads built from `unitysvc_sellers._generated` models; an unmocked request fails the test.
 - [ ] **Step 2:** Write examples and page. mypy and tests PASS. Commit.

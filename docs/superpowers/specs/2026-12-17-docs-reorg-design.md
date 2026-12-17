@@ -141,7 +141,7 @@ for svc in client.services.list():        # Service objects
     print(svc.id, svc.status)
 
 svc = client.services.get(service_id)
-svc.update({"status": "pending"})         # submit for review
+svc.submit()                              # submit for review
 ```
 
 - `sdk/reference`: generated from the code, covering the wrapper and list
@@ -376,3 +376,10 @@ format of the element map data file.
 - A misspelled local template name is treated as a system template and passes
   `specs validate`.
 - `specs format` does not check TOML syntax, although its docstring says so.
+- The generated docstring in
+  `src/unitysvc_sellers/_generated/api/seller_services/services_upload.py` tells
+  users to run `specs upload --auto-submit`; the option is `--submit` (backend
+  fix).
+- The docs command check (`scripts/docs_tools/commands.py`) does not count
+  arguments, misses a command wrapped onto a second line, and reports combined
+  short options such as `-lf`.

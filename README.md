@@ -100,8 +100,8 @@ svc = client.services.get(service_id)
 print(svc.name, svc.status)
 
 # Mutate via the bound handle (no need to re-pass the id).
-svc.update({"status": "pending"})
-svc.submit()  # shortcut for {"status": "pending"}
+svc.update({"visibility": "public"})
+svc.submit()  # submit for review: status "pending" and activation tests
 
 # Promotions — upsert returns a Promotion bound to its id.
 promo = client.promotions.upsert({
@@ -116,9 +116,11 @@ promo.update({"status": "paused"})
 grp = client.groups.upsert({"name": "premium", "service_ids": [...]})
 grp.update({"display_name": "Premium tier"})
 
-# Push an entire catalog directory.
-result = client.upload("./my-catalog", dryrun=False)
+# Push a catalog directory. Services, promotions and groups are separate calls.
+result = client.upload("./my-catalog")  # services, left as drafts
 print(f"services: {result.services.success}/{result.services.total}")
+client.upload_promotions("./my-catalog")  # ./my-catalog/promotions/
+client.upload_groups("./my-catalog")  # ./my-catalog/groups/
 ```
 
 ### Configuration
@@ -246,8 +248,9 @@ async def main():
 asyncio.run(main())
 ```
 
-Each async method has the exact same signature as its sync counterpart
-on `Client`. The remote `usvc seller services|promotions|groups`
+The async resource methods mirror those on `Client`. `AsyncClient` itself has
+no `upload`, `upload_file`, `upload_promotions` or `upload_groups`; use `Client`
+for those (`client.services.upload` exists on both). The remote `usvc seller services|promotions|groups`
 commands all use `AsyncClient` under the hood.
 
 ### Errors

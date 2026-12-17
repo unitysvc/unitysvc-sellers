@@ -61,8 +61,9 @@ The list response is iterable directly; you can still inspect
 | An `async def` function, FastAPI handler, or asyncio app   | `AsyncClient` |
 | A CLI tool where you want to overlap multiple requests     | `AsyncClient` |
 
-The two are a one-to-one mirror: every sync method has an async
-counterpart with the same name and signature, just `await`able.
+The resource methods (`client.services`, `client.groups` and so on) exist on
+both, `await`able on the async side. The client-level `upload`, `upload_file`,
+`upload_promotions` and `upload_groups` exist only on `Client`.
 
 ### Sync example
 
@@ -161,14 +162,14 @@ Manager methods on `client.services`:
 | `iter_all(...)`                  | Generator that walks every page automatically.                                  |
 | `get(service_id)`                | Full service detail wrapped as a :class:`Service`.                              |
 | `run_tests(service_id, *, document_id=None, force=False, ...)` | Queue a server-side gateway-then-upstream diagnostic and block until complete. Returns a typed :class:`RunTestsResult` with per-(doc × iface) rows and pass/fail counts. |
-| `upload(body)`                   | POST provider + offering + listing bundle. Backend responds with a task id.     |
+| `upload(body, *, auto_submit=False)` | POST a `{"data": ..., "service_status": ...}` bundle. Returns a task id. |
 | `update(service_id, body)`       | Patch fields — `status`, `visibility`, `routing_vars`, `list_price`.            |
 | `delete(service_id, dryrun=)`    | Remove a service. (Most flows should use `update({"status": "deprecated"})`.)   |
 
 `Service` wrappers expose the same operations pre-bound to the
 service id: `svc.refresh()`, `svc.update(body)`, `svc.delete()`,
-`svc.run_tests()`, plus the `svc.submit()` shortcut for transitioning
-status to `"pending"`.
+`svc.run_tests()`, plus `svc.submit()` (submit for review: status
+`"pending"` and activation tests) and `svc.mark_pending()` (status change only).
 
 ### Listing services
 
@@ -216,7 +217,7 @@ its service id:
 ```python
 svc = client.services.get("be098e7d-59e1-498a-bc4f-e389eb61c70b")
 
-svc.submit()                                 # shortcut: status -> "pending"
+svc.submit()                                 # submit for review (runs activation tests)
 svc.update({"visibility": "public"})         # arbitrary patch
 svc.update({"list_price": {"type": "constant", "price": "1.00"}})
 
@@ -227,8 +228,8 @@ svc.delete()                                  # remove (most flows prefer status
 ```
 
 If you only have a service id from a webhook, the manager-style
-calls still work: `client.services.update(service_id, {"status":
-"pending"})`, `client.services.delete(service_id)`.
+calls still work: `client.services.submit_for_review(service_id)`,
+`client.services.delete(service_id)`.
 
 ## `client.templates`
 
@@ -576,7 +577,13 @@ status entry typically contains `task_id`, `status`, `result`, and
 
 ```python
 with Client() as client:
-    result = client.services.upload({"services": [...]})
+    result = client.services.upload({
+        "data": {
+            "provider_data": {...},
+            "offering_data": {...},
+            "listing_data": {...},
+        },
+    })
     task_id = result.task_id
 
     final = client.tasks.wait(task_id, timeout=300, poll_interval=2)
@@ -587,58 +594,58 @@ with Client() as client:
         print("failed:", status.get("error") or status.get("message"))
 ```
 
-## `upload_directory` — full catalog upload helper
+## Uploading a catalog directory
 
-For the common case of "upload a whole seller catalog directory,
-wait for every task, write each folder's `service.json` so the next
-run knows what already exists", use the `upload_directory` helper from
-`unitysvc_sellers.upload`. This is the same code path the
-`usvc seller specs upload` CLI command uses.
+`Client` has three upload methods, one per kind of file. `client.upload` sends
+the services, waits for every ingest task and writes each folder's
+`service.json`; it is what `usvc seller specs upload` uses. Promotions and
+groups are not part of it.
 
 ```python
-from pathlib import Path
 from unitysvc_sellers import Client
-from unitysvc_sellers.upload import upload_directory
 
 with Client() as client:
-    result = upload_directory(
-        client,
-        data_dir=Path("./specs"),
-        dryrun=False,
-        task_wait_timeout=600.0,
-        task_poll_interval=2.0,
-    )
+    result = client.upload(".")                 # services, left as drafts
+    promotions = client.upload_promotions(".")  # ./promotions/*.{json,toml}
+    groups = client.upload_groups(".")          # ./groups/*.{json,toml}
 
 print(f"services: {result.services.success}/{result.services.total}")
-print(f"promotions: {result.promotions.success}/{result.promotions.total}")
-print(f"groups: {result.groups.success}/{result.groups.total}")
+print(f"promotions: {promotions.success}/{promotions.total}")
+print(f"groups: {groups.success}/{groups.total}")
 
-for err in result.services.errors:
+for err in (*result.services.errors, *promotions.errors, *groups.errors):
     print(" FAILED", err["file"], "→", err["error"])
 
-if result.total_failed:
+if result.total_failed or promotions.failed or groups.failed:
     raise SystemExit(1)
 ```
 
-Useful keyword arguments:
+Each takes the catalog directory (`data_dir`) first. The keyword arguments of
+`client.upload` are:
 
--   `dryrun=True` — call every endpoint with the dryrun flag where
-    supported; skips task polling entirely (dryrun runs
-    synchronously on the backend).
--   `upload_services=False` / `upload_promotions=False` /
-    `upload_groups=False` — upload only a subset of the catalog.
--   `on_progress=callable` — a hook that fires on every state
-    transition. Signature is `on_progress(kind, status, name,
-    detail)`, where `kind` is `"service"`, `"promotion"`, or
-    `"group"` and `status` transitions through `"queued"` →
-    (`"ok"` or `"error"` or `"dryrun"`). Useful when embedding the
-    upload into a larger progress bar or web UI.
--   `task_wait_timeout` / `task_poll_interval` — control how long
-    the helper is willing to wait for the async ingest tasks to
-    finish.
+| Argument          | Default        | Meaning                                                                                   |
+| ----------------- | -------------- | ----------------------------------------------------------------------------------------- |
+| `on_progress`     | `None`         | Callable `(kind, status, name, detail)`, see below.                                       |
+| `name`            | `None`         | Upload only the service with this name.                                                   |
+| `auto_submit`     | `False`        | Also submit each published draft for review.                                              |
+| `state`           | `None`         | State file path. A service unchanged since its last completed ingest is skipped.          |
+| `force`           | `False`        | With `state`, send everything anyway.                                                     |
+| `verify_remote`   | `True`         | With `state`, send again any remembered service the target no longer has.                 |
+| `wait_for_test`   | `None`         | Seconds to wait for activation test verdicts (`result.tests`). Needs `auto_submit`.       |
+| `baseline`        | `None`         | Fingerprints of another copy of the catalog; unchanged services are skipped. Not with `state`. |
+| `baseline_label`  | `"the baseline"` | What `baseline` is, for skip messages.                                                  |
 
-Returns an `UploadResult` dataclass with per-resource `services` /
-`promotions` / `groups` counts (total / success / failed / errors).
+`upload_promotions` and `upload_groups` take only `on_progress`. `kind` is
+`"service"`, `"test"`, `"promotion"` or `"group"`. `status` is `"queued"`,
+`"ok"`, `"error"` or `"skipped"` for services, and `"ok"` or `"error"` for the
+rest.
+
+`client.upload` returns an `UploadResult`: `services` (total / success / failed
+/ skipped / errors), `tests` and `notes`. The other two return the same kind of
+counts (`UploadCounts`) directly. The underlying function,
+`unitysvc_sellers.upload.upload_directory(client, data_dir, ...)`, takes
+`state_path` in place of `state`, and also `task_wait_timeout` (default 600 s)
+and `task_poll_interval` (default 2 s).
 
 ## Running connectivity tests
 
@@ -753,12 +760,11 @@ Every `APIError` carries:
 ## End-to-end example: mirror a catalog into CI
 
 Combine the pieces into a CI-friendly script that uploads a catalog,
-waits for all ingest tasks, and fails the build on any per-service
-errors:
+waits for all ingest tasks, and fails the build on any error:
 
 ```python
 #!/usr/bin/env python3
-"""CI entrypoint: upload the catalog under ./data and report results."""
+"""CI entrypoint: upload the catalog in the current directory and report results."""
 
 import sys
 from pathlib import Path
@@ -768,30 +774,30 @@ from unitysvc_sellers.upload import upload_directory
 
 
 def main() -> int:
-    data_dir = Path("./specs").resolve()
-
     def progress(kind: str, status: str, name: str, detail: str = "") -> None:
-        icon = {"queued": "·", "ok": "✓", "error": "✗", "dryrun": "→"}.get(status, "?")
+        icon = {"queued": "·", "ok": "✓", "error": "✗", "skipped": "-"}.get(status, "?")
         print(f"  {icon} {kind}: {name} [{status}] {detail}")
 
     with Client() as client:
         result = upload_directory(
             client,
-            data_dir=data_dir,
+            data_dir=Path("."),
             on_progress=progress,
             task_wait_timeout=900.0,
             task_poll_interval=3.0,
         )
+        promotions = client.upload_promotions(".", on_progress=progress)
+        groups = client.upload_groups(".", on_progress=progress)
 
     print()
     print(f"services:   {result.services.success}/{result.services.total} ok")
-    print(f"promotions: {result.promotions.success}/{result.promotions.total} ok")
-    print(f"groups:     {result.groups.success}/{result.groups.total} ok")
+    print(f"promotions: {promotions.success}/{promotions.total} ok")
+    print(f"groups:     {groups.success}/{groups.total} ok")
 
-    for err in (*result.services.errors, *result.promotions.errors, *result.groups.errors):
+    for err in (*result.services.errors, *promotions.errors, *groups.errors):
         print(f"  FAILED {err.get('file', '?')} → {err.get('error')}")
 
-    return 1 if result.total_failed else 0
+    return 1 if result.total_failed or promotions.failed or groups.failed else 0
 
 
 if __name__ == "__main__":
