@@ -129,7 +129,7 @@ def test_container_channel_mixed_with_another(tmp_path):
         'auth = "app"\n\n[upstream_access_config.api]\nbase_url = "https://example.com"\n',
     )
     # A base_cost price would make validate refuse the mix for its own reason.
-    _edit(root, "web-app/listing.toml", 'type = "base_cost"', 'type = "constant"\nprice = "1"')
+    _edit(root, "web-app/listing.toml", '\ntype = "base_cost"', '\ntype = "constant"\nprice = "1"')
     _validate_misses_it(root)
     _only_error(root, "acme/web-app", "container channel", "combined")
 
@@ -182,7 +182,7 @@ def test_skipped_connectivity_test_still_counts(tmp_path):
 )
 def test_container_price_that_earns_nothing_for_running_time(price, tmp_path):
     root = _copy("hosted-app", tmp_path)
-    _edit(root, "web-app/listing.toml", 'type = "base_cost"', price)
+    _edit(root, "web-app/listing.toml", '\ntype = "base_cost"', "\n" + price)
     _only_error(root, "acme/web-app", "'default'", "list_price")
 
 
@@ -193,13 +193,15 @@ def test_container_price_that_earns_nothing_for_running_time(price, tmp_path):
         'type = "constant"\nprice = "1"',
         'type = "channel"\ndefault = "default"\nchannels = { default = { type = "base_cost" } }',
         'type = "add"\nprices = [{ type = "base_cost" }, { type = "constant", price = "1" }]',
+        'type = "multiply"\nfactor = "1.2"\nbase = { type = "base_cost" }',
     ],
-    ids=["per-hour", "constant", "channel-base-cost", "base-cost-plus-margin"],
+    ids=["per-hour", "constant", "channel-base-cost", "base-cost-plus-margin", "base-cost-times-margin"],
 )
 def test_container_price_that_may_cover_the_cost(price, tmp_path):
     root = _copy("hosted-app", tmp_path)
-    _edit(root, "web-app/listing.toml", 'type = "base_cost"', price)
+    _edit(root, "web-app/listing.toml", '\ntype = "base_cost"', "\n" + price)
     assert publish_errors(root) == []
+    _validate_misses_it(root)  # and core accepts the price too
 
 
 def test_deprecated_service_still_gets_the_channel_rules(tmp_path):

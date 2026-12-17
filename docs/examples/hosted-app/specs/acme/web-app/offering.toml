@@ -6,7 +6,7 @@ time_created = "2026-12-17T00:00:00Z" # required
 instance_spec = "compose.yaml" # required
 
 [upstream_access_config.default] # required
-access_method = "container"
+access_method = "container" # what makes this a container channel
 resources = "nano" # required
 
 [[upstream_access_config.default.entries]]

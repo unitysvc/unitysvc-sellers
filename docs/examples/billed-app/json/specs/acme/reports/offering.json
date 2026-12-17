@@ -12,19 +12,19 @@
     "default": {
       "customer_access_requests": [
         {
+          "justification": "Charges for each report delivered.",
+          "object": "service:bill",
+          "permissions": [
+            "charge"
+          ],
+          "required": true
+        },
+        {
           "justification": "Reads your address to localize reports.",
           "object": "service:me",
           "options": "profile=address",
           "permissions": [
             "read"
-          ],
-          "required": true
-        },
-        {
-          "justification": "Charges for each report delivered.",
-          "object": "service:bill",
-          "permissions": [
-            "charge"
           ],
           "required": true
         }

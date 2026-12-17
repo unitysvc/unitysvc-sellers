@@ -133,11 +133,19 @@ def _labelled_lines(kind: str, text: str, rows: set[str]) -> Iterator[tuple[int,
 
     A line that names a row takes it. An element written only as sub-tables
     (``[documents."x"]``) has no such line, so its first table header takes it.
+    Of an array of tables only the first block is labelled: the map says the
+    array is needed, not each of its entries.
     """
     lines = list(_toml_lines(text))
     seen = {_element_path(kind, keys) for _, _, keys, _ in lines} & rows
+    arrays: set[str] = set()
     for number, line, keys, header in lines:
         path = _element_path(kind, keys)
+        if header and line.lstrip().startswith("[["):
+            if path in arrays:
+                yield number, line, None
+                continue
+            arrays.add(path)
         if path in rows:
             yield number, line, path
             continue
@@ -164,7 +172,7 @@ def label_errors(folder: Path, column: str, element_map: ElementMap) -> list[str
             where = f"{toml.name}:{number}"
             if row is None:
                 if found:
-                    errors.append(f"{where}: labelled {found}, but the line has no map row")
+                    errors.append(f"{where}: labelled {found}, but the line takes no label (no map row)")
             elif found != states[row]:
                 errors.append(f"{where}: {row} is {states[row]} in {column}, labelled {found or 'nothing'}")
     return errors

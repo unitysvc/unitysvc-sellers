@@ -2,6 +2,7 @@
 
 import shutil
 import tomllib
+from pathlib import Path
 
 import pytest
 from docs_tools.element_map import EXAMPLES, errors, load_map
@@ -51,8 +52,9 @@ def test_sync_leaves_a_recipe_without_toml_alone(tmp_path):
 
 
 def test_every_toml_example_has_a_json_copy():
-    tomls = sorted(p.parent for p in ROOT.glob("*/specs/*/*/listing.toml"))
-    assert [f.relative_to(ROOT).parts[0] for f in tomls] == [f.relative_to(ROOT).parts[0] for f in JSON_FOLDERS]
+    tomls = sorted(p.parent.relative_to(ROOT) for p in ROOT.glob("*/specs/*/*/listing.toml"))
+    copies = [f.relative_to(ROOT) for f in JSON_FOLDERS]
+    assert [Path(f.parts[0], *f.parts[2:]) for f in copies] == tomls
 
 
 @pytest.mark.parametrize("folder", JSON_FOLDERS, ids=lambda f: f.name)
@@ -93,6 +95,17 @@ def test_a_numbered_label_is_accepted(tmp_path):
     text = listing.read_text(encoding="utf-8")
     listing.write_text(text.replace("# required", "# required (1)"), encoding="utf-8")
     assert label_errors(folder, "t2", MAP) == []
+
+
+def test_a_label_on_a_later_block_of_an_array_is_reported(tmp_path):
+    folder = shutil.copytree(EXAMPLES["t6"], tmp_path / "reports")
+    offering = folder / "offering.toml"
+    lines = offering.read_text(encoding="utf-8").split("\n")
+    header = "[[upstream_access_config.default.customer_access_requests]]"
+    lines[lines.index(header)] += " # required"
+    offering.write_text("\n".join(lines), encoding="utf-8")
+    (error,) = label_errors(folder, "t6", MAP)
+    assert "takes no label" in error
 
 
 def test_only_the_scripted_examples_bring_a_test_script():
