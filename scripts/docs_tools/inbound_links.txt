@@ -30,3 +30,12 @@ reference/cli/
 sdk/reference/
 reference/migrating-core-030/
 reference/offering/#capabilities
+quickstart/
+choose/service-models/
+tasks/repository/
+tasks/many-services/
+tasks/publish/
+tasks/operate/
+reference/listing/
+reference/offering/
+reference/provider/
