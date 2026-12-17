@@ -23,6 +23,8 @@ def main(client: Client) -> None:
         if chat.name == CHAT_ROOM and chat.can_manage:
             client.rooms.update(str(chat.id), description="Contact **our support team** here.")
             break
+    else:
+        print(f"no chat room of yours named {CHAT_ROOM!r}")
 
 
 if __name__ == "__main__":

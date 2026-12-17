@@ -38,9 +38,10 @@ def api():
         yield router
 
 
-def run(name: str) -> None:
-    """Call the example's ``main`` with a client of the kind it asks for."""
+def run(name: str, **settings: object) -> None:
+    """Call the example's ``main`` with a client of the kind it asks for, and ``settings`` over its constants."""
     main = runpy.run_path(str(EXAMPLES / f"{name}.py"))["main"]
+    main.__globals__.update(settings)
     if not inspect.iscoroutinefunction(main):
         with Client(api_key="svcpass_test", base_url=API) as client:
             main(client)
@@ -73,7 +74,7 @@ def service_detail() -> m.ServiceDetailResponse:
         service_id=str(ID),
         service_name="acme/chat-api",
         status="active",
-        documents=[m.ServiceDocumentItem(id=str(ID), title="Example", category="code_example")],
+        documents=[m.ServiceDocumentItem(id=str(ID), title="Code example", category="code_example")],
         interfaces=[
             m.AccessInterfacePublic(
                 id=ID,
@@ -174,8 +175,8 @@ def _diagnostic(status: str, fail_count: int) -> dict:
 
 @pytest.mark.parametrize("fail_count", [0, 1])
 def test_submit(api, fail_count):
+    # No PATCH route: the example must not change the status itself.
     api.get("/services").mock(return_value=reply(service_page(service("acme/chat-api-2"), service())))
-    patch = api.patch(f"/services/{ID}").mock(return_value=reply(m.ServiceUpdateResponse(id=str(ID))))
     api.post(f"/services/{ID}/run-tests").mock(
         return_value=reply(m.RunTestsResponse(task_id="task-1", status="queued"), 202)
     )
@@ -189,8 +190,6 @@ def test_submit(api, fail_count):
         )
         run("submit")
         assert submit.called
-    # pending for the tests, then back to draft, which submit requires
-    assert [json.loads(c.request.content)["status"] for c in patch.calls] == ["pending", "draft"]
 
 
 @pytest.fixture
@@ -262,7 +261,8 @@ def test_rooms(api):
     run("rooms")
 
 
-def test_documents(api):
+@pytest.mark.parametrize("change", [None, "skip"])
+def test_documents(api, change):
     api.get("/services").mock(return_value=reply(service_page(service(status="active"))))
     api.get(f"/services/{ID}").mock(return_value=reply(service_detail()))
     api.get(f"/documents/{ID}").mock(
@@ -271,21 +271,25 @@ def test_documents(api):
                 id=str(ID),
                 entity_id=str(ID),
                 context_type="service_listing",
-                title="Example",
+                title="Code example",
                 is_active=True,
                 is_public=True,
                 file_content="print(1)",
             )
         )
     )
-    api.post(f"/documents/{ID}/execute").mock(
-        return_value=reply(m.DocumentExecuteResponse(document_id=str(ID), status="queued", message="ok"))
-    )
-    update = api.patch(f"/documents/{ID}").mock(
-        return_value=reply(m.DocumentTestStatusResponse(document_id=str(ID), status="skipped", message="ok"))
-    )
-    run("documents")
-    assert [json.loads(c.request.content)["status"] for c in update.calls] == ["skip", "pending"]
+    # Only the one route its setting needs: the default runs and changes no skip state.
+    if change is None:
+        api.post(f"/documents/{ID}/execute").mock(
+            return_value=reply(m.DocumentExecuteResponse(document_id=str(ID), status="queued", message="ok"))
+        )
+    else:
+        update = api.patch(f"/documents/{ID}").mock(
+            return_value=reply(m.DocumentTestStatusResponse(document_id=str(ID), status="skipped", message="ok"))
+        )
+    run("documents", CHANGE=change)
+    if change:
+        assert json.loads(update.calls[0].request.content) == {"status": "skip"}
 
 
 def test_templates(api):
@@ -340,6 +344,65 @@ def test_async_list(api):
     api.get("/service-groups").mock(return_value=reply(m.CursorPageServiceGroupPublic(data=[group()], has_more=False)))
     api.get("/promotions").mock(return_value=reply(m.CursorPagePriceRulePublic(data=[promotion()], has_more=False)))
     run("async_list")
+
+
+def test_an_enrollment_that_fails_does_not_stop_the_scan(api, monkeypatch, capsys):
+    monkeypatch.setenv("UNITYSVC_API_BASE_URL", GATEWAY)
+    rows = enrollment()
+    rows.data.append(rows.data[0])
+    api.get("/services").mock(return_value=reply(service_page(service("acme/digest", "active"))))
+    api.get("/enrollments").mock(return_value=reply(rows))
+    api.post(f"/enrollments/{ID}/lease").mock(return_value=reply(lease()))
+    api.post(f"/enrollments/{ID}/lease/return").mock(return_value=reply(status=204))
+    profile = api.get(url=f"{GATEWAY}/me/profile").mock(
+        side_effect=[httpx.Response(403), httpx.Response(200, json={"profile": {}})]
+    )
+    notify = api.post(url=f"{GATEWAY}/notify").respond(200, json={})
+    run("enrollments")
+    assert profile.call_count == 2 and notify.call_count == 1
+    assert "403" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "name, said",
+    [
+        ("list_services", "no active service"),
+        ("submit", "no draft or rejected service"),
+        ("documents", "no document"),
+        ("enrollments", "no active enrollment"),
+        ("enrollments_async", "no active enrollment"),
+    ],
+)
+def test_nothing_matches(api, name, said, capsys):
+    api.get("/services").mock(return_value=reply(service_page()))
+    run(name)
+    assert said in capsys.readouterr().out
+
+
+def fragments() -> list[str]:
+    """The Python written on the guide itself, rather than included from a script."""
+    blocks = re.findall(r"^```python\n(.*?)^```", GUIDE.read_text(encoding="utf-8"), re.M | re.S)
+    return [block for block in blocks if not block.startswith("--8<--")]
+
+
+def test_guide_fragments(api, monkeypatch):
+    monkeypatch.setenv("UNITYSVC_SELLER_API_KEY", "svcpass_test")
+    monkeypatch.setenv("UNITYSVC_SELLER_API_URL", API)
+    connect, change = fragments()  # a new fragment needs checking here
+    exec(connect, {})
+
+    patch = api.patch(f"/services/{ID}").mock(return_value=reply(m.ServiceUpdateResponse(id=str(ID))))
+    delete = api.delete(f"/services/{ID}").mock(
+        return_value=reply(m.ServiceDeleteResponse(can_delete=True, message="ok"))
+    )
+    with Client.from_env() as client:
+        exec(change, {"client": client, "service_id": str(ID)})
+    # Every key sent is one the API declares: it ignores any other without an error.
+    declared = set(m.ServiceUpdate(status=None, visibility=None, routing_vars=None, price=None).to_dict())
+    bodies = [json.loads(call.request.content) for call in patch.calls]
+    assert [list(body) for body in bodies] == [["visibility"], ["price"], ["status"]]
+    assert set().union(*bodies) <= declared
+    assert delete.call_count == 2
 
 
 def test_every_example_is_tested_and_shown():

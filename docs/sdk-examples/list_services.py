@@ -15,6 +15,7 @@ def main(client: Client) -> None:
     # Or let the SDK follow the pages.
     active = list(client.services.iter_all(status="active"))
     if not active:
+        print("no active service")
         return
 
     # get() returns the full record. Its fields are service_id and service_name.

@@ -143,20 +143,27 @@ that passed before unless you pass `--force`; `--category`, `--test-file` and
 `--document-id` narrow it. It skips `active` services unless you pass
 `--include-active` or name one with `--id`.
 
-A draft does not route traffic, so its gateway tests cannot reach it. Make it
-routable without submitting it, then test as often as needed:
+`run-tests` works on a draft. For the run, the platform makes a service that
+does not route traffic (`draft`, `rejected`) routable, and restores its status
+afterwards:
 
 ```bash
-usvc seller services enable-testing acme/chat-api
 usvc seller services run-tests acme/chat-api --force
-usvc seller services withdraw acme/chat-api
 usvc seller services submit acme/chat-api
 ```
 
-`enable-testing` only sets the status to `pending`; it runs no tests and the
-service goes no further on its own. `submit` refuses a `pending` service, so
-`withdraw` it back to `draft` first. `submit` runs the tests that decide
-whether the service is accepted ([submit](publish.md#submit)).
+`submit` runs the tests that decide whether the service is accepted
+([submit](publish.md#submit)).
+
+To call a draft through the gateway yourself, outside a test run, make it
+routable first, and put it back before you submit it, since `submit` refuses a
+`pending` service:
+
+```bash
+usvc seller services enable-testing acme/chat-api
+# call the service
+usvc seller services withdraw acme/chat-api
+```
 
 `show-test-results` lists the platform's runs for a service, from every source:
 submission, `run-tests` and the platform's own later checks. `--run <id>` shows

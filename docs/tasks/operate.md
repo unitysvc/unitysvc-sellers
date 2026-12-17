@@ -41,7 +41,7 @@ for scripts.
 | Command | Accepts | Result |
 |---|---|---|
 | `submit` | `draft`, `rejected`, `suspended` | `pending`, and the platform runs the service's tests, which decide whether it becomes active |
-| `enable-testing` | `draft`, `rejected`, `suspended` | `pending`, with no tests run; for [testing through the gateway](testing.md#run-tests-on-the-platform) |
+| `enable-testing` | `draft`, `rejected`, `suspended` | `pending`, with no tests run; for [calling a draft yourself](testing.md#run-tests-on-the-platform) |
 | `withdraw` | `pending`, `rejected` | `draft` |
 | `deprecate` | `active` | `deprecated` |
 | `delete` | `draft`, `pending`, `review`, `rejected` | removed for good |
@@ -96,18 +96,17 @@ usvc seller services update acme/chat-api --visibility public
 usvc seller services update acme/chat-api --set-routing-var model=chat-large
 usvc seller services update acme/chat-api --remove-routing-var model
 usvc seller services update acme/chat-api --load-routing-vars routing.json
-usvc seller services update acme/chat-api --set-price 0.50
-usvc seller services update acme/chat-api --set-price input=0.40 --set-price output=1.20
-usvc seller services update acme/chat-api --remove-price-field reference
 ```
 
-- Routing variables and price change only on an `active` service.
-- `--set-price` takes `key=value` (merged into the current price), a JSON object,
-  or a plain number for a constant price.
-- A service made from a template refuses price and routing changes: change the
+- Routing variables change only on an `active` service.
+- A service made from a template refuses routing changes: change the
   parameters and upload instead.
-- The next revision that becomes active brings back the price and routing
-  variables in its spec. Put lasting changes in the spec.
+- The next revision that becomes active brings back the routing variables in
+  its spec. Put lasting changes in the spec.
+- **To change a price, edit `list_price` in the listing, [upload](publish.md)
+  and submit** ([below](#change-a-live-service-by-uploading)). The command's
+  `--set-price` and `--remove-price-field` options have no effect: the platform
+  ignores what they send, and the price stays.
 
 ## Change a live service by uploading
 

@@ -132,7 +132,7 @@ usvc seller specs upload acme/chat-api --submit
 `--submit` submits each service the upload leaves as a `draft`. Without it,
 services stay drafts until you submit them.
 
-To test a draft through the gateway before submitting, use `enable-testing`:
+You can test a draft through the gateway before submitting it:
 [testing on the platform](testing.md#run-tests-on-the-platform).
 
 ## Wait for the decision

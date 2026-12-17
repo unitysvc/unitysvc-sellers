@@ -1,9 +1,9 @@
 # Python SDK guide
 
 `unitysvc-sellers` includes the Python client that the `usvc seller` commands
-use. Each example on this page is a whole script: the tests of this repository
-run it against a mocked API. Read one before you run it, since it changes your
-account, and replace names such as `acme/chat-api` with your own. Every class
+use. This repository's tests run the Python on this page, whole scripts and
+short fragments, against a mocked API, not a live platform. Read a script before
+you run it, since it may change your account, and replace names such as `acme/chat-api` with your own. Every class
 and method: [SDK reference](reference.md).
 
 ## Install and connect
@@ -69,11 +69,11 @@ use `iter_all()` to walk every page. The other namespaces return plain models.
 so compare `svc.name` when you want one service.
 
 !!! warning "A service from `get()` is for reading"
-    Its fields are `service_id` and `service_name`, not `id` and `name`, and its
+    Its fields are `service_id` and `service_name`, not `id` and `name`. Its
     methods (`refresh`, `update`, `delete`, `submit`, `mark_pending`,
-    `run_tests`) raise `AttributeError`. Those methods work on the services of
-    `list` and `iter_all`. With only an id, call the namespace:
-    `client.services.update(service_id, body)`.
+    `run_tests`) raise `AttributeError`, and so do `print(svc)` and `repr(svc)`.
+    Those work on the services of `list` and `iter_all`. With only an id, call
+    the namespace: `client.services.update(service_id, body)`.
 
 ## Test and submit
 
@@ -84,10 +84,10 @@ so compare `svc.name` when you want one service.
 - `submit()` checks the content, sets the service `pending` and starts the
   platform's tests, which decide `active`, `review` or `rejected`
   ([submit](../tasks/publish.md#submit)). It returns before they finish.
-- `mark_pending()` only sets the status, so the gateway routes to the service
-  while you test it.
-- `run_tests()` runs the service's documents on the platform and waits (by
-  default up to `timeout=600` seconds). It also takes `document_id`, `category`
+- `mark_pending()` only sets the status, so that you can call a draft through
+  the gateway yourself; set it back to `draft` before `submit()`.
+- `run_tests()` runs the service's documents on the platform, also on a draft,
+  and waits (by default up to `timeout=600` seconds). It also takes `document_id`, `category`
   and `force`, which runs again what already passed. On a row that fails,
   `outcome` can say `platform_fault` (the upstream answered directly, the gateway
   did not) or `upstream_fault` (both failed).
@@ -98,14 +98,20 @@ so compare `svc.name` when you want one service.
 
 ```python
 client.services.update(service_id, {"visibility": "public"})
-client.services.update(service_id, {"list_price": {"type": "constant", "price": "1.00"}})
+client.services.update(service_id, {"price": {"type": "constant", "price": "1.00"}})
 client.services.update(service_id, {"status": "deprecated"})  # retire a live service
 client.services.delete(service_id, dryrun=True)  # would it be deleted?
-client.services.delete(service_id)  # permanent
+client.services.delete(service_id)  # permanent: a service that was never active
 ```
 
-`update` takes `status`, `visibility`, `routing_vars` and `list_price`. Which
-status changes are allowed: [operate](../tasks/operate.md).
+- `update` takes `status`, `visibility`, `routing_vars` and `price`. It ignores
+  any other key without an error, `list_price` included, although the SDK
+  reference shows that name.
+- `price` and `routing_vars` change only on an `active` service, and not on one
+  made from a template. The next revision that becomes active brings back what
+  its spec says.
+- Which status changes are allowed, and when a service can be deleted:
+  [operate](../tasks/operate.md).
 
 ## Upload a catalog
 
@@ -186,7 +192,7 @@ The connectivity tests, code examples and other documents of your services.
 --8<-- "docs/sdk-examples/documents.py"
 ```
 
-Only a code example can be skipped; the platform refuses to skip a connectivity
+Set `CHANGE` to skip or unskip the document. Only a code example can be skipped; the platform refuses to skip a connectivity
 test ([skip a test](../tasks/testing.md#skip-a-test)). `update_test` takes
 `skip` or `pending`: results are recorded only by the platform's own runs.
 `execute` runs one document; `services.run_tests` runs them all.

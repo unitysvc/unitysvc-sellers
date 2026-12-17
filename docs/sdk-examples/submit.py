@@ -6,18 +6,15 @@ SERVICE_NAME = "acme/chat-api"
 
 
 def main(client: Client) -> None:
+    found = False
     for svc in client.services.iter_all(name=SERVICE_NAME):
         # The name filter also matches longer names, so compare exactly.
         if svc.name != SERVICE_NAME or svc.status not in ("draft", "rejected"):
             continue
+        found = True
 
-        # Make it routable (status "pending", no tests), then test it.
-        svc.mark_pending()
-        try:
-            result = svc.run_tests(force=True, timeout=900)
-        finally:
-            # submit() takes a draft, rejected or suspended service, not a pending one.
-            svc.update({"status": "draft"})
+        # Works on a draft too; the service keeps its status.
+        result = svc.run_tests(force=True, timeout=900)
         for row in result.results:
             print(row.status, row.document_title, row.interface_name, row.outcome or "")
         for link in result.links:
@@ -27,6 +24,8 @@ def main(client: Client) -> None:
         if not result.passed:
             raise SystemExit(f"tests did not pass: {result.outcome or result.status}")
         print(svc.submit().message)
+    if not found:
+        print(f"no draft or rejected service named {SERVICE_NAME}")
 
 
 if __name__ == "__main__":

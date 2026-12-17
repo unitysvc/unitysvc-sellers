@@ -23,12 +23,15 @@ async def handle(client: AsyncClient, enrollment_id: str, limit: asyncio.Semapho
 
 async def main(client: AsyncClient) -> None:
     limit = asyncio.Semaphore(8)
+    jobs = []
     async for svc in client.services.iter_all(name=SERVICE_NAME):
         if svc.name != SERVICE_NAME:
             continue
         async with asyncio.TaskGroup() as group:
             async for enrollment in client.enrollments.iter_all(service_id=svc.id, status="active"):
-                group.create_task(handle(client, str(enrollment.id), limit))
+                jobs.append(group.create_task(handle(client, str(enrollment.id), limit)))
+    if not jobs:
+        print(f"no active enrollment in a service named {SERVICE_NAME}")
 
 
 async def run() -> None:
