@@ -5,10 +5,10 @@ status = "ready" # required
 time_created = "2026-12-17T00:00:00Z" # required
 
 [upstream_access_config.default] # required
-base_url = "https://files.example.com/{{ params.folder }}" # required
-api_key = "${ secrets.ACME_API_KEY }" # typical
+base_url = "https://files.example.com/{{ params.folder }}" # required (1)
+api_key = "${ secrets.ACME_API_KEY }" # typical (2)
 
-[upstream_access_config.default.params.schema] # required
+[upstream_access_config.default.params.schema] # required (3)
 type = "object"
 required = ["folder"]
 
@@ -16,5 +16,5 @@ required = ["folder"]
 type = "string"
 pattern = "^[a-z0-9-]+$"
 
-[upstream_access_config.default.params.testing_defaults]
+[upstream_access_config.default.params.testing_defaults] # (4)!
 folder = "ops"

@@ -54,3 +54,11 @@ channel runs (core `models/documents.py`, `_instance_spec_format`):
   `environment`.
 
 The offering's `instance_spec` field is the shortcut for one such document.
+
+An `https` URL is a snapshot source: upload sends the URL, and the platform
+fetches it once at upload and runs that copy, so upload again to refresh it.
+For `specs validate` and the local test the SDK downloads it into memory: https
+only, at most 1 MiB, within 15 seconds, at most 3 redirects, public addresses
+only, with a `github.com/<owner>/<repo>/blob/<ref>/<path>` page read from
+`raw.githubusercontent.com`. With `meta.sha256`, a file with other content is
+refused.

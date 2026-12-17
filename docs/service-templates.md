@@ -127,8 +127,8 @@ A few consequences worth knowing:
 When you manage these member params in git, keep them in
 `member-services/<platform-service>/<provider>/<member>.json`, separate from
 regular self-managed services under `services/specs/`. See
-[Platform Service Members](guides/platform-service-members.md) for the exact
-layout, sidecar, and bulk-command behavior.
+[Join a platform service](recipes/platform-member.md) for the layout and the
+sidecar.
 
 ### 3. Your own template + param files — compact, ephemeral
 

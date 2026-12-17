@@ -4,7 +4,7 @@ A **platform service** is a service you resell: customers call it at a `/p`
 address (for example `/p/llm` with `model="fast"`), and it routes each request
 to member services that other sellers contribute. You publish the platform
 service together with its **member template** — the template other sellers
-instantiate to join it (see [Platform Service Members](platform-service-members.md)).
+instantiate to join it (see [Join a platform service](../recipes/platform-member.md)).
 
 Publishing platform services requires a **trusted** or **partner** seller — and, for now, the UnitySVC Labs seller (resale settlement supports only Labs so far). A new platform service from a trusted seller waits for admin approval; until then sellers cannot join it.
 

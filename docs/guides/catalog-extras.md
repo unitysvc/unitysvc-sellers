@@ -8,14 +8,14 @@ uploaded** (like specs); secrets live **only on the platform**.
 
 A **promotion** is a price rule that discounts your services for customers. You
 author a JSON or TOML file in `promotions/` (keyed by its `name`) and upload it;
-you then activate or pause it remotely.
+you then activate or pause it remotely. `promotions/launch-week.json`, where
+`scope` says which services it applies to:
 
 ```json
-// promotions/launch-week.json
 {
     "name": "launch-week",
     "description": "20% off my LLM services",
-    "scope": { "service_groups": ["my-llm-services"] },  // which services it applies to
+    "scope": { "service_groups": ["my-llm-services"] },
     "pricing": { "type": "expr", "expr": "customer_charge * 0.80" },
     "apply_at": "request",
     "priority": 100,
@@ -42,10 +42,10 @@ Key fields: `scope` (which services), `pricing` (the discount), `apply_at`,
 
 A **service group** bundles related services behind one addressable path
 (`/g/<group>`), so a customer can call the group and the platform routes to a
-member. You author a JSON or TOML file in `groups/` and upload it.
+member. You author a JSON or TOML file in `groups/` and upload it, such as
+`groups/my-llm-services.json`:
 
 ```json
-// groups/my-llm-services.json
 {
     "name": "my-llm-services",
     "display_name": "My LLM services",
@@ -81,7 +81,7 @@ usvc seller secrets delete UPSTREAM_API_KEY  # services referencing it will stop
 ```
 
 Reference a secret from a service by name, using the namespace that declares who
-owns it (see [Service Types](../service-types.md#byok-bring-your-own-key)):
+owns it (see [the customer's key](../recipes/metered-gateway.md#customer-key)):
 
 - `${ secrets.UPSTREAM_API_KEY }` — a **seller-owned** secret (managed services).
 - `${ customer_secrets.UPSTREAM_API_KEY }` — a **customer-owned** secret (BYOK).

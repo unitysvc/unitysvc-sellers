@@ -33,7 +33,9 @@ its `model` field, as in `{"model": "gpt-4"}`.
   exactly: the same keys and the same values.
 - An interface without a `routing_key` answers any request on its path, but
   only when no interface on that path matches the request's key exactly.
-- A request that carries no key matches every interface on the path.
+- A request that carries no key matches every interface on the path. If those
+  interfaces belong to more than one service, the request is refused as
+  ambiguous, so give each service on a shared path its own `routing_key`.
 
 ## Canonical user access interfaces {#canonical-user-access-interfaces}
 

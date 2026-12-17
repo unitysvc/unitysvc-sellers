@@ -69,7 +69,7 @@ passes review and reaches the active state.
 For repos that manage these memberships as files, keep them under
 `member-services/<platform-service>/<provider>/<member>.json` and set
 `parameters.service_name` to that same path. See
-[Platform Service Members](platform-service-members.md) for the full layout.
+[Join a platform service](../recipes/platform-member.md) for the full layout.
 
 ## From the SDK
 

@@ -1,3 +1,3 @@
-name = "acme/notes-app" # required
-status = "ready" # required
+name = "acme/notes-app" # required (1)
+status = "ready" # required (2)
 time_created = "2026-12-17T00:00:00Z" # required

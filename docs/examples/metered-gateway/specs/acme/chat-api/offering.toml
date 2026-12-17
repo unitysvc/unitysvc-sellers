@@ -4,6 +4,6 @@ description = "Calls go to the upstream with the seller's key." # required
 status = "ready" # required
 time_created = "2026-12-17T00:00:00Z" # required
 
-[upstream_access_config.default] # required
-base_url = "https://api.example.com/v1" # required
-api_key = "${ secrets.ACME_API_KEY }" # typical
+[upstream_access_config.default] # required (1)
+base_url = "https://api.example.com/v1" # required (2)
+api_key = "${ secrets.ACME_API_KEY }" # typical (3)

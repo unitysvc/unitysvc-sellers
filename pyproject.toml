@@ -51,6 +51,7 @@ chat = [
 ]
 test = [
   "coverage",
+  "pathspec",
   "pytest",
   "pytest-asyncio",
   "ruff",

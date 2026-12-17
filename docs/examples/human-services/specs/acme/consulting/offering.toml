@@ -5,7 +5,7 @@ status = "ready" # required
 time_created = "2026-12-17T00:00:00Z" # required
 
 # Lets you charge the customer for each hour.
-[[upstream_access_config.default.customer_access_requests]] # required
+[[upstream_access_config.default.customer_access_requests]] # required (1)
 object = "service:bill"
 permissions = ["charge"]
 required = true
@@ -13,13 +13,13 @@ justification = "Charges for each hour delivered."
 
 # The private room where you work with the customer, which sets this pattern apart.
 # Optional: publishing does not need it.
-[[upstream_access_config.default.customer_access_requests]]
+[[upstream_access_config.default.customer_access_requests]] # (2)!
 object = "resource:room"
 permissions = ["join", "read", "post"]
 options = "kind=support"
 required = true
 justification = "A private room where we work with you."
 
-[payout_price] # typical
+[payout_price] # typical (3)
 type = "revenue_share"
 percentage = "80"

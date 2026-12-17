@@ -24,10 +24,11 @@ PRESET = '"$doc_preset" = "container_connectivity"\n'
 
 
 def _copy(recipe: str, tmp_path: Path) -> Path:
-    """Copy an example, without the TOML labels, so an edit can name a bare line."""
+    """Copy an example, without the TOML labels and annotation markers, so an edit can name a bare line."""
     root = Path(shutil.copytree(EXAMPLES / recipe, tmp_path / recipe))
     for toml in root.glob("specs/*/*/*.toml"):
-        toml.write_text(re.sub(r" # (required|typical|optional)$", "", toml.read_text(), flags=re.M))
+        text = re.sub(r" # (?:(?:required|typical|optional)(?: \(\d+\))?|\(\d+\)!)$", "", toml.read_text(), flags=re.M)
+        toml.write_text(text)
     return root
 
 

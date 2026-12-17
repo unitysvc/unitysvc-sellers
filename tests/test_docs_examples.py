@@ -12,7 +12,9 @@ from typer.testing import CliRunner
 
 from unitysvc_sellers.cli import app
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "docs" / "examples"
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLES = ROOT / "docs" / "examples"
+RECIPE_PAGES = ROOT / "docs" / "recipes"
 RECIPES = [
     "external-listing",
     "metered-gateway",
@@ -34,6 +36,38 @@ def test_every_recipe_has_an_example():
 def test_example_validates(recipe):
     result = CliRunner().invoke(app, ["specs", "validate", str(EXAMPLES / recipe)])
     assert result.exit_code == 0, result.output
+
+
+_SNIPPET = re.compile(r'^\s*--8<-- "([^"]+)"\s*$', re.M)
+
+
+def _snippets(page: Path) -> set[str]:
+    return set(_SNIPPET.findall(page.read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("recipe", RECIPES)
+def test_recipe_page_includes_every_spec_file(recipe):
+    """The page shows each TOML spec and its JSON copy, by snippet, so it cannot drift from them."""
+    folder = EXAMPLES / recipe
+    specs = sorted(folder.glob("specs/**/*.toml")) + sorted(folder.glob("json/specs/**/*.json"))
+    assert specs, f"no spec files under {folder}"
+    wanted = {path.relative_to(ROOT).as_posix() for path in specs}
+    assert wanted <= _snippets(RECIPE_PAGES / f"{recipe}.md")
+
+
+def test_every_snippet_on_a_recipe_page_exists():
+    for page in RECIPE_PAGES.glob("*.md"):
+        for snippet in _snippets(page):
+            assert (ROOT / snippet).is_file(), f"{page.name}: {snippet}"
+
+
+def test_platform_member_example_validates():
+    folder = EXAMPLES / "platform-member"
+    assert (folder / "templates").is_dir(), "a param file is found from the templates/ directory"
+    assert not list(folder.rglob("*.toml")), "the recipe is JSON only"
+    result = CliRunner().invoke(app, ["specs", "validate", str(folder)])
+    assert result.exit_code == 0, result.output
+    assert "1 system-template param file" in " ".join(result.output.split())
 
 
 class _Ok(BaseHTTPRequestHandler):

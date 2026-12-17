@@ -121,6 +121,67 @@ A container channel runs the offering's instance spec on the platform (core
   `list_price` must cover the platform's cost of its size (both checked at
   upload).
 
+## Persistent storage {#persistent-storage}
+
+A volume the Compose file mounts is scratch space: writable, and lost when the
+instance is replaced. To keep its files, persist it in the channel's `volumes`,
+not in the file, so one file can back a channel that persists a volume and one
+that does not. The file only mounts a named volume and declares it at the top
+level:
+
+```yaml
+services:
+  app:
+    image: example/app:1.4
+    volumes:
+      - data:/var/lib/app
+volumes:
+  data:
+```
+
+```toml
+[upstream_access_config.default.volumes.data]
+type = "persist"
+source = "{{ storage.path }}/data"
+mode = "rw"
+exclude = ["*-wal", "*-shm"]
+
+[[upstream_access_config.default.customer_access_requests]]
+object = "service:storage"
+permissions = ["read", "write"]
+required = true
+justification = "Keeps the app's data between runs."
+```
+
+The fields are in [PersistVolume](#persistvolume). `specs validate` checks
+(core `instance_spec.py`, `_volumes_overlay`, `_persist_requested`, and
+`models/manifest.py`, `parse_persist_source`, `check_exclude`):
+
+- Each key of `volumes` is a top-level volume of the file, and a persisted one
+  is mounted by a service, at one path. `x-unitysvc-persist` in the file is
+  refused.
+- `source` is `{{ storage.path }}/<folder>`, a folder of the instance's own
+  storage, or `{{ home.path }}/<folder>`, a folder of the customer's home.
+  Two persisted volumes may not use the same folder of one store, or one inside
+  the other.
+- `exclude` holds at most 32 relative globs (`*`, `?`, `[...]`, and `**` across
+  folders). `uid` and `gid` are given together or not at all.
+- The channel asks the customer for the store in a required
+  `customer_access_requests` entry: `service:storage`, or `service:home` with a
+  `path` option that covers the folder. It needs `read`, and `write` too unless
+  `mode` is `ro`.
+
+The files are restored before the service starts and copied back while it runs
+and when it stops. Nothing is deleted from storage; empty files, symbolic links
+and files over 1 GiB are not stored; a crash can lose the last 30 seconds of
+writes (as `specs validate` reports for each persisted volume). Because nothing
+is deleted, exclude the write-ahead files of a SQLite database, as above. A
+folder of the customer's home is shared by all their enrollments of the
+service, so allow one enrollment per customer
+([`service_options.enrollment`](listing.md#service-options)).
+
+The local Docker test does not restore or copy back persisted volumes.
+
 ## Retired keys {#retired-keys}
 
 These keys are refused with what to do instead (core `models/channel.py`, `RETIRED_CHANNEL_KEYS`):

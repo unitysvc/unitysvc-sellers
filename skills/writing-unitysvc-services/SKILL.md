@@ -240,7 +240,7 @@ The seller SDK repo carries authoritative docs at [`unitysvc-sellers/docs/`](htt
 - `service-templates.md` — the `templates/` + param-file model, `specs populate`, and system templates
 - `reference/provider.md`, `reference/offering.md`, `reference/listing.md`, `reference/channels.md`, `reference/interfaces.md`, `reference/parameters.md` — every field on `provider_v1`, `offering_v1`, `listing_v1`, with the rules the models cannot express
 - `reference/pricing.md` — `list_price` / `payout_price` shapes (constant, one_million_tokens, **channel**, revenue_share, …) — go here BEFORE inventing a pricing block
-- `service-types.md` — when to pick `llm` / `proxy` / `gateway` / `embedding` / etc.
+- `choose/service-models.md` and `recipes/` — which service model fits, and a validated example of each
 - `reference/names.md` — listing.name grammar, `@variant` tags, provider-slug rule
 - `documenting-services.md` — how `documents` blocks work (presets, file paths, connectivity tests)
 - `reference/cli.md` — full `usvc_seller` command surface

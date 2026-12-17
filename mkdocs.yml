@@ -46,6 +46,10 @@ plugins:
         exports-and-dependencies.md: reference/exports.md
         tech-notes/user-access-interface-template.md: reference/interfaces.md
         sdk-reference.md: sdk/reference.md
+        service-types.md: choose/service-models.md
+        guides/choose-a-service-model.md: choose/service-models.md
+        guides/platform-service-members.md: recipes/platform-member.md
+        dev-notes/core-0.3.0-migration.md: reference/migrating-core-030.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -93,11 +97,15 @@ nav:
       - Service Models: choose/service-models.md
       - Element Map: choose/element-map.md
       - Services: services.md
-      - Service Types: service-types.md
-      - Choosing in Detail: guides/choose-a-service-model.md
   - Recipes:
-      - Container Services: guides/container-services.md
-      - Platform Service Members: guides/platform-service-members.md
+      - "T1: External Listing": recipes/external-listing.md
+      - "T2: Metered Gateway": recipes/metered-gateway.md
+      - "T3: Per-customer Gateway": recipes/per-customer-gateway.md
+      - "T4: Hosted App": recipes/hosted-app.md
+      - "T5: App Using Me Services": recipes/me-services-app.md
+      - "T6: Billed App": recipes/billed-app.md
+      - "T7: Human Services": recipes/human-services.md
+      - Join a Platform Service: recipes/platform-member.md
   - Tasks:
       - Author & Upload Specs: guides/author-specs.md
       - Service Templates: service-templates.md

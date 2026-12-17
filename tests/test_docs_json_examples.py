@@ -1,5 +1,6 @@
 """The JSON copies of the examples are current, and the TOML labels match the element map."""
 
+import re
 import shutil
 import tomllib
 from pathlib import Path
@@ -75,7 +76,11 @@ def test_labels_match_the_map(column):
     [
         ('status = "ready" # required', 'status = "ready" # optional', "listing.status"),
         ('status = "ready" # required', 'status = "ready"', "listing.status"),
-        ('[documents."Connectivity test"] # required', '[documents."Connectivity test"]', "listing.documents"),
+        (
+            '[documents."Connectivity test"] # required (2)',
+            '[documents."Connectivity test"] # (2)',
+            "listing.documents",
+        ),
         ('access_method = "http"', 'access_method = "http" # required', "no map row"),
     ],
 )
@@ -93,7 +98,9 @@ def test_a_numbered_label_is_accepted(tmp_path):
     folder = shutil.copytree(EXAMPLES["t2"], tmp_path / "chat-api")
     listing = folder / "listing.toml"
     text = listing.read_text(encoding="utf-8")
-    listing.write_text(text.replace("# required", "# required (1)"), encoding="utf-8")
+    numbered = re.sub(r"# required$", "# required (9)", text, flags=re.M)
+    assert numbered != text
+    listing.write_text(numbered, encoding="utf-8")
     assert label_errors(folder, "t2", MAP) == []
 
 
@@ -101,8 +108,8 @@ def test_a_label_on_a_later_block_of_an_array_is_reported(tmp_path):
     folder = shutil.copytree(EXAMPLES["t6"], tmp_path / "reports")
     offering = folder / "offering.toml"
     lines = offering.read_text(encoding="utf-8").split("\n")
-    header = "[[upstream_access_config.default.customer_access_requests]]"
-    lines[lines.index(header)] += " # required"
+    header = "[[upstream_access_config.default.customer_access_requests]] # (2)!"
+    lines[lines.index(header)] = header.replace("# (2)!", "# required (2)")
     offering.write_text("\n".join(lines), encoding="utf-8")
     (error,) = label_errors(folder, "t6", MAP)
     assert "takes no label" in error

@@ -126,7 +126,7 @@ otherwise it is treated as a **system** template:
 
 Platform-service members use system-template param files too, but they live
 under `member-services/` instead of `specs/`; see
-[Platform Service Members](platform-service-members.md).
+[Join a platform service](../recipes/platform-member.md).
 
 ## Validate, test, upload
 
@@ -177,5 +177,5 @@ small and you'd rather not commit generated output.
 - [Author & Upload Specs](author-specs.md) — spelled-out folders for bespoke services.
 - [Generate a Catalog](generate-catalog.md) — materialize many services from a source list.
 - [Create from a Template](create-from-template.md) — instantiate a **platform** template.
-- [Platform Service Members](platform-service-members.md) — manage platform-member params.
+- [Join a platform service](../recipes/platform-member.md) — platform-member params.
 - [Service Templates](../service-templates.md) — how all the template-based shapes compare.

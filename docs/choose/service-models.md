@@ -3,7 +3,8 @@
 Start with how the customer uses your service. T1 to T7 are typical ways of using the platform's
 features, not types a spec declares, so a service can combine them differently. How each one works,
 including billing and payouts, is described on unitysvc.com; the [element map](element-map.md) lists
-what each needs in its spec files.
+what each needs in its spec files. To add capacity to a platform service instead, see
+[Join a platform service](../recipes/platform-member.md).
 
 ## T1: Ads only
 
@@ -11,7 +12,7 @@ what each needs in its spec files.
 
 Write this if you only want to be found: the listing links to your site, where customers sign up, use the service and pay you.
 
-[How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=seller) · [Write the spec](../recipes/external-listing.md)
 
 ## T2: Metered gateway
 
@@ -19,7 +20,7 @@ Write this if you only want to be found: the listing links to your site, where c
 
 Write this if customers call an API through the gateway, which reaches your upstream with your own key.
 
-[How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=seller) · [Write the spec](../recipes/metered-gateway.md)
 
 ### T2 with the customer's key (BYOK)
 
@@ -27,7 +28,7 @@ Write this if customers call an API through the gateway, which reaches your upst
 
 Write this if the gateway should call a provider's API with a key each customer stores as their own secret.
 
-[How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=seller) · [Write the spec](../recipes/metered-gateway.md#customer-key)
 
 ### T2 with the customer's endpoint (BYOE)
 
@@ -35,7 +36,7 @@ Write this if the gateway should call a provider's API with a key each customer 
 
 Write this if each customer runs the server and stores its address, and any key it needs, as their own secrets.
 
-[How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=seller) · [Write the spec](../recipes/metered-gateway.md#customer-endpoint)
 
 ## T3: Per-customer gateway
 
@@ -43,7 +44,7 @@ Write this if each customer runs the server and stores its address, and any key 
 
 Write this if each customer enrolls with their own settings, such as a folder or a webhook, which decide where the gateway sends their calls.
 
-[How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=seller) · [Write the spec](../recipes/per-customer-gateway.md)
 
 ## T4: Hosted app
 
@@ -51,7 +52,7 @@ Write this if each customer enrolls with their own settings, such as a folder or
 
 Write this if your app ships as containers (a Compose file) and UnitySVC should run a private copy for each customer who enrolls.
 
-[How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=seller) · [Write the spec](../recipes/hosted-app.md)
 
 ## T5: App using Me services
 
@@ -59,7 +60,7 @@ Write this if your app ships as containers (a Compose file) and UnitySVC should 
 
 Write this if your app runs outside UnitySVC, charges nothing through it, and may ask to use a customer's Me services (only trusted or partner sellers can publish one that asks).
 
-[How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=seller) · [Write the spec](../recipes/me-services-app.md)
 
 ## T6: Billed app
 
@@ -67,7 +68,7 @@ Write this if your app runs outside UnitySVC, charges nothing through it, and ma
 
 Write this if your app runs outside UnitySVC and charges customers per report, job or other unit through UnitySVC (only trusted or partner sellers can publish this).
 
-[How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=seller) · [Write the spec](../recipes/billed-app.md)
 
 ## T7: Human services
 
@@ -75,4 +76,4 @@ Write this if your app runs outside UnitySVC and charges customers per report, j
 
 Write this if you do the work yourself, meet the customer in a private room, and charge per hour or deliverable (only trusted or partner sellers can publish this).
 
-[How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=seller) · [Write the spec](../recipes/human-services.md)

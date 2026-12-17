@@ -4,8 +4,8 @@ time_created = "2026-12-17T00:00:00Z" # required
 
 # A bare base_cost is the platform's cost and nothing more: you earn nothing.
 # For a margin (not for developer sellers): type = "multiply", factor = "1.2", base = { type = "base_cost" }
-[list_price] # required
+[list_price] # required (1)
 type = "base_cost"
 
-[documents."Connectivity test"] # required
+[documents."Connectivity test"] # required (2)
 "$doc_preset" = "container_connectivity"
