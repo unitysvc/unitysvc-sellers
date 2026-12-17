@@ -90,15 +90,72 @@ def test_channel_rows_are_channel_fields():
     assert CHANNEL_ROWS <= fields
 
 
-def test_service_me_is_optional_in_a_billed_app(tmp_path):
-    """T6 and T7 request ``service:bill``; ``service:me`` may be left out."""
-    repo = copy_example(EXAMPLES["t6"], tmp_path)
-    path = "channel.customer_access_requests"
+def _requests(repo):
     (offering,) = (repo / "specs").glob("*/*/offering.json")
-    requests = json.loads(offering.read_text())["upstream_access_config"]["default"][path.split(".")[1]]
+    return json.loads(offering.read_text())["upstream_access_config"]["default"]["customer_access_requests"]
+
+
+@pytest.mark.parametrize("dropped", ["service:me", "service:bill"])
+def test_billed_app_requests_are_not_enforced(dropped, tmp_path):
+    """T6 requests ``service:me`` and ``service:bill``; the code demands neither (note on T6/T7)."""
+    repo = copy_example(EXAMPLES["t6"], tmp_path)
+    requests = _requests(repo)
     assert {r["object"] for r in requests} == {"service:me", "service:bill"}
-    set_path(repo, path, [r for r in requests if r["object"] != "service:me"])
+    set_path(repo, "channel.customer_access_requests", [r for r in requests if r["object"] != dropped])
     assert errors(repo) == []
+
+
+def test_instance_spec_may_be_a_document(tmp_path):
+    """T4's instance spec: the ``instance_spec`` shortcut or one document of that category."""
+    repo = copy_example(EXAMPLES["t4"], tmp_path)
+    remove_path(repo, "offering.instance_spec")
+    document = {"category": "instance_spec", "mime_type": "text", "file_path": "compose.yaml"}
+    set_path(repo, "offering.documents", {"Instance spec": document})
+    assert errors(repo) == []
+    set_path(repo, "offering.instance_spec", "compose.yaml")
+    assert any("one instance spec, found 2" in e for e in validate_errors(repo))
+
+
+def test_me_services_app_without_an_access_request_is_t1(tmp_path):
+    """A T5 that requests no access has no channel and no test, and needs T1's homepage link."""
+    repo = copy_example(EXAMPLES["t5"], tmp_path)
+    remove_path(repo, "offering.upstream_access_config")
+    remove_path(repo, "listing.documents")
+    assert any("details.links.homepage" in e for e in validate_errors(repo))
+    set_path(repo, "offering.details", {"links": {"homepage": "https://example.com"}})
+    assert errors(repo) == []
+
+
+@pytest.mark.parametrize("column", ["t2", "t2_customer_key", "t3", "t4", "t5", "t6", "t7"])
+def test_listing_documents_need_a_connectivity_test(column, tmp_path):
+    repo = copy_example(EXAMPLES[column], tmp_path)
+    guide = {"category": "getting_started", "mime_type": "url", "external_url": "https://example.com/guide"}
+    set_path(repo, "listing.documents", {"Guide": guide})
+    assert any("connectivity_test" in e for e in errors(repo))
+
+
+@pytest.mark.parametrize("kind", ["provider", "offering", "listing"])
+def test_draft_status_is_refused(kind, tmp_path):
+    repo = copy_example(EXAMPLES["t1"], tmp_path)
+    set_path(repo, f"{kind}.status", "draft")
+    assert validate_errors(repo) == []
+    assert any(f"{kind} status is 'draft'" in e for e in publish_errors(repo))
+
+
+def test_per_customer_channel_reading_no_parameter_needs_no_params(tmp_path):
+    repo = copy_example(EXAMPLES["t3"], tmp_path)
+    remove_path(repo, "channel.params")
+    set_path(repo, "channel.base_url", "https://files.example.com/ops")
+    assert errors(repo) == []
+
+
+@pytest.mark.parametrize("column", ["t5", "t6", "t7"])
+def test_endpoint_on_a_grants_only_channel_needs_interfaces(column, tmp_path):
+    """``channel.base_url`` is "not used" in T5 to T7: with it, the listing needs interfaces."""
+    repo = copy_example(EXAMPLES[column], tmp_path)
+    set_path(repo, "channel.base_url", "https://api.example.com/v1")
+    assert validate_errors(repo) == []
+    assert any("need user_access_interfaces" in e for e in publish_errors(repo))
 
 
 def test_container_price_floor_is_a_publish_rule(tmp_path):

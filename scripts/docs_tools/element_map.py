@@ -64,6 +64,7 @@ class Cell:
     publish_only: bool = False
     context: dict[str, Any] = field(default_factory=dict)
     note: str | None = None
+    label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,7 @@ class Pattern:
     label: str
     name: str
     features: str
+    note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -223,6 +225,7 @@ def render(element_map: ElementMap, docs_dir: Path = DOCS) -> str:
         "- **typical**: the pattern's example sets it, but nothing refuses a service without it.",
         "- **optional**: allowed, not needed.",
         "- **not allowed**: a service of this pattern that sets it is refused.",
+        "- **not used**: allowed, but the pattern does without it; the note says what adding it changes.",
         "- **(publish)**: `usvc seller specs validate` passes; upload or submit refuses.",
         "",
         "`channel.<field>` is a field of one channel, in the offering's `upstream_access_config`.",
@@ -230,19 +233,24 @@ def render(element_map: ElementMap, docs_dir: Path = DOCS) -> str:
         "for example by rules that need platform data.",
         "",
     ]
-    out.append("| Element | File | " + " | ".join(p.label for p in element_map.patterns) + " | Reference |")
-    out.append("|---|---|" + "---|" * len(COLUMNS) + "---|")
     notes: list[str] = []
+
+    def marker(note: str | None) -> str:
+        if not note:
+            return ""
+        if note not in notes:
+            notes.append(note)
+        return f" ({notes.index(note) + 1})"
+
+    headers = [p.label + marker(p.note) for p in element_map.patterns]
+    out.append("| Element | File | " + " | ".join(headers) + " | Reference |")
+    out.append("|---|---|" + "---|" * len(COLUMNS) + "---|")
     for element in element_map.elements:
         cells = []
         for column in COLUMNS:
             cell = element.cells[column]
-            text = _LABELS[cell.state] + (" (publish)" if cell.publish_only else "")
-            if cell.note:
-                if cell.note not in notes:
-                    notes.append(cell.note)
-                text += f" ({notes.index(cell.note) + 1})"
-            cells.append(text)
+            text = (cell.label or _LABELS[cell.state]) + (" (publish)" if cell.publish_only else "")
+            cells.append(text + marker(cell.note))
         reference = _reference(element.reference, docs_dir)
         out.append(f"| `{element.path}` | {element.file} | " + " | ".join(cells) + f" | {reference} |")
     if notes:
