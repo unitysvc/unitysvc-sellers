@@ -105,7 +105,7 @@ uploaded, and the SDK writes it back to that folder's `service.json`:
 
 - **First upload** → a new service is created, `service.json` is written.
 - **Later uploads** → the SDK reads `service.json` and updates *that* service in
-  place (active services update through a [draft revision](operate-services.md)).
+  place (active services update through a [draft revision](../tasks/operate.md)).
 - **Commit `service.json`** so your whole team and CI target the same service.
 - **Delete it** to upload the folder as a brand-new service (a copy, or a fresh
   environment).
@@ -140,5 +140,5 @@ See [Add documents](../tasks/documents.md) for the document model and
 ## Next steps
 
 - [Write many services](../tasks/many-services.md) — produce many services from a source list
-- [Operate Live Services](operate-services.md) — submit, set visibility, update
+- [Operate Live Services](../tasks/operate.md) — submit, set visibility, update
 - [Provider](../reference/provider.md), [Offering](../reference/offering.md), [Listing](../reference/listing.md) — every field of `provider` / `offering` / `listing`

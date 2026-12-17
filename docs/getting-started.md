@@ -152,7 +152,7 @@ A failed platform test must be fixed before a Developer service activates.
 
 - [Services](services.md) — the service model, the two routes, the status lifecycle
 - [Author & Upload Specs](guides/author-specs.md) — the `specs/` repo in depth
-- [Operate Live Services](guides/operate-services.md) — status, visibility, updates
+- [Operate Live Services](tasks/operate.md) — status, visibility, updates
 - [CLI Reference](reference/cli.md) — every command and option
 
 ## Troubleshooting
