@@ -57,7 +57,7 @@ The list response is iterable directly; you can still inspect
 | You are writing…                                           | Use           |
 | ---------------------------------------------------------- | ------------- |
 | A one-off script or a Jupyter notebook                     | `Client`      |
-| A Celery task or other already-sync worker                 | `Client`      |
+| A synchronous worker or job                                | `Client`      |
 | An `async def` function, FastAPI handler, or asyncio app   | `AsyncClient` |
 | A CLI tool where you want to overlap multiple requests     | `AsyncClient` |
 
@@ -106,7 +106,7 @@ properties:
 | `client.documents`   | `/seller/documents/*`                                         | Fetch document file content, execute (gateway dispatch), update test    |
 | `client.rooms`       | `/seller/rooms/*`                                             | Rooms, their messages, members and delivery connectors                  |
 | `client.secrets`     | `/seller/secrets/*`                                           | Create, rotate, list, and delete encrypted seller secrets               |
-| `client.tasks`       | `/seller/tasks/*`                                             | Poll Celery task state for async operations (notably service upload)   |
+| `client.tasks`       | `/seller/tasks/*`                                             | Poll the state of queued operations (notably service upload)           |
 
 The async client exposes the same namespaces with `Async` prefixes
 on the resource classes (`AsyncServices`, `AsyncGroups`,
@@ -503,9 +503,8 @@ with Client() as client:
     )
 ```
 
-`client.documents.execute(doc_id, force=True)` dispatches a
-single document to the backend Celery worker for execution against
-the gateway. To run **every** executable document on a service
+`client.documents.execute(doc_id, force=True)` runs a
+single document on the platform, through the gateway. To run **every** executable document on a service
 across **every** active interface — with gateway-then-upstream
 attribution on failures — use `client.services.run_tests(...)` (or
 the equivalent `svc.run_tests()` instance method) instead. The CLI
@@ -596,7 +595,7 @@ with Client() as client:
 ## `client.tasks`
 
 Several seller endpoints are fire-and-forget: they accept your
-request, queue a Celery task, and return a `task_id`. The tasks
+request, queue the work, and return a `task_id`. The tasks
 resource lets you poll for the real outcome. Both methods are
 **variadic** — pass one or many ids in a single call.
 
@@ -605,7 +604,7 @@ resource lets you poll for the real outcome. Both methods are
 | `get(*task_ids)`                                            | One request, returns `{task_id → status_dict}` for each id (up to 100/call). |
 | `wait(*task_ids, timeout=, poll_interval=, on_update=)`     | Poll until every id reaches a terminal state, or time out.                   |
 
-Terminal Celery states the SDK recognises are `completed` and
+Terminal states the SDK recognises are `completed` and
 `failed`. Both methods return a dict keyed by `task_id`; each
 status entry typically contains `task_id`, `status`, `result`, and
 (for failures) `error` / `message` fields.
