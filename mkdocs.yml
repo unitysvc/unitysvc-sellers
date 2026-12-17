@@ -107,6 +107,7 @@ nav:
       - "T7: Human Services": recipes/human-services.md
       - Join a Platform Service: recipes/platform-member.md
   - Tasks:
+      - Set Up a Repository: tasks/repository.md
       - Author & Upload Specs: guides/author-specs.md
       - Service Templates: service-templates.md
       - Compact Specs with Param Files: guides/param-files.md
