@@ -101,14 +101,12 @@ checked at upload, not by `specs validate`.
 ## What to change
 
 - Names, `summary`, `description` and the provider fields, as in every recipe.
-- `compose.yaml`: your services and images. `instance_spec` may also be an
-  `https` URL: see [instance specs](../reference/documents.md#instance-specs).
-- `resources`: a size, or a size per Compose service.
-- `entries`: the service and port each address opens, and who may reach it
-  (`auth`).
-- To keep files between runs, persist a volume in the channel: see
-  [persistent storage](../reference/channels.md#persistent-storage).
-- Values the app needs at start go in the channel's `environment`.
+- `compose.yaml`: only named volumes may be mounted; a bind mount or host path
+  is refused. `env_file` is ignored with a warning: give those values in the
+  channel's `environment`. See [instance specs](../reference/documents.md#instance-specs).
+- `resources` and `entries`: see [ContainerChannel](../reference/channels.md#containerchannel).
+- Mounted volumes are scratch space. To keep files between runs, persist one:
+  see [persistent storage](../reference/channels.md#persistent-storage).
 
 A container channel cannot share an offering with other channels (checked at
 upload).
@@ -120,12 +118,18 @@ usvc seller specs validate
 usvc seller specs run-tests acme/web-app
 usvc seller specs upload acme/web-app
 usvc seller services run-tests acme/web-app
+usvc seller services submit acme/web-app
 ```
 
 `specs run-tests` needs Docker: it pulls the images, starts the services on a
 private network, fetches each entry, and removes the containers. It does not
-reproduce the platform's cluster or its disk limits. `services run-tests` starts
-an instance on the platform and fetches its entries.
+reproduce the platform's cluster or its disk limits. `services run-tests` runs
+the connectivity test on the platform against your own instance of the
+service, and stops that instance afterwards, whatever the result.
+
+Upload leaves the service a `draft`. `services submit` sends it for review: it
+is `pending` while the platform runs its tests, then `review` (awaiting
+approval) or `active`, or `rejected`.
 
 ## Links
 

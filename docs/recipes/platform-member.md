@@ -23,7 +23,8 @@ specs/                         your other services
 
 The member's service name is the parameter file's path under
 `member-services/`: here `llm-premium/acme/chat-model`, which is the platform
-service, the provider and the member's name.
+service, the provider and the member's name. The older directory name
+`platform_services/` is still read.
 
 ## The parameter file
 
@@ -35,7 +36,9 @@ Parameter files are JSON only: a `.toml` parameter file is ignored.
 
 - `template` names the platform service's system template.
 - `parameters.service_name` must equal the path under `member-services/`.
-- The other parameters are the template's own.
+- The other parameters are the template's own. In this example `price_*` is
+  the member's list price, what the platform pays for your capacity, and
+  `payout_*` its payout price.
 
 `usvc seller specs validate` checks only those two fields and the shape of the
 file. It does not check that the template exists or that your parameters fit
@@ -59,15 +62,21 @@ usvc seller templates show llm-premium
 ```bash
 usvc seller secrets set ACME_API_KEY
 usvc seller specs validate
-usvc seller specs expand llm-premium/acme/chat-model
-usvc seller specs upload llm-premium/acme/chat-model --submit
+usvc seller specs expand member-services/llm-premium/acme/chat-model
+usvc seller specs upload member-services/llm-premium/acme/chat-model --submit
 ```
 
 `specs expand` asks the platform to render the template with your parameters
 and writes the result under `expanded/`, without creating a service. Upload
 writes `chat-model.service.json` with the member's service id; commit it, so
 the next upload updates the same service. `usvc seller services show` names the
-platform service a member backs.
+platform service a member backs, and `--local-ids` commands such as
+`usvc seller services submit --local-ids` read the sidecars too, taking the
+provider from the segment after the platform service.
+
+`--submit` sends the member for review as it uploads: it is `pending` while
+the platform runs its tests, then `review` (awaiting approval) or `active`, or
+`rejected`.
 
 ## Keeping members current
 
@@ -81,6 +90,11 @@ mirrors `specs/acme/chat-model`.
   `list_price` and `payout_price`, and its `status` parameter is removed.
 - When it is not, and the script deprecates missing services, the member gets
   `"status": "deprecated"` among its parameters.
+
+The refresh rewrites the parameter file itself. A price you set on purpose goes
+in `chat-model.override.json` beside it, with the same shape
+(`{"parameters": {...}}`): every command merges it over the parameter file, and
+the refresh leaves it alone.
 
 ## Links
 

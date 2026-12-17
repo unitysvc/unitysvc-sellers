@@ -56,7 +56,7 @@ specs/acme/digest/
     ```
 
     1.  What the customer approves when enrolling: [customer access requests](../reference/exports.md#customer-access-requests).
-    2.  Narrows what is granted: [options](../reference/exports.md#options).
+    2.  Narrows what is granted: [customer access requests](../reference/exports.md#customer-access-requests).
 
 === "JSON"
 
@@ -92,10 +92,9 @@ The test passes when it exits 0.
 ## What to change
 
 - Names, `summary`, `description` and the provider fields, as in every recipe.
-- `customer_access_requests`: one entry per thing you ask for, each with a
-  `justification` the customer reads. See
+- `customer_access_requests`: what your app uses. See
   [customer access requests](../reference/exports.md#customer-access-requests).
-- `connectivity.py`: check your own app, at `APP_URL`.
+- `connectivity.py`: point `APP_URL` at your own app.
 
 ## How to test
 
@@ -104,10 +103,15 @@ usvc seller specs validate
 usvc seller specs run-tests acme/digest
 usvc seller specs upload acme/digest
 usvc seller services run-tests acme/digest
+usvc seller services submit acme/digest
 ```
 
 `specs run-tests` runs `connectivity.py` on your machine. The platform runs it
 too, after upload.
+
+Upload leaves the service a `draft`. `services submit` sends it for review: it
+is `pending` while the platform runs its tests, then `review` (awaiting
+approval) or `active`, or `rejected`.
 
 ## Links
 

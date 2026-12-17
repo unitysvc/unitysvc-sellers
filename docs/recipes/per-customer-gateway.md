@@ -2,7 +2,7 @@
 
 For an API where each customer enrolls with their own settings, such as a folder
 or a webhook, which decide where the gateway sends their calls.
-[How it works](https://unitysvc.com/docs?audience=seller&topic=enrollment)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=metered-service)
 
 ## Platform features
 
@@ -103,9 +103,14 @@ usvc seller specs run-tests acme/file-drop
 usvc seller secrets set ACME_API_KEY
 usvc seller specs upload acme/file-drop
 usvc seller services run-tests acme/file-drop
+usvc seller services submit acme/file-drop
 ```
 
 Both runs fill the parameters from `testing_defaults`.
+
+Upload leaves the service a `draft`. `services submit` sends it for review: it
+is `pending` while the platform runs its tests, then `review` (awaiting
+approval) or `active`, or `rejected`.
 
 ## Links
 

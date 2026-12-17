@@ -160,8 +160,9 @@ The fields are in [PersistVolume](#persistvolume). `specs validate` checks
 - Each key of `volumes` is a top-level volume of the file, and a persisted one
   is mounted by a service, at one path. `x-unitysvc-persist` in the file is
   refused.
-- `source` is `{{ storage.path }}/<folder>`, a folder of the instance's own
+- `source` is `{{ storage.path }}/<folder>`, a folder of the enrollment's own
   storage, or `{{ home.path }}/<folder>`, a folder of the customer's home.
+  Only named volumes can be persisted; a bind mount or host path is refused.
   Two persisted volumes may not use the same folder of one store, or one inside
   the other.
 - `exclude` holds at most 32 relative globs (`*`, `?`, `[...]`, and `**` across
@@ -174,7 +175,9 @@ The fields are in [PersistVolume](#persistvolume). `specs validate` checks
 The files are restored before the service starts and copied back while it runs
 and when it stops. Nothing is deleted from storage; empty files, symbolic links
 and files over 1 GiB are not stored; a crash can lose the last 30 seconds of
-writes (as `specs validate` reports for each persisted volume). Because nothing
+writes (as `specs validate` reports for each persisted volume). Files under
+`{{ storage.path }}` belong to the enrollment, so a new enrollment starts
+without them; a folder of the home outlives it. Because nothing
 is deleted, exclude the write-ahead files of a SQLite database, as above. A
 folder of the customer's home is shared by all their enrollments of the
 service, so allow one enrollment per customer

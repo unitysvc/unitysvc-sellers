@@ -182,12 +182,28 @@ platform's test:
 usvc seller secrets set ACME_API_KEY
 usvc seller specs upload acme/chat-api
 usvc seller services run-tests acme/chat-api
+usvc seller services submit acme/chat-api
 ```
 
 A `${ customer_secrets.X }` written without `??` needs a secret of yours with the
 same name, `X`, for testing: the platform's test has no customer, so it reads
 yours in its place. With `?? default` the default is used when the secret is
 missing.
+
+The customer-key example is tested the same way, with the same secret name:
+
+```bash
+export ACME_API_KEY=...
+usvc seller specs run-tests acme/chat-api-byok
+usvc seller secrets set ACME_API_KEY
+usvc seller specs upload acme/chat-api-byok
+usvc seller services run-tests acme/chat-api-byok
+usvc seller services submit acme/chat-api-byok
+```
+
+Upload leaves the service a `draft`. `services submit` sends it for review: it
+is `pending` while the platform runs its tests, then `review` (awaiting
+approval) or `active`, or `rejected`.
 
 ## Links
 

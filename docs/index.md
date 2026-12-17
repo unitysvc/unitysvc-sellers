@@ -99,7 +99,7 @@ with Client() as client:
 -   **[Service Templates](service-templates.md)** — system templates, platform services, and your own populators
 -   **[CLI Reference](reference/cli.md)** — the complete command listing
 -   **[SDK Guide](sdk-guide.md)** / **[SDK Reference](sdk/reference.md)** — usage patterns and generated class docs
--   **[Recipes](recipes/metered-gateway.md)** — a complete, validated example for each service model
+-   **[Service Models](choose/service-models.md)** — which model fits, with a recipe and a validated example for each
 -   **[Seller Lifecycle](seller-lifecycle.md)** — what happens after upload: review, billing, payouts
 -   **[Claude Code Skill](claude-code-skill.md)** — let Claude author services to platform conventions automatically
 

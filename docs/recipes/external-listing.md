@@ -94,6 +94,10 @@ usvc seller specs upload acme/notes-app --submit
 There is no connectivity test to write. `specs run-tests` checks that each
 product link answers.
 
+`--submit` sends the service for review as it uploads: it is `pending` while
+the platform runs its checks, then `review` (awaiting approval) or `active`, or
+`rejected`.
+
 ## Links
 
 - [Element map](../choose/element-map.md): the T1 column.

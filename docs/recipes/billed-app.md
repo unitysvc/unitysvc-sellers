@@ -2,7 +2,7 @@
 
 For an app that runs outside UnitySVC and charges customers per report, job or
 other unit through UnitySVC billing.
-[How it works](https://unitysvc.com/docs?audience=seller&topic=me-bound-service)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=service-billing)
 
 !!! note "Who can publish it"
     Today only trusted or partner sellers can publish this pattern. Its
@@ -55,7 +55,7 @@ specs/acme/reports/
     ```
 
     1.  Asks the customer to let you charge them: [customer access requests](../reference/exports.md#customer-access-requests).
-    2.  Optional: publishing does not need it. [Options](../reference/exports.md#options).
+    2.  Optional: publishing does not need it. [Customer access requests](../reference/exports.md#customer-access-requests).
     3.  What you are paid: [revenue_share](../reference/pricing.md#revenuesharepricedata).
 
 === "JSON"
@@ -103,10 +103,10 @@ ask for.
 ## What to change
 
 - Names, `summary`, `description` and the provider fields, as in every recipe.
-- `list_price`: the price of one unit, and a `description` naming the unit.
-- `payout_price`: what you are paid of each charge.
+- `list_price`: keep a `step` price, priced per unit you charge: see
+  [What a charge costs](#what-a-charge-costs).
 - The `service:me` request: replace it with what your app uses, or remove it.
-- `connectivity.py`: check your own app, at `APP_URL`.
+- `connectivity.py`: point `APP_URL` at your own app.
 
 ## How to test
 
@@ -115,10 +115,15 @@ usvc seller specs validate
 usvc seller specs run-tests acme/reports
 usvc seller specs upload acme/reports
 usvc seller services run-tests acme/reports
+usvc seller services submit acme/reports
 ```
 
 `specs run-tests` runs `connectivity.py` on your machine. The platform runs it
 too, after upload.
+
+Upload leaves the service a `draft`. `services submit` sends it for review: it
+is `pending` while the platform runs its tests, then `review` (awaiting
+approval) or `active`, or `rejected`.
 
 ## Links
 

@@ -8,8 +8,8 @@ uploaded** (like specs); secrets live **only on the platform**.
 
 A **promotion** is a price rule that discounts your services for customers. You
 author a JSON or TOML file in `promotions/` (keyed by its `name`) and upload it;
-you then activate or pause it remotely. `promotions/launch-week.json`, where
-`scope` says which services it applies to:
+you then activate or pause it remotely. For example, `promotions/launch-week.json`
+(its `scope` says which services the promotion applies to):
 
 ```json
 {

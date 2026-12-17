@@ -2,7 +2,7 @@
 
 For work you do yourself: you meet the customer in a private room and charge
 per hour or per deliverable through UnitySVC billing.
-[How it works](https://unitysvc.com/docs?audience=seller&topic=chat-rooms)
+[How it works](https://unitysvc.com/docs?audience=seller&topic=me-bound-service)
 
 !!! note "Who can publish it"
     Today only trusted or partner sellers can publish this pattern. Its
@@ -103,10 +103,11 @@ require it.
 ## What to change
 
 - Names, `summary`, `description` and the provider fields, as in every recipe.
-- `list_price`: the price of one unit, and a `description` naming the unit.
-- The room request's `kind` and caps: see
+- `list_price`: keep a `step` price, priced per unit you charge: see
+  [What a charge costs](#what-a-charge-costs).
+- The room request: enrollments provision only `chat` and `support` rooms; see
   [rooms](../reference/exports.md#resource-only-apps-commons).
-- `connectivity.py`: check your own site, at `APP_URL`.
+- `connectivity.py`: point `APP_URL` at your own site.
 
 ## How to test
 
@@ -115,10 +116,15 @@ usvc seller specs validate
 usvc seller specs run-tests acme/consulting
 usvc seller specs upload acme/consulting
 usvc seller services run-tests acme/consulting
+usvc seller services submit acme/consulting
 ```
 
 `specs run-tests` runs `connectivity.py` on your machine. The platform runs it
 too, after upload.
+
+Upload leaves the service a `draft`. `services submit` sends it for review: it
+is `pending` while the platform runs its tests, then `review` (awaiting
+approval) or `active`, or `rejected`.
 
 ## Links
 
