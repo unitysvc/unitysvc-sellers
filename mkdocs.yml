@@ -78,6 +78,8 @@ nav:
   - Home: index.md
   - Get Started:
       - Quick Start: getting-started.md
+  - Choose:
+      - Element Map: choose/element-map.md
   - Concepts:
       - Services: services.md
       - Service Types: service-types.md
