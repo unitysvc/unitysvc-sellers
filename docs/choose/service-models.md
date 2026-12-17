@@ -41,7 +41,7 @@ Write this if each customer runs the server and stores its address, and any key 
 
 ![Two customers each have an enrollment with their own settings, and the gateway sends each one's messages to their own destination.](https://unitysvc.com/docs/service-models/t3-per-customer-gateway.svg)
 
-Write this if each customer enrolls with their own settings, such as a folder or a webhook, which the gateway uses to reach your upstream.
+Write this if each customer enrolls with their own settings, such as a folder or a webhook, which decide where the gateway sends their calls.
 
 [How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
 
@@ -57,7 +57,7 @@ Write this if your app ships as containers (a Compose file) and UnitySVC should 
 
 ![A customer uses your app on your server or their own device, and may connect it to their UnitySVC AI, files and notifications.](https://unitysvc.com/docs/service-models/t5-off-gateway-app.svg)
 
-Write this if your app runs outside UnitySVC, asks to use a customer's Me services, and charges nothing here (only trusted or partner sellers can publish one that asks for access).
+Write this if your app runs outside UnitySVC, charges nothing through it, and may ask to use a customer's Me services (only trusted or partner sellers can publish one that asks).
 
 [How it works](https://unitysvc.com/docs?audience=seller&topic=seller)
 

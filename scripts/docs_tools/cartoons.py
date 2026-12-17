@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -37,7 +38,18 @@ def fetch(url: str) -> tuple[int, str]:
         return 0, str(error)
 
 
-def main(page: Path = PAGE, get: Callable[[str], tuple[int, str]] = fetch) -> int:
+def fetch_retrying(url: str, get: Callable[[str], tuple[int, str]] = fetch) -> tuple[int, str]:
+    """Ask again, up to twice, after a failed connection or a server error."""
+    status, content_type = get(url)
+    for wait in (1, 3):
+        if status and status < 500:
+            break
+        time.sleep(wait)
+        status, content_type = get(url)
+    return status, content_type
+
+
+def main(page: Path = PAGE, get: Callable[[str], tuple[int, str]] = fetch_retrying) -> int:
     urls = [url for _, url in images(page.read_text(encoding="utf-8"))]
     if not urls:
         print(f"no images found in {page}")

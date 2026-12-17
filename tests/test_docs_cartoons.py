@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from scripts.docs_tools import cartoons
 
 NAMES = (
@@ -45,3 +47,25 @@ def test_fails_on_an_image_that_is_missing_or_not_an_svg(tmp_path: Path) -> None
 
 def test_fails_on_a_page_without_images(tmp_path: Path) -> None:
     assert cartoons.main(_page(tmp_path, "no images\n"), lambda url: (200, "image/svg+xml")) == 1
+
+
+@pytest.mark.parametrize(
+    ("statuses", "asked", "final"),
+    [
+        ([0, 503, 200], 3, 200),  # recovers on the second retry
+        ([500, 0, 502, 200], 3, 502),  # gives up after two retries
+        ([404, 200], 1, 404),  # a missing image is not retried
+    ],
+)
+def test_retries_twice_on_no_connection_or_a_server_error(
+    monkeypatch: pytest.MonkeyPatch, statuses: list[int], asked: int, final: int
+) -> None:
+    monkeypatch.setattr(cartoons.time, "sleep", lambda seconds: None)
+    calls: list[str] = []
+
+    def get(url: str) -> tuple[int, str]:
+        calls.append(url)
+        return statuses[len(calls) - 1], "image/svg+xml"
+
+    assert cartoons.fetch_retrying("https://x.test/a.svg", get)[0] == final
+    assert len(calls) == asked
