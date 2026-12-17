@@ -149,11 +149,13 @@ routable without submitting it, then test as often as needed:
 ```bash
 usvc seller services enable-testing acme/chat-api
 usvc seller services run-tests acme/chat-api --force
+usvc seller services withdraw acme/chat-api
 usvc seller services submit acme/chat-api
 ```
 
 `enable-testing` only sets the status to `pending`; it runs no tests and the
-service goes no further on its own. `submit` runs the tests that decide
+service goes no further on its own. `submit` refuses a `pending` service, so
+`withdraw` it back to `draft` first. `submit` runs the tests that decide
 whether the service is accepted ([submit](publish.md#submit)).
 
 `show-test-results` lists the platform's runs for a service, from every source:
@@ -169,6 +171,9 @@ To stop a document from running, on your machine and on the platform, set its
 [documents."Code example".meta.test]
 status = "skip"
 ```
+
+Removing that line and uploading does not unskip a document whose file is
+unchanged: the platform keeps the skip. Run `unskip-test`, below.
 
 For a service already uploaded, a code example can be skipped on the platform's
 copy. The platform refuses to skip a connectivity test this way; skip one in the

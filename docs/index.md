@@ -12,7 +12,7 @@ The package has two front ends over the same seller API:
   repository; `usvc seller services | promotions | groups | secrets | templates |
   rooms …` work on what is already on the platform.
 - **The Python SDK**, `unitysvc_sellers.Client` and `AsyncClient`, for scripts
-  and CI ([SDK guide](sdk-guide.md)).
+  and CI ([SDK guide](sdk/guide.md)).
 
 ```bash
 pip install unitysvc-sellers

@@ -119,7 +119,7 @@ the kind bounds the permissions (core `grants.py`, `ROOM_KINDS`).
 may then keep messages for at most `max_retention` seconds. Enrollments
 provision only `chat` and `support` rooms, and a `support` room keeps all its
 messages, so it takes no `max_retention` (both checked at upload). See
-[`client.rooms`](../sdk-guide.md#clientrooms) for how a room reports its
+[`client.rooms`](../sdk/guide.md#rooms) for how a room reports its
 retention.
 
 A channel whose only content is such a request needs no upstream server, and

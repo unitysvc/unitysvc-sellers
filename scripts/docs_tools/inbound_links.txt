@@ -19,6 +19,7 @@ file-schemas/#upstream-access-config
 file-schemas/#canonical-user-access-interfaces
 file-schemas/#external-apps
 sdk-guide/
+sdk/guide/
 sdk-reference/
 getting-started/
 services/

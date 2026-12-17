@@ -46,6 +46,7 @@ plugins:
         exports-and-dependencies.md: reference/exports.md
         tech-notes/user-access-interface-template.md: reference/interfaces.md
         sdk-reference.md: sdk/reference.md
+        sdk-guide.md: sdk/guide.md
         service-types.md: choose/service-models.md
         guides/choose-a-service-model.md: choose/service-models.md
         guides/platform-service-members.md: recipes/platform-member.md
@@ -148,7 +149,7 @@ nav:
       - Migrating to unitysvc-core 0.3.0: reference/migrating-core-030.md
       - File Schemas (moved): file-schemas.md
   - Python SDK:
-      - SDK Guide: sdk-guide.md
+      - SDK Guide: sdk/guide.md
       - SDK Reference: sdk/reference.md
 
 # Not built at all: plans and specs for work on this repo, design notes

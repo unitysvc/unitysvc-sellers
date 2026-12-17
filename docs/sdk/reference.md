@@ -3,7 +3,7 @@
 Generated from the docstrings of `unitysvc_sellers`. Each client exposes
 the resource namespaces below as properties (`client.services`,
 `client.rooms`, ...); the async client's namespaces have the same methods,
-awaited. For a walk-through with examples, see the [SDK guide](../sdk-guide.md).
+awaited. For a walk-through with examples, see the [SDK guide](guide.md).
 
 ## Clients
 

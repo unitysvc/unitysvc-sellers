@@ -245,7 +245,7 @@ The seller SDK repo carries authoritative docs at [`unitysvc-sellers/docs/`](htt
 - `documenting-services.md` — how `documents` blocks work (presets, file paths, connectivity tests)
 - `reference/cli.md` — full `usvc_seller` command surface
 - `seller-lifecycle.md` — submit / visibility / revisions; CI upload-on-merge
-- `getting-started.md`, `sdk-guide.md` — orientation and the SDK end to end
+- `getting-started.md`, `sdk/guide.md` — orientation and the SDK end to end
 
 When something in this skill conflicts with the docs, the docs win — they evolve with the platform.
 

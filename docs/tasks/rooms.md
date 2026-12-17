@@ -14,7 +14,7 @@ As a seller you use rooms in two ways:
 
 The commands below are `usvc seller rooms`, and need your API key in
 `UNITYSVC_SELLER_API_KEY`. The same operations are on `client.rooms` in the
-SDK ([SDK guide](../sdk-guide.md#clientrooms)).
+SDK ([SDK guide](../sdk/guide.md#rooms)).
 
 ## Read and post
 

@@ -46,7 +46,7 @@ with Client() as client:  # reads UNITYSVC_SELLER_API_KEY
 | Start | [Quick start](https://unitysvc-sellers.readthedocs.io/en/latest/quickstart/) · [Service models](https://unitysvc-sellers.readthedocs.io/en/latest/choose/service-models/) |
 | Tasks | [Set up a repository](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/repository/) · [Write many services](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/many-services/) · [Publish](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/publish/) · [Operate](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/operate/) |
 | Reference | [CLI](https://unitysvc-sellers.readthedocs.io/en/latest/reference/cli/) · [Listing](https://unitysvc-sellers.readthedocs.io/en/latest/reference/listing/) · [Offering](https://unitysvc-sellers.readthedocs.io/en/latest/reference/offering/) · [Provider](https://unitysvc-sellers.readthedocs.io/en/latest/reference/provider/) |
-| SDK | [SDK guide](https://unitysvc-sellers.readthedocs.io/en/latest/sdk-guide/) · [SDK reference](https://unitysvc-sellers.readthedocs.io/en/latest/sdk/reference/) |
+| SDK | [SDK guide](https://unitysvc-sellers.readthedocs.io/en/latest/sdk/guide/) · [SDK reference](https://unitysvc-sellers.readthedocs.io/en/latest/sdk/reference/) |
 | Seller API | [Swagger UI](https://seller.unitysvc.com/docs) · [ReDoc](https://seller.unitysvc.com/redoc) |
 
 This repository also ships a [Claude Code](https://claude.com/claude-code) skill,

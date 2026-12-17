@@ -89,7 +89,8 @@ After a service is stored, upload writes its id to `service.json` in its folder:
 ```
 
 Commit it. On upload the platform looks first for your service with the
-listing's name; when there are several, the id chooses among them. When you have
+listing's name. When there are several, it takes an `active` one, else one that is
+not `deprecated` or `suspended`; the id chooses only among equals. When you have
 no service of that name, it uses the service this id names, and renames it.
 So:
 
