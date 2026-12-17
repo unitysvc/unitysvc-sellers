@@ -59,12 +59,18 @@ secret parameter (core `validator.py`, `validate_api_key_secrets`).
                 "api_key": {"type": "string", "writeOnly": true, "title": "Your API key"}
             }
         },
-        "testing_defaults": {"api_key": "${ secrets.TEST_API_KEY }"}
+        "testing_defaults": {"api_key": "${ customer_secrets.TEST_API_KEY }"}
     },
     "base_url": "https://api.example.com/v1",
     "api_key": "{{ params.api_key }}"
 }
 ```
+
+Write a secret parameter's test value as `${ customer_secrets.NAME }`, the form
+an enrollment holds; in the platform's tests it reads your own secret `NAME`.
+A parameter value that names one of your secrets (`${ secrets.NAME }`) passes
+`specs validate` and upload, but the gateway refuses it, in the platform's tests
+as for a customer, so `services run-tests` fails.
 
 ## Templates a channel may read {#template-values}
 

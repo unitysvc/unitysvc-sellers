@@ -81,7 +81,10 @@ A connection field that takes a number or a boolean (`port`, `tls`,
 
 The same check covers `params.testing_defaults.api_key`, which must be a
 `${ secrets.X }` or `${ customer_secrets.X }` reference or a `{% ... %}`
-template: a disposition or `{{ params.NAME }}` is refused there.
+template: a disposition or `{{ params.NAME }}` is refused there. Use
+`${ customer_secrets.X }`: the gateway refuses a parameter value that names
+one of your secrets, the test enrollment's included, although validation and
+upload accept it ([secret parameters](parameters.md#secret-parameters)).
 
 `specs validate` checks the `__forward__` host on a channel-level `api_key`,
 against the channel's own `base_url`; a templated host is refused there.
