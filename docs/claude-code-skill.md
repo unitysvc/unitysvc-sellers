@@ -123,8 +123,8 @@ Skill changes ship with the next release of the `unitysvc-sellers` package, and 
 
 ## See also
 
-- [Services](services.md) — the service model and `specs/` layout the skill operates on.
+- [Set up a repository](tasks/repository.md) — the `specs/` layout the skill operates on.
 - [Names](reference/names.md) — full grammar reference.
 - [Provider](reference/provider.md), [Offering](reference/offering.md), [Listing](reference/listing.md) — every field on `provider_v1`, `offering_v1`, `listing_v1`.
-- [Author & Upload Specs](guides/author-specs.md) — the `usvc seller specs` commands the skill drives.
+- [Publish](tasks/publish.md) — the `usvc seller specs` commands the skill drives.
 - [Write many services](tasks/many-services.md) — how this fits into a CI/CD pipeline.

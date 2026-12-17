@@ -58,6 +58,9 @@ plugins:
         documenting-services.md: tasks/documents.md
         code-examples.md: tasks/testing.md
         guides/operate-services.md: tasks/operate.md
+        services.md: tasks/publish.md
+        guides/author-specs.md: tasks/publish.md
+        seller-lifecycle.md: tasks/publish.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -104,7 +107,6 @@ nav:
   - Choose:
       - Service Models: choose/service-models.md
       - Element Map: choose/element-map.md
-      - Services: services.md
   - Recipes:
       - "T1: External Listing": recipes/external-listing.md
       - "T2: Metered Gateway": recipes/metered-gateway.md
@@ -116,12 +118,11 @@ nav:
       - Join a Platform Service: recipes/platform-member.md
   - Tasks:
       - Set Up a Repository: tasks/repository.md
-      - Author & Upload Specs: guides/author-specs.md
       - Write Many Services: tasks/many-services.md
       - Manage Secrets: tasks/secrets.md
       - Add Documents: tasks/documents.md
       - Test a Service: tasks/testing.md
-      - After You Publish: seller-lifecycle.md
+      - Publish: tasks/publish.md
       - Operate Live Services: tasks/operate.md
       - Promotions, Groups & Secrets: guides/catalog-extras.md
       - Rooms: guides/rooms.md

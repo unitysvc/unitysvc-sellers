@@ -89,9 +89,8 @@ usvc seller specs show acme/notes-app
 ## `service.json`
 
 The first upload of a folder creates a service and writes its id to
-`service.json` in that folder. Later uploads read it, so they update that
-service. Commit it. How upload uses it, and when to delete it:
-[service.json](../guides/author-specs.md#service-identity-servicejson).
+`service.json` in that folder. Commit it. How upload uses it:
+[service.json](publish.md#servicejson).
 
 ## Share a file between services
 

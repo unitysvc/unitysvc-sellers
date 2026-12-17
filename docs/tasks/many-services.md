@@ -99,7 +99,7 @@ usvc seller specs expand acme/chat
 ```
 
 This writes `expanded/acme/chat/` and needs your API key. Upload it like any
-other service ([publish](../guides/author-specs.md#how-upload-works)):
+other service ([publish](publish.md#upload)):
 
 ```bash
 usvc seller specs upload acme/chat

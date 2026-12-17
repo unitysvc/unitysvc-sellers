@@ -21,13 +21,12 @@ kind has its own command group and SDK namespace.
 | **templates** | remote | The platform's **catalog of service templates** you can instantiate | list, show |
 
 The local `specs/` tree is the file-based route to a service on the platform.
-Author full spec files and [`specs upload`](services.md#path-a-author-specs-and-upload)
+Author full spec files and [`specs upload`](tasks/publish.md)
 them, or pick a system template, write a small param file under `specs/`, and
 upload that. Everything else (`services`, `groups`, `promotions`, `secrets`,
 `templates`) operates on data that already lives on the platform.
 
-→ See **[Services](services.md)** for what a service spec consists of, the two
-upload routes, and how a service moves through its status lifecycle.
+→ See **[Set up a repository](tasks/repository.md)** and **[Publish](tasks/publish.md)**.
 
 ## One package, two front-ends: CLI and SDK
 
@@ -95,12 +94,12 @@ with Client() as client:
 ## Where to go next
 
 -   **[Installation & Quick Start](getting-started.md)** — install the package and publish your first service
--   **[Services](services.md)** — service specs, the two upload routes, and the status lifecycle
+-   **[Publish](tasks/publish.md)** — upload, submit, and upload only what changed
 -   **[Write Many Services](tasks/many-services.md)** — system templates, platform services, and your own populators
 -   **[CLI Reference](reference/cli.md)** — the complete command listing
 -   **[SDK Guide](sdk-guide.md)** / **[SDK Reference](sdk/reference.md)** — usage patterns and generated class docs
 -   **[Service Models](choose/service-models.md)** — which model fits, with a recipe and a validated example for each
--   **[Seller Lifecycle](seller-lifecycle.md)** — what happens after upload: review, billing, payouts
+-   **[Operate](tasks/operate.md)** — status, visibility, revisions
 -   **[Claude Code Skill](claude-code-skill.md)** — let Claude author services to platform conventions automatically
 
 ## Authentication

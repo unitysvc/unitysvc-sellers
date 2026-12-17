@@ -59,7 +59,8 @@ usvc seller services deprecate 'acme/*' --yes
   Deprecate it instead. `delete --all --dryrun` lists what would go; `--status`
   limits `--all` to one status.
 - **A spec can deprecate too**: set `status = "deprecated"` in the offering or
-  listing and upload; an active service becomes `deprecated`.
+  listing and upload. An active service becomes `deprecated`; a service that was
+  never active is deleted ([what an upload does](publish.md#upload)).
 
 ## Set visibility
 
@@ -110,10 +111,10 @@ usvc seller services update acme/chat-api --remove-price-field reference
 
 ## Change a live service by uploading
 
-Edit the spec and [upload](../guides/author-specs.md) it again. For a service that is `active`,
+Edit the spec and [upload](publish.md) it again. For a service that is `active`,
 the upload does not change the live service: it creates a **revision**, a second
 service with the same name that `list` shows with the original's id under
-`revision_of`, and `service.json` records that id as `revision_of`.
+`revision_of`. `service.json` keeps the live service's id.
 
 - Customers keep using the live service while the revision is checked.
 - Later uploads update the same revision; there is at most one.

@@ -2,7 +2,7 @@
 
 This guide takes you from an empty machine to a published service in a few
 minutes. For the bigger picture of what the package manages, see the
-[Overview](index.md); for the service model, see [Services](services.md).
+[Overview](index.md); for the service model, see [Set up a repository](tasks/repository.md).
 
 ## 1. Install
 
@@ -43,7 +43,7 @@ promotion setup for this tier. Platform services and `/bill` access are unavaila
 
 Submit the service as usual; the platform starts a test instance, runs the
 connectivity test and removes the instance. Passing eligible services and
-revisions activate without an admin review. See [Developer publication](seller-lifecycle.md#developer-publication)
+revisions activate without an admin review. See [seller accounts](https://unitysvc.com/docs?audience=seller&topic=seller)
 for suspension and changing account type.
 
 ## 3. Authenticate
@@ -72,7 +72,7 @@ to embed catalog operations in your own scripts, applications, or CI/CD.
 ## 4. Publish your first service
 
 There are two routes to a published service — pick the one that fits. (Both are
-explained in depth under [Services → Two ways to create a service](services.md#two-ways-to-create-a-service).)
+explained in depth under [Publish](tasks/publish.md).)
 
 ### Route A — author specs and upload
 
@@ -139,7 +139,7 @@ Services are targeted by **`service_name`** (= `listing.name`, e.g.
 `my-provider/my-service`); a pattern like `'my-provider/*'` targets a whole
 provider. After review and approval the service goes live; set it public with
 `usvc seller services set-visibility`. What happens next — marketplace listing,
-billing, payouts — is covered in [After You Publish](seller-lifecycle.md).
+billing, payouts — is covered in [invoices and payouts](https://unitysvc.com/docs?audience=seller&topic=invoices-payouts).
 
 A failed platform test must be fixed before a Developer service activates.
 
@@ -150,8 +150,7 @@ A failed platform test must be fixed before a Developer service activates.
 
 ## Next steps
 
-- [Services](services.md) — the service model, the two routes, the status lifecycle
-- [Author & Upload Specs](guides/author-specs.md) — the `specs/` repo in depth
+- [Set up a repository](tasks/repository.md) and [Publish](tasks/publish.md)
 - [Operate Live Services](tasks/operate.md) — status, visibility, updates
 - [CLI Reference](reference/cli.md) — every command and option
 

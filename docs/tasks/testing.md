@@ -150,7 +150,7 @@ usvc seller services submit acme/chat-api
 
 `enable-testing` only sets the status to `pending`; it runs no tests and the
 service goes no further on its own. `submit` runs the tests that decide
-whether the service is accepted ([publish](../guides/author-specs.md)).
+whether the service is accepted ([submit](publish.md#submit)).
 
 `show-test-results` lists the platform's runs for a service, from every source:
 submission, `run-tests` and the platform's own later checks. `--run <id>` shows
