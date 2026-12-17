@@ -1724,20 +1724,11 @@ The `expression` field is a Python expression evaluated against each service.
 
 **Upload groups:**
 ```bash
-# Upload all group files in directory
-usvc seller specs upload --type groups
-
-# Upload a specific file
-usvc seller specs upload specs/groups/my-llm-services.json
-
-# Dry run (validate without uploading)
-usvc seller specs upload --type groups --dryrun
+# Upload every *.json / *.toml file in ./groups/
+usvc seller groups upload
 ```
 
-**Validate groups:**
-```bash
-usvc seller specs validate specs/groups/
-```
+`groups upload` takes no file argument and has no dry run.
 
 ### File Organization
 

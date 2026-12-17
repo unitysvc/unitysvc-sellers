@@ -79,9 +79,8 @@ usvc seller specs show acme/llama/8b
 ## How upload works
 
 ```bash
-usvc seller specs upload                 # every service (+ promotions + groups) in the repo
+usvc seller specs upload                 # every service in the repo
 usvc seller specs upload 'acme/*'        # only matching service_names (fnmatch)
-usvc seller specs upload -t services     # restrict to one resource: services | promotions | groups
 ```
 
 Upload is **listing-centric**. For each `listing` the uploader:
@@ -90,7 +89,8 @@ Upload is **listing-centric**. For each `listing` the uploader:
 2. expands convenience fields (`logo`, `terms_of_service`) into documents, and
 3. `POST`s the bundle to `/v1/seller/services` as one unified service.
 
-Promotions and service groups upload via idempotent `PUT` keyed on their `name`.
+Promotions and service groups upload separately, with `usvc seller promotions upload`
+and `usvc seller groups upload`, via idempotent `PUT` keyed on their `name`.
 
 ## Service identity: `service.json`
 

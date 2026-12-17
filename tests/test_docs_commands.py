@@ -131,6 +131,5 @@ def test_check_repo_reads_hand_written_docs_only(tmp_path):
     assert sorted(found) == sorted(checked)
 
 
-@pytest.mark.xfail(strict=True, reason="fixed in the next commit")
 def test_repo_docs_use_only_real_commands():
     assert check_repo(REPO) == []
