@@ -84,7 +84,7 @@ usvc seller specs show acme/notes-app
 ```
 
 `specs show` prints a service's three files as one JSON object, with
-[presets](../documenting-services.md) replaced by the documents they stand for.
+[presets](documents.md#use-a-preset) replaced by the documents they stand for.
 
 ## `service.json`
 
@@ -105,7 +105,7 @@ specs/acme/
 └── llama-70b/listing.toml     # file_path = "../docs/description.md"
 ```
 
-How documents are written and sent: [documents](../documenting-services.md).
+How documents are written and sent: [documents](documents.md).
 
 ## Start from an example
 

@@ -4,7 +4,7 @@
 keyed by title. A document is a file in the repository (`file_path`) or a page
 elsewhere (`external_url`). Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version -->
 (core). How to write the documents themselves is in
-[Documenting services](../documenting-services.md).
+[Add documents](../tasks/documents.md).
 
 ### DocumentData
 

@@ -183,4 +183,4 @@ usvc seller services run-tests <name>    # server-side diagnostic on a live serv
 ```
 
 → See **[Code Examples](code-examples.md)** and
-**[Documenting Services](documenting-services.md)** for authoring testable docs.
+**[Add documents](tasks/documents.md)** for authoring testable docs.

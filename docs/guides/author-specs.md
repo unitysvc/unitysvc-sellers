@@ -134,7 +134,7 @@ specs/acme/
 └── llama-70b/listing.json      # file_path: "../docs/code-example.py"
 ```
 
-See [Document Services](../documenting-services.md) for the document model and
+See [Add documents](../tasks/documents.md) for the document model and
 [Test Services](../code-examples.md) for runnable code examples.
 
 ## Next steps
