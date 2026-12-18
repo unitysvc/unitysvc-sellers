@@ -7,8 +7,8 @@ uploaded** (like specs); secrets live **only on the platform**.
 ## Promotions
 
 A **promotion** is a price rule that discounts your services for customers. You
-author a `promotion.*` file (it can live anywhere in the repo — it's keyed by
-`name`) and upload it; you then activate or pause it remotely.
+author a JSON or TOML file in `promotions/` (keyed by its `name`) and upload it;
+you then activate or pause it remotely.
 
 ```json
 // promotions/launch-week.json
@@ -26,7 +26,7 @@ author a `promotion.*` file (it can live anywhere in the repo — it's keyed by
 Upload, then manage status:
 
 ```bash
-usvc seller specs upload -t promotions      # upload just promotions
+usvc seller promotions upload               # every file in promotions/ (no dry run)
 usvc seller promotions list
 usvc seller promotions show launch-week
 usvc seller promotions activate launch-week # status → active
@@ -42,7 +42,7 @@ Key fields: `scope` (which services), `pricing` (the discount), `apply_at`,
 
 A **service group** bundles related services behind one addressable path
 (`/g/<group>`), so a customer can call the group and the platform routes to a
-member. You author a `service_group.*` file and upload it.
+member. You author a JSON or TOML file in `groups/` and upload it.
 
 ```json
 // groups/llm.json
@@ -56,7 +56,7 @@ member. You author a `service_group.*` file and upload it.
 ```
 
 ```bash
-usvc seller specs upload -t groups
+usvc seller groups upload      # every file in groups/ (no dry run)
 usvc seller groups list
 usvc seller groups show llm
 usvc seller groups delete llm

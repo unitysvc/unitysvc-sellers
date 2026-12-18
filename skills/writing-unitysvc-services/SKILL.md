@@ -87,7 +87,7 @@ specs/
     └── <name>.service.json           # identity sidecar for that param file
 ```
 
-Adding a service = adding one `<name>.json` param file. The pipeline renders it into a *temporary* `specs/<provider>/<name>/` folder (offering + listing + provider), runs against it, round-trips the backend `service_id` into `<name>.service.json`, and removes the folder. **Commit the param file + its `.service.json` sidecar — never the rendered folder.** A param file whose `template` doesn't resolve to a local `templates/<name>/` dir is a *system* template — instantiate it with `usvc seller params instantiate` instead (§6).
+Adding a service = adding one `<name>.json` param file. The pipeline renders it into a *temporary* `specs/<provider>/<name>/` folder (offering + listing + provider), runs against it, round-trips the backend `service_id` into `<name>.service.json`, and removes the folder. **Commit the param file + its `.service.json` sidecar — never the rendered folder.** A param file whose `template` doesn't resolve to a local `templates/<name>/` dir is a *system* template — the backend renders it when you run `usvc seller specs upload <provider>/<name> --submit` (§6).
 
 ### Hard rules — validator/uploader will reject violations
 
@@ -348,7 +348,7 @@ specs/<provider>/
 - **Two ways to produce the param files:**
   - **Hand-write** them — the common case for a fixed catalog (e.g. notification channels): adding a service is adding one param file.
   - **Generate** them from a live source — put a populator in `templates/<name>/config.json` (`services_populator`) and run `usvc seller specs populate`; the script calls `write_params_from_iterator(...)`. Reference: `~/unitysvc/unitysvc-services-cohere` (fetches Cohere's model list → one param file per model).
-- **System templates** (defined platform-side, not a local `templates/` dir) are created with `usvc seller params instantiate <name> -P key=value`; `usvc seller params list/show` browse them.
+- **System templates** (defined platform-side, not a local `templates/` dir): write a param file `specs/<provider>/<name>.json` with `"template"` set to the system template's name, then run `usvc seller specs upload <provider>/<name> --submit`. `usvc seller templates list` and `usvc seller templates show <name>` browse them. A repo with any param file also needs a `templates/` directory, even when every param file names a system template (git does not keep empty directories, so commit a placeholder such as `templates/.gitkeep`).
 
 **Critical Jinja escaping rule.** The template's Jinja runs at *render* time and resolves the param/path vars (`{{ channel_name }}`, `{{ provider_name }}`). The gateway's Jinja is a *separate, later* pass that resolves from the live service row (`{{ service_name }}`, `{{ enrollment.code }}`, `{{ params.* }}`). For a gateway-time variable to survive the render pass, wrap it in `{% raw %}…{% endraw %}`:
 

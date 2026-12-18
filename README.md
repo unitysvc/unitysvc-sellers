@@ -35,9 +35,9 @@ under **`specs/`** and run `specs upload`. A definition can be a full spec folde
 a param file rendered by a local template, or a param file that names a system
 template and is rendered by the backend. If that system template is attached to a
 PlatformService, the backend adds the resulting private service as a platform
-member after review activation. `specs upload` also carries any **groups** and
-**promotions** you author alongside them (`service_group.*` / `promotion.*`
-files, upserted by name).
+member after review activation. **Groups** and **promotions** you author are
+uploaded separately, with `groups upload` and `promotions upload` (the files in
+`groups/` and `promotions/`, upserted by name).
 
 ### Platform-member lifecycle overrides
 
@@ -100,8 +100,8 @@ svc = client.services.get(service_id)
 print(svc.name, svc.status)
 
 # Mutate via the bound handle (no need to re-pass the id).
-svc.update({"status": "pending"})
-svc.submit()  # shortcut for {"status": "pending"}
+svc.update({"visibility": "public"})
+svc.submit()  # submit for review: status "pending" and activation tests
 
 # Promotions — upsert returns a Promotion bound to its id.
 promo = client.promotions.upsert({
@@ -116,9 +116,11 @@ promo.update({"status": "paused"})
 grp = client.groups.upsert({"name": "premium", "service_ids": [...]})
 grp.update({"display_name": "Premium tier"})
 
-# Push an entire catalog directory.
-result = client.upload("./my-catalog", dryrun=False)
+# Push a catalog directory. Services, promotions and groups are separate calls.
+result = client.upload("./my-catalog")  # services, left as drafts
 print(f"services: {result.services.success}/{result.services.total}")
+client.upload_promotions("./my-catalog")  # ./my-catalog/promotions/
+client.upload_groups("./my-catalog")  # ./my-catalog/groups/
 ```
 
 ### Configuration
@@ -246,8 +248,9 @@ async def main():
 asyncio.run(main())
 ```
 
-Each async method has the exact same signature as its sync counterpart
-on `Client`. The remote `usvc seller services|promotions|groups`
+The async resource methods mirror those on `Client`. `AsyncClient` itself has
+no `upload`, `upload_file`, `upload_promotions` or `upload_groups`; use `Client`
+for those (`client.services.upload` exists on both). The remote `usvc seller services|promotions|groups`
 commands all use `AsyncClient` under the hood.
 
 ### Errors
@@ -291,10 +294,9 @@ usvc seller specs list     services|providers|offerings|listings|sellers [SPECS_
 usvc seller specs list-tests [NAME]              # list local code-example / connectivity tests
 usvc seller specs run-tests  [NAME]              # run them locally
 usvc seller specs show-test  SERVICE             # show last local test result
-usvc seller specs upload     [NAME]              # upload services + promotions + groups
+usvc seller specs upload     [NAME]              # upload services
         [--api-key svcpass_...]                  #   defaults to $UNITYSVC_SELLER_API_KEY
-        [--base-url https://...]                 #   defaults to $UNITYSVC_SELLER_API_URL or staging
-        [--type services|promotions|groups]      #   restrict to one resource kind
+        [--base-url https://...]                 #   defaults to $UNITYSVC_SELLER_API_URL or https://seller.unitysvc.com/v1
 ```
 
 `NAME` is a `service_name` (= `listing.name`) — a literal or an fnmatch pattern
@@ -339,16 +341,18 @@ usvc seller promotions show     NAME_OR_ID [--format table|json]
 usvc seller promotions activate NAME_OR_ID
 usvc seller promotions pause    NAME_OR_ID
 usvc seller promotions delete   NAME_OR_ID [--force]
+usvc seller promotions upload                              # every file in promotions/
 
 # Service groups
 usvc seller groups list   [--status STATUS] [--format table|json]
 usvc seller groups show    NAME_OR_ID [--format table|json]
 usvc seller groups delete  NAME_OR_ID [--force]
+usvc seller groups upload                                  # every file in groups/
 
 # Secrets
 usvc seller secrets list   [--format table|json]
 usvc seller secrets show   NAME [--format table|json]
-usvc seller secrets set    NAME [--value VALUE | --value-file PATH | --value-stdin]   # create or rotate
+usvc seller secrets set    NAME [--value VALUE]   # create or rotate; without --value, reads piped stdin or prompts
 usvc seller secrets delete NAME [--force]
 ```
 
@@ -360,6 +364,7 @@ The legacy `usvc services dedup` command is **not** ported because the
 backing endpoint was removed; use
 `services delete --all --status draft` instead.
 
+<!-- command-check: ignore -->
 The legacy `usvc seller groups refresh` command is **not** ported
 either. Dynamic group membership is now refreshed automatically by a
 background worker whenever a group is mutated, so there's no manual
@@ -407,7 +412,7 @@ src/unitysvc_sellers/
 │   ├── _helpers.py      #   run_async, async_client, model_list,
 │   │                    #     resolve_promotion, resolve_service_id, ...
 │   ├── services.py      #   `usvc seller services {list,show,submit,...}`
-│   ├── tests.py         #   `usvc seller services {list,show,run,skip,unskip}-test`
+│   ├── tests.py         #   `usvc seller services {list-tests,show-test,run-tests,skip-test,unskip-test}`
 │   ├── templates.py     #   `usvc seller templates {list,show}`
 │   ├── promotions.py    #   `usvc seller promotions {list,show,activate,pause,delete}`
 │   ├── groups.py        #   `usvc seller groups {list,show,delete}`
@@ -418,7 +423,7 @@ src/unitysvc_sellers/
 ├── validator.py         # seller DataValidator (extends unitysvc_core.validator)
 ├── format_data.py       # `usvc seller specs format`
 ├── populate.py          # `usvc seller specs populate`
-├── example.py           # `usvc seller specs {list,run,show}-test` (local)
+├── example.py           # `usvc seller specs {list-tests,run-tests,show-test}` (local)
 ├── list.py              # `usvc seller specs list *`
 ├── output.py            # shared Rich output helpers
 └── utils.py             # seller-only helpers + re-exports from unitysvc_core.utils

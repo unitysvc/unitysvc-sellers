@@ -65,7 +65,7 @@ dev = [
   "ipdb",
 ]
 docs = [
-  "mkdocs",
+  "mkdocs>=1.6,<2",
   "mkdocs-material",
   "mkdocs-autorefs",
   "mkdocstrings[python]",
@@ -124,3 +124,5 @@ unitysvc_sellers = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# `docs_tools` (the checks run over the docs) lives under scripts/.
+pythonpath = ["scripts"]

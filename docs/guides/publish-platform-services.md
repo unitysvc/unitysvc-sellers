@@ -49,8 +49,8 @@ an ordinary service.
 ## Upload
 
 ```bash
-usvc seller specs upload                      # everything, platform services included
-usvc seller specs upload --name labs/llm-fast # one platform service
+usvc seller specs upload                  # everything, platform services included
+usvc seller specs upload labs/llm-fast    # one platform service
 ```
 
 Each folder is sent to `POST /seller/platform-services` together with its

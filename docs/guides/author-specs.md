@@ -26,8 +26,10 @@ Two layout rules carry all the meaning:
 - **Folder path = `listing.name`** — the folder under `specs/` is the service
   name (e.g. `acme/llama/8b`).
 
-Promotion and service-group files (`promotion.*`, `service_group.*`) may live
-anywhere in the repo — they're keyed by their `name` field, not their location.
+Promotion and service-group files are JSON or TOML files in `promotions/` and
+`groups/` at the repo root, keyed by their `name` field. Their upload commands
+read the top level of that directory under the current directory, so run them
+from the repo root.
 
 The quickest start is the
 [unitysvc-sellers-template](https://github.com/unitysvc/unitysvc-sellers-template)
@@ -79,9 +81,8 @@ usvc seller specs show acme/llama/8b
 ## How upload works
 
 ```bash
-usvc seller specs upload                 # every service (+ promotions + groups) in the repo
+usvc seller specs upload                 # every service in the repo
 usvc seller specs upload 'acme/*'        # only matching service_names (fnmatch)
-usvc seller specs upload -t services     # restrict to one resource: services | promotions | groups
 ```
 
 Upload is **listing-centric**. For each `listing` the uploader:
@@ -90,7 +91,8 @@ Upload is **listing-centric**. For each `listing` the uploader:
 2. expands convenience fields (`logo`, `terms_of_service`) into documents, and
 3. `POST`s the bundle to `/v1/seller/services` as one unified service.
 
-Promotions and service groups upload via idempotent `PUT` keyed on their `name`.
+Promotions and service groups upload separately, with `usvc seller promotions upload`
+and `usvc seller groups upload`, via idempotent `PUT` keyed on their `name`.
 
 ## Service identity: `service.json`
 

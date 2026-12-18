@@ -114,6 +114,16 @@ nav:
 not_in_nav: |
   /dev-notes/*.md
 
+# Plans and specs for work on this repo; not built at all.
+exclude_docs: |
+  /superpowers/
+
+# `mkdocs build --strict` fails on warnings only, and these default to info.
+validation:
+  anchors: warn
+  absolute_links: warn
+  unrecognized_links: warn
+
 extra:
   social:
     - icon: fontawesome/brands/github

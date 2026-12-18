@@ -135,7 +135,6 @@ bulk operations work for both regular and platform-member services:
 ```bash
 usvc seller services submit --local-ids
 usvc seller services run-tests --local-ids
-usvc seller services activate --local-ids
 ```
 
 When `--provider` is combined with `--local-ids`, platform member sidecars use

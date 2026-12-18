@@ -1,0 +1,28 @@
+# Pages and anchors of the published docs that are linked from outside the docs:
+# by unitysvc.com, and by README.md and skills/ in this repository (which are read
+# on GitHub, PyPI and in seller repositories). Relative to
+# https://unitysvc-sellers.readthedocs.io/en/latest/. One `path/` or
+# `path/#anchor` per line. Keep a line until nothing outside links to it.
+exports-and-dependencies/
+guides/author-specs/
+guides/choose-a-service-model/
+guides/operate-services/
+guides/container-services/
+guides/container-services/#persistent-storage
+cli-reference/
+pricing/
+file-schemas/
+file-schemas/#schema-offering_v1
+file-schemas/#schema-listing_v1
+file-schemas/#schema-provider_v1
+file-schemas/#upstream-access-config
+file-schemas/#canonical-user-access-interfaces
+file-schemas/#external-apps
+sdk-guide/
+sdk-reference/
+getting-started/
+services/
+service-templates/
+claude-code-skill/
+file-schemas/#migrating-to-unitysvc-core-030
+file-schemas/#capabilities

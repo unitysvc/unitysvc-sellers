@@ -217,7 +217,7 @@ Fields: `name` (the catalog prefix and the first segment of every service `name`
 
 | Item | What to do |
 | --- | --- |
-| Seller secrets | `usvc seller secrets create NAME --value-stdin` before upload; `${ secrets.NAME }` must resolve |
+| Seller secrets | `usvc seller secrets set NAME` before upload (it prompts for the value, or reads it from piped stdin); `${ secrets.NAME }` must resolve |
 | Your runner (B.4 services) | A cron, a GitHub Action, a worker or a seller-run instance that lists enrollments, leases a key per enrollment, does the work, calls `/bill` with an `Idempotency-Key`, returns the key |
 | Your sign-in (T6) | "Use your UnitySVC account" that links a user to an enrollment |
 | A private container service (seller-run instance) | See §5.4.1 |
@@ -298,7 +298,7 @@ Your upstream, reached through a gateway with the customer's key. No enrollment.
 | --- | --- | --- | --- |
 | channel `access_method` | yes | `http` for APIs; `http` + `storage_type: "s3"` for buckets; `smtp` for relays | Picks the gateway |
 | channel upstream | yes | HTTP: `base_url`, `api_key: "${ secrets.NAME }"`, `routing_key` (the `model` the customer names). S3: `s3_endpoint`, `bucket`, `base_path`, `region`, `access_key`, `secret_key`. SMTP: `host`, `port`, `tls`, `username`, `password` | How the gateway reaches you. Secrets are write-only and injected per request |
-| seller secrets | yes | Create with `usvc seller secrets create NAME` before upload | `${ secrets.NAME }` must resolve |
+| seller secrets | yes | Create with `usvc seller secrets set NAME` before upload | `${ secrets.NAME }` must resolve |
 | `rate_limit_refs` | recommended | Names from `provider.json` `rate_limits` | Your provider quota is shared by all customers |
 | `list_price` | yes, metered | `one_million_tokens` (`input` / `output`), `one_thousand` requests, `one_gigabyte`, `one_minute`… | The unit must match what the upstream meters |
 | `payout_price` | yes | `revenue_share` percentage, or your own unit price | Your earning per call |
