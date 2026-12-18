@@ -650,7 +650,7 @@ def run_tests(
 ) -> None:
     """Run a service's testable documents via a server-side diagnostic.
 
-    Queues ``run_service_diagnostic`` on the backend, which renders and
+    Queues a diagnostic run on the platform, which renders and
     executes every executable document (connectivity tests + code
     examples) across every active access interface — inside the cluster,
     using the same network path customers hit — and falls back to an

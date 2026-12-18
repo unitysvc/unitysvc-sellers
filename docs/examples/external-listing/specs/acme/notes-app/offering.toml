@@ -1,0 +1,8 @@
+name = "notes-app" # required (1)
+summary = "A note-taking app" # required
+description = "Sign up and pay at the app's own site." # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
+
+[details.links] # required (2)
+homepage = "https://example.com"

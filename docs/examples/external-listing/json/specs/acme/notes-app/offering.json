@@ -1,0 +1,12 @@
+{
+  "description": "Sign up and pay at the app's own site.",
+  "details": {
+    "links": {
+      "homepage": "https://example.com"
+    }
+  },
+  "name": "notes-app",
+  "status": "ready",
+  "summary": "A note-taking app",
+  "time_created": "2026-12-17T00:00:00Z"
+}

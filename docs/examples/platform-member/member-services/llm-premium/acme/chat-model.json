@@ -1,0 +1,13 @@
+{
+  "parameters": {
+    "api_base_url": "https://api.example.com/v1",
+    "api_key_secret": "ACME_API_KEY",
+    "model": "chat-model",
+    "payout_input": "0.35",
+    "payout_output": "0.80",
+    "price_input": "0.40",
+    "price_output": "0.92",
+    "service_name": "llm-premium/acme/chat-model"
+  },
+  "template": "llm-premium"
+}

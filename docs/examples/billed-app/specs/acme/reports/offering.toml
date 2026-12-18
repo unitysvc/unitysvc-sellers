@@ -1,0 +1,24 @@
+name = "reports" # required
+summary = "Paid research reports" # required
+description = "Writes reports and charges per report." # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
+
+# Lets you charge the customer for each report.
+[[upstream_access_config.default.customer_access_requests]] # required (1)
+object = "service:bill"
+permissions = ["charge"]
+required = true
+justification = "Charges for each report delivered."
+
+# Optional (publishing does not need it): reads the address to localize reports.
+[[upstream_access_config.default.customer_access_requests]] # (2)!
+object = "service:me"
+permissions = ["read"]
+options = "profile=address"
+required = true
+justification = "Reads your address to localize reports."
+
+[payout_price] # typical (3)
+type = "revenue_share"
+percentage = "80"

@@ -1,0 +1,30 @@
+{
+  "description": "Each customer reaches their own folder.",
+  "name": "file-drop",
+  "status": "ready",
+  "summary": "A private folder per customer",
+  "time_created": "2026-12-17T00:00:00Z",
+  "upstream_access_config": {
+    "default": {
+      "api_key": "${ secrets.ACME_API_KEY }",
+      "base_url": "https://files.example.com/{{ params.folder }}",
+      "params": {
+        "schema": {
+          "properties": {
+            "folder": {
+              "pattern": "^[a-z0-9-]+$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "folder"
+          ],
+          "type": "object"
+        },
+        "testing_defaults": {
+          "folder": "ops"
+        }
+      }
+    }
+  }
+}

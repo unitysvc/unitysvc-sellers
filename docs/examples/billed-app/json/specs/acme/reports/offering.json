@@ -1,0 +1,34 @@
+{
+  "description": "Writes reports and charges per report.",
+  "name": "reports",
+  "payout_price": {
+    "percentage": "80",
+    "type": "revenue_share"
+  },
+  "status": "ready",
+  "summary": "Paid research reports",
+  "time_created": "2026-12-17T00:00:00Z",
+  "upstream_access_config": {
+    "default": {
+      "customer_access_requests": [
+        {
+          "justification": "Charges for each report delivered.",
+          "object": "service:bill",
+          "permissions": [
+            "charge"
+          ],
+          "required": true
+        },
+        {
+          "justification": "Reads your address to localize reports.",
+          "object": "service:me",
+          "options": "profile=address",
+          "permissions": [
+            "read"
+          ],
+          "required": true
+        }
+      ]
+    }
+  }
+}

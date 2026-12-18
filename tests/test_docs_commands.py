@@ -122,7 +122,7 @@ def test_ignore_comment_covers_only_the_next_line():
 
 def test_check_repo_reads_hand_written_docs_only(tmp_path):
     checked = ["README.md", "docs/guides/a.md", "skills/s/SKILL.md"]
-    skipped = ["docs/cli-reference.md", "docs/superpowers/plans/p.md", "docs/dev-notes/n.md", "other/x.md"]
+    skipped = ["docs/reference/cli.md", "docs/superpowers/plans/p.md", "docs/dev-notes/n.md", "other/x.md"]
     for name in checked + skipped:
         page = tmp_path / name
         page.parent.mkdir(parents=True, exist_ok=True)

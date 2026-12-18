@@ -1,0 +1,11 @@
+name = "acme/chat-api-byok" # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
+# Without a `list_price`, customers are not charged for calls.
+
+[user_access_interfaces.default] # required (1)
+access_method = "http"
+base_url = "${API_GATEWAY_BASE_URL}/{{ service_name }}"
+
+[documents."Connectivity test"] # required (2)
+"$doc_preset" = "api_connectivity"

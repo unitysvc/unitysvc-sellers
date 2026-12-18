@@ -2,8 +2,7 @@
 
 Status: local template param files are implemented (`unitysvc-sellers` ≥ 0.2.4),
 and system-template param files now use the same `specs upload` surface. The
-user-facing guides are [Compact Specs with Param Files](../guides/param-files.md)
-and [Create from a System Template](../guides/create-from-template.md).
+user-facing guide is [Write many services](../tasks/many-services.md).
 
 ## Motivation
 

@@ -49,9 +49,7 @@ if TYPE_CHECKING:
 class RunTestsIfaceResult:
     """One per (document × interface) row from a diagnostic run.
 
-    Mirrors the dict shape returned by the backend's
-    ``run_service_diagnostic`` celery task (see
-    ``backend/app/workers/service_health_tasks.py``).  Fields are
+    Mirrors the row the platform's diagnostic run returns.  Fields are
     optional because the task payload omits them on success rows
     (stdout/stderr are stripped) and on skipped rows.
     """
@@ -105,7 +103,7 @@ class RunTestsLinkResult:
 class RunTestsResult:
     """Result of a server-side ``services.run_tests`` call.
 
-    Wraps the celery task payload from ``run_service_diagnostic`` plus
+    Wraps the task payload of a diagnostic run plus
     the ``task_id`` we polled, so consumers don't need to know about
     the underlying task surface.
 
@@ -166,7 +164,7 @@ def _parse_run_tests_payload(task_id: str, payload: dict[str, Any]) -> RunTestsR
     """Coerce the task-status dict from ``/tasks/{id}`` into a typed result.
 
     The backend's diagnostic task returns its summary in
-    ``payload["result"]`` when the task succeeded.  When the celery
+    ``payload["result"]`` when the task succeeded.  When the
     task itself errored (status="failed"), there's no ``result`` —
     surface a minimal RunTestsResult with status="error" so callers
     can render the failure without crashing on missing keys.
@@ -241,7 +239,7 @@ class Service:
 
     - :meth:`refresh` — re-fetch the full record via ``services_get``.
     - :meth:`update` — patch fields (status, visibility, routing_vars,
-      list_price). Same body shape as :meth:`Services.update`.
+      price). Same body shape as :meth:`Services.update`.
     - :meth:`delete` — remove the service.
     - :meth:`mark_pending` — make the service routable (``→ pending``)
       without running tests; a pure status change.
@@ -587,9 +585,8 @@ class Services:
         """Queue a server-side diagnostic and block until it completes.
 
         Calls ``POST /v1/seller/services/{id}/run-tests`` to queue a
-        ``run_service_diagnostic`` celery task on the backend, then
-        polls ``GET /v1/seller/tasks/{task_id}`` until the task reaches
-        a terminal state.  Returns the parsed task payload as a
+        diagnostic run, then polls ``GET /v1/seller/tasks/{task_id}``
+        until the task reaches a terminal state.  Returns the parsed task payload as a
         :class:`RunTestsResult`.
 
         The diagnostic runs every executable document (connectivity
@@ -824,10 +821,15 @@ class Services:
         service_id: str | UUID,
         body: dict[str, Any],
     ) -> ServiceUpdateResponse:
-        """Update a service — status, visibility, routing vars, and/or list price.
+        """Update a service — status, visibility, routing vars, and/or price.
 
         All fields are optional. Include only the fields you want to change.
         Multiple fields can be updated in a single request.
+
+        The price key is ``price``, not ``list_price``: the platform ignores
+        any other key without an error, so a ``list_price`` key changes
+        nothing. ``price`` and ``routing_vars`` change only on an ``active``
+        service, and not on one made from a template.
 
         Args:
             service_id: Service to update.
@@ -837,15 +839,15 @@ class Services:
                 {"visibility": "public"}
                 {"routing_vars": {"region": "us-east"}}              # full replacement
                 {"routing_vars": {"set": {"count": 1}}}              # partial update
-                {"list_price": {"type": "constant", "price": "1"}}   # full replacement
-                {"list_price": {"set": {"price": "2"}}}              # partial update
+                {"price": {"type": "constant", "price": "1"}}        # full replacement
+                {"price": {"set": {"price": "2"}}}                   # partial update
 
         Example::
 
             # Set visibility and update price in one call
             client.services.update(service_id, {
                 "visibility": "public",
-                "list_price": {"type": "constant", "price": "1.00"},
+                "price": {"type": "constant", "price": "1.00"},
             })
         """
         from ._generated.api.seller_services import services_update

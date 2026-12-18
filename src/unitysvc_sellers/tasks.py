@@ -1,4 +1,4 @@
-"""``client.tasks`` — query Celery task status.
+"""``client.tasks`` — query background task status.
 
 Wraps ``GET /tasks/?id=…`` — the single endpoint for polling task
 status. Accepts one or more task IDs (up to 100 per request) and
@@ -43,7 +43,7 @@ def _coerce_status(payload: Any) -> dict[str, Any]:
 
 
 class Tasks:
-    """Operations on Celery task status (``GET /tasks/?id=…``)."""
+    """Operations on background task status (``GET /tasks/?id=…``)."""
 
     def __init__(self, client: AuthenticatedClient) -> None:
         self._client = client
