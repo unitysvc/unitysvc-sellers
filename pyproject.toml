@@ -51,6 +51,7 @@ chat = [
 ]
 test = [
   "coverage",
+  "pathspec",
   "pytest",
   "pytest-asyncio",
   "ruff",
@@ -68,6 +69,7 @@ docs = [
   "mkdocs>=1.6,<2",
   "mkdocs-material",
   "mkdocs-autorefs",
+  "mkdocs-redirects<1.2.3",  # 1.2.3 moved to the ProperDocs fork
   "mkdocstrings[python]",
   "pymdown-extensions",
 ]

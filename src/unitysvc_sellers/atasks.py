@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 class AsyncTasks:
-    """Async operations on Celery task status (``GET /tasks/?id=…``)."""
+    """Async operations on background task status (``GET /tasks/?id=…``)."""
 
     def __init__(self, client: AuthenticatedClient) -> None:
         self._client = client

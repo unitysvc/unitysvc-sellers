@@ -1,0 +1,16 @@
+name = "acme/reports" # required
+status = "ready" # required
+time_created = "2026-12-17T00:00:00Z" # required
+
+[service_options.enrollment] # typical (1)
+limit_per_customer = 1
+
+[list_price] # typical (2)
+type = "step"
+price = "0.40"
+description = "per report"
+
+[documents."Connectivity test"] # required (3)
+category = "connectivity_test"
+mime_type = "python"
+file_path = "connectivity.py"

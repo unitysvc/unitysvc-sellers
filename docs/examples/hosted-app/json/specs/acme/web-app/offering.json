@@ -1,0 +1,22 @@
+{
+  "description": "Each enrollment runs its own copy.",
+  "instance_spec": "compose.yaml",
+  "name": "web-app",
+  "status": "ready",
+  "summary": "A web app on its own instance",
+  "time_created": "2026-12-17T00:00:00Z",
+  "upstream_access_config": {
+    "default": {
+      "access_method": "container",
+      "entries": [
+        {
+          "auth": "app",
+          "name": "web",
+          "port": 80,
+          "service": "web"
+        }
+      ],
+      "resources": "nano"
+    }
+  }
+}

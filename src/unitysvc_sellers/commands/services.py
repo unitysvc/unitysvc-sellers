@@ -1011,7 +1011,7 @@ async def _filter_ids_by_state(
     Uses the seller list endpoint with the ``ids`` filter (one round-trip,
     follows cursors for large data dirs).  Crucially, the backend expands
     ``ids`` to also include any service whose ``revision_of`` matches one
-    of the requested ids (see backend PR #915), so submitting against a
+    of the requested ids, so submitting against a
     data dir of active services correctly picks up their pending draft
     revisions.  Status / visibility filtering is applied client-side
     against the returned set so callers can pass multiple acceptable
@@ -1082,7 +1082,7 @@ def _resolve_or_fetch_ids(
     - ``--local-ids``: read IDs from listing_v1 files under ``data_dir``
       and resolve them via the seller list endpoint with the ``ids``
       filter (which the backend expands to also include any pending
-      revisions of the requested ids — see backend PR #915). The same
+      revisions of the requested ids). The same
       status/visibility filter ``--all`` would have applied server-side
       is then applied client-side against the returned set.
 
@@ -1701,17 +1701,25 @@ def update_service(
     set_price: list[str] = typer.Option(
         None,
         "--set-price",
-        help="Set list_price: key=value, JSON '{...}', or plain number for constant pricing (repeatable).",
+        help=(
+            "Has no effect: sends the price as list_price, which the platform ignores, so the price stays."
+            " To change a price, edit list_price in the listing, upload and submit."
+        ),
     ),
     remove_price_field: list[str] = typer.Option(
         None,
         "--remove-price-field",
-        help="Remove a list_price field by key or dotted path (repeatable).",
+        help=(
+            "Has no effect: sends the change as list_price, which the platform ignores, so the price stays."
+            " To change a price, edit list_price in the listing, upload and submit."
+        ),
     ),
     api_key: str | None = api_key_option(),
     base_url: str = base_url_option(),
 ) -> None:
-    """Update visibility, routing vars, and/or list price on a live service.
+    """Update visibility and/or routing vars on a live service.
+
+    The price options have no effect: see --set-price.
 
     Seller-managed visibility updates are limited to ``public`` and
     ``unlisted``. Use ``service_options.default_visibility`` and re-upload

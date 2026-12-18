@@ -33,9 +33,40 @@ theme:
     - search.highlight
     - content.code.copy
     - content.code.annotate
+    - content.tabs.link
 
 plugins:
   - search
+  # One entry per page that moves, added in the change that moves it.
+  - redirects:
+      redirect_maps:
+        cli-reference.md: reference/cli.md
+        pricing.md: reference/pricing.md
+        naming-conventions.md: reference/names.md
+        exports-and-dependencies.md: reference/exports.md
+        tech-notes/user-access-interface-template.md: reference/interfaces.md
+        sdk-reference.md: sdk/reference.md
+        sdk-guide.md: sdk/guide.md
+        service-types.md: choose/service-models.md
+        guides/choose-a-service-model.md: choose/service-models.md
+        guides/platform-service-members.md: recipes/platform-member.md
+        dev-notes/core-0.3.0-migration.md: reference/migrating-core-030.md
+        service-templates.md: tasks/many-services.md
+        guides/create-from-template.md: tasks/many-services.md
+        guides/param-files.md: tasks/many-services.md
+        guides/generate-catalog.md: tasks/many-services.md
+        secrets-and-variables.md: tasks/secrets.md
+        documenting-services.md: tasks/documents.md
+        code-examples.md: tasks/testing.md
+        guides/operate-services.md: tasks/operate.md
+        services.md: tasks/publish.md
+        guides/author-specs.md: tasks/publish.md
+        seller-lifecycle.md: tasks/publish.md
+        guides/catalog-extras.md: tasks/catalog-extras.md
+        guides/rooms.md: tasks/rooms.md
+        guides/publish-platform-services.md: tasks/publish-platform-services.md
+        getting-started.md: quickstart.md
+        claude-code-skill.md: reference/claude-code-skill.md
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -65,58 +96,70 @@ markdown_extensions:
       alternate_style: true
   - pymdownx.details
   - pymdownx.inlinehilite
-  - pymdownx.snippets
+  - pymdownx.snippets:
+      check_paths: true
   - toc:
       permalink: true
   - tables
   - attr_list
   - md_in_html
 
-# Structure per DOCS_REORG_PLAN.md. Phases 1–2 (Home, Concepts, Guides) are
-# rewritten; Phase 3 (Reference de-stale) is in progress.
+# Sections by job (docs/superpowers/specs/2026-12-17-docs-reorg-design.md). The
+# older pages stay listed until the pages that replace them exist.
 nav:
   - Home: index.md
   - Get Started:
-      - Quick Start: getting-started.md
-  - Concepts:
-      - Services: services.md
-      - Service Types: service-types.md
-      - Service Templates: service-templates.md
-      - Pricing: pricing.md
-      - Secrets & Variables: secrets-and-variables.md
-      - Exports & Dependencies: exports-and-dependencies.md
-      - Names & Routing: naming-conventions.md
-      - After You Publish: seller-lifecycle.md
-  - Guides:
-      - Choose a Service Model: guides/choose-a-service-model.md
-      - Author & Upload Specs: guides/author-specs.md
-      - Compact Specs with Param Files: guides/param-files.md
-      - Create from a Template: guides/create-from-template.md
-      - Platform Service Members: guides/platform-service-members.md
-      - Publish Platform Services: guides/publish-platform-services.md
-      - Generate a Catalog: guides/generate-catalog.md
-      - Document Services: documenting-services.md
-      - Test Services: code-examples.md
-      - Container Services: guides/container-services.md
-      - Operate Live Services: guides/operate-services.md
-      - Rooms: guides/rooms.md
-      - Promotions, Groups & Secrets: guides/catalog-extras.md
+      - Quick Start: quickstart.md
+  - Choose:
+      - Service Models: choose/service-models.md
+      - Element Map: choose/element-map.md
+  - Recipes:
+      - "T1: External Listing": recipes/external-listing.md
+      - "T2: Metered Gateway": recipes/metered-gateway.md
+      - "T3: Per-customer Gateway": recipes/per-customer-gateway.md
+      - "T4: Hosted App": recipes/hosted-app.md
+      - "T5: App Using Me Services": recipes/me-services-app.md
+      - "T6: Billed App": recipes/billed-app.md
+      - "T7: Human Services": recipes/human-services.md
+      - Join a Platform Service: recipes/platform-member.md
+  - Tasks:
+      - Set Up a Repository: tasks/repository.md
+      - Write Many Services: tasks/many-services.md
+      - Manage Secrets: tasks/secrets.md
+      - Add Documents: tasks/documents.md
+      - Test a Service: tasks/testing.md
+      - Publish: tasks/publish.md
+      - Operate Live Services: tasks/operate.md
+      - Promotions and Groups: tasks/catalog-extras.md
+      - Rooms: tasks/rooms.md
+      - Publish a Platform Service: tasks/publish-platform-services.md
   - Reference:
-      - CLI Reference: cli-reference.md
-      - SDK Guide: sdk-guide.md
-      - SDK Reference: sdk-reference.md
-      - File Schemas: file-schemas.md
-  - Advanced:
-      - User Access Interface Templates: tech-notes/user-access-interface-template.md
-      - Claude Code Skill: claude-code-skill.md
+      - Provider: reference/provider.md
+      - Offering: reference/offering.md
+      - Listing: reference/listing.md
+      - Channels: reference/channels.md
+      - Interfaces: reference/interfaces.md
+      - Parameters: reference/parameters.md
+      - Pricing: reference/pricing.md
+      - Documents: reference/documents.md
+      - Exports: reference/exports.md
+      - Groups & Promotions: reference/service-group.md
+      - Names: reference/names.md
+      - CLI Reference: reference/cli.md
+      - Claude Code Skill: reference/claude-code-skill.md
+      - Migrating to unitysvc-core 0.3.0: reference/migrating-core-030.md
+  - Python SDK:
+      - SDK Guide: sdk/guide.md
+      - SDK Reference: sdk/reference.md
 
-# Design notes — versioned with the code, not part of the published site.
-not_in_nav: |
-  /dev-notes/*.md
-
-# Plans and specs for work on this repo; not built at all.
+# Not built at all: plans and specs for work on this repo, design notes
+# (versioned with the code, not published), the data the element map page is
+# rendered from, and Markdown that belongs to an example spec.
 exclude_docs: |
   /superpowers/
+  /dev-notes/
+  /element-map.yaml
+  /examples/**/*.md
 
 # `mkdocs build --strict` fails on warnings only, and these default to info.
 validation:

@@ -1,0 +1,554 @@
+# Which spec elements each service pattern needs. Read by scripts/docs_tools/element_map.py,
+# which renders docs/choose/element-map.md, and by tests/test_docs_element_map.py, which
+# proves every cell against the code on a copy of the pattern's example (docs/examples/).
+#
+# state: required | typical | optional | not_allowed
+#   required     removing it from the example makes it fail; `error` is part of the message
+#   typical      the example sets it; removing it fails nothing
+#   optional     removing it fails nothing; setting `probe` fails nothing
+#   not_allowed  setting `probe` fails; `error` is part of the message
+# source: the rule (or, for optional fields, the model field) the cell rests on.
+# publish_only: `specs validate` passes it; only the publish rules (backend) refuse it.
+# probe: the value a test sets; a cell's own probe overrides the element's.
+# context: other elements set before the probe.
+# note: shown under the table; a pattern's note marks its column.
+# label: shown instead of the state ("not used": allowed, but the pattern does without it).
+
+patterns:
+  - {column: t1, label: "T1", name: "ads only", features: "no channel; product links"}
+  - {column: t2, label: "T2", name: "metered gateway", features: "gateway channel with your key (`unbound`)"}
+  - {column: t2_customer_key, label: "T2 customer key", name: "metered gateway, customer's key", features: "T2 with the customer's key or endpoint (`secret_bound`)"}
+  - {column: t3, label: "T3", name: "per-customer gateway", features: "`enrollable` channel with parameters"}
+  - {column: t4, label: "T4", name: "hosted app", features: "container channel"}
+  - {column: t5, label: "T5", name: "Me services app", features: "`me_bound` channel without endpoint; no channel if no access is requested", note: "The T5 column describes T5 with an access request. Without one the service has no channel and follows the T1 column."}
+  - {column: t6, label: "T6", name: "billed app", features: "T5's channel requesting `service:bill`, with prices"}
+  - {column: t7, label: "T7", name: "human services", features: "T6 plus `resource:room`"}
+
+elements:
+  - path: provider.name
+    reference: reference/provider.md
+    cells:
+      t1: {state: "required", source: "core models/provider_data.py:108", error: "'name' is a required property"}
+      t2: {state: "required", source: "core models/provider_data.py:108", error: "'name' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/provider_data.py:108", error: "'name' is a required property"}
+      t3: {state: "required", source: "core models/provider_data.py:108", error: "'name' is a required property"}
+      t4: {state: "required", source: "core models/provider_data.py:108", error: "'name' is a required property"}
+      t5: {state: "required", source: "core models/provider_data.py:108", error: "'name' is a required property"}
+      t6: {state: "required", source: "core models/provider_data.py:108", error: "'name' is a required property"}
+      t7: {state: "required", source: "core models/provider_data.py:108", error: "'name' is a required property"}
+  - path: provider.display_name
+    reference: reference/provider.md
+    probe: "Acme"
+    cells:
+      t1: {state: "optional", source: "core models/provider_data.py:114 (optional field)"}
+      t2: {state: "optional", source: "core models/provider_data.py:114 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/provider_data.py:114 (optional field)"}
+      t3: {state: "optional", source: "core models/provider_data.py:114 (optional field)"}
+      t4: {state: "optional", source: "core models/provider_data.py:114 (optional field)"}
+      t5: {state: "optional", source: "core models/provider_data.py:114 (optional field)"}
+      t6: {state: "optional", source: "core models/provider_data.py:114 (optional field)"}
+      t7: {state: "optional", source: "core models/provider_data.py:114 (optional field)"}
+  - path: provider.contact_email
+    reference: reference/provider.md
+    cells:
+      t1: {state: "required", source: "core models/provider_data.py:121", error: "'contact_email' is a required property"}
+      t2: {state: "required", source: "core models/provider_data.py:121", error: "'contact_email' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/provider_data.py:121", error: "'contact_email' is a required property"}
+      t3: {state: "required", source: "core models/provider_data.py:121", error: "'contact_email' is a required property"}
+      t4: {state: "required", source: "core models/provider_data.py:121", error: "'contact_email' is a required property"}
+      t5: {state: "required", source: "core models/provider_data.py:121", error: "'contact_email' is a required property"}
+      t6: {state: "required", source: "core models/provider_data.py:121", error: "'contact_email' is a required property"}
+      t7: {state: "required", source: "core models/provider_data.py:121", error: "'contact_email' is a required property"}
+  - path: provider.secondary_contact_email
+    reference: reference/provider.md
+    probe: "ops@example.com"
+    cells:
+      t1: {state: "optional", source: "core models/provider_data.py:123 (optional field)"}
+      t2: {state: "optional", source: "core models/provider_data.py:123 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/provider_data.py:123 (optional field)"}
+      t3: {state: "optional", source: "core models/provider_data.py:123 (optional field)"}
+      t4: {state: "optional", source: "core models/provider_data.py:123 (optional field)"}
+      t5: {state: "optional", source: "core models/provider_data.py:123 (optional field)"}
+      t6: {state: "optional", source: "core models/provider_data.py:123 (optional field)"}
+      t7: {state: "optional", source: "core models/provider_data.py:123 (optional field)"}
+  - path: provider.homepage
+    reference: reference/provider.md
+    cells:
+      t1: {state: "required", source: "core models/provider_data.py:128", error: "'homepage' is a required property"}
+      t2: {state: "required", source: "core models/provider_data.py:128", error: "'homepage' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/provider_data.py:128", error: "'homepage' is a required property"}
+      t3: {state: "required", source: "core models/provider_data.py:128", error: "'homepage' is a required property"}
+      t4: {state: "required", source: "core models/provider_data.py:128", error: "'homepage' is a required property"}
+      t5: {state: "required", source: "core models/provider_data.py:128", error: "'homepage' is a required property"}
+      t6: {state: "required", source: "core models/provider_data.py:128", error: "'homepage' is a required property"}
+      t7: {state: "required", source: "core models/provider_data.py:128", error: "'homepage' is a required property"}
+  - path: provider.description
+    reference: reference/provider.md
+    probe: "We make things."
+    cells:
+      t1: {state: "optional", source: "core models/provider_data.py:131 (optional field)"}
+      t2: {state: "optional", source: "core models/provider_data.py:131 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/provider_data.py:131 (optional field)"}
+      t3: {state: "optional", source: "core models/provider_data.py:131 (optional field)"}
+      t4: {state: "optional", source: "core models/provider_data.py:131 (optional field)"}
+      t5: {state: "optional", source: "core models/provider_data.py:131 (optional field)"}
+      t6: {state: "optional", source: "core models/provider_data.py:131 (optional field)"}
+      t7: {state: "optional", source: "core models/provider_data.py:131 (optional field)"}
+  - path: provider.status
+    reference: reference/provider.md
+    cells:
+      t1: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "provider status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t2: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "provider status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t2_customer_key: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "provider status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t3: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "provider status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t4: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "provider status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t5: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "provider status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t6: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "provider status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t7: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "provider status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+  - path: provider.documents
+    reference: reference/documents.md
+    probe: {"Guide": {"category": "getting_started", "mime_type": "url", "external_url": "https://example.com/guide"}}
+    cells:
+      t1: {state: "optional", source: "core models/provider_v1.py:59 (optional field)"}
+      t2: {state: "optional", source: "core models/provider_v1.py:59 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/provider_v1.py:59 (optional field)"}
+      t3: {state: "optional", source: "core models/provider_v1.py:59 (optional field)"}
+      t4: {state: "optional", source: "core models/provider_v1.py:59 (optional field)"}
+      t5: {state: "optional", source: "core models/provider_v1.py:59 (optional field)"}
+      t6: {state: "optional", source: "core models/provider_v1.py:59 (optional field)"}
+      t7: {state: "optional", source: "core models/provider_v1.py:59 (optional field)"}
+  - path: provider.rate_limits
+    reference: reference/provider.md
+    probe: [{"name": "account", "limit": 10, "unit": "concurrent"}]
+    cells:
+      t1: {state: "optional", source: "core models/provider_data.py:151 (optional field)"}
+      t2: {state: "optional", source: "core models/provider_data.py:151 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/provider_data.py:151 (optional field)"}
+      t3: {state: "optional", source: "core models/provider_data.py:151 (optional field)"}
+      t4: {state: "optional", source: "core models/provider_data.py:151 (optional field)"}
+      t5: {state: "optional", source: "core models/provider_data.py:151 (optional field)"}
+      t6: {state: "optional", source: "core models/provider_data.py:151 (optional field)"}
+      t7: {state: "optional", source: "core models/provider_data.py:151 (optional field)"}
+  - path: provider.time_created
+    reference: reference/provider.md
+    cells:
+      t1: {state: "required", source: "core models/provider_v1.py:45", error: "'time_created' is a required property"}
+      t2: {state: "required", source: "core models/provider_v1.py:45", error: "'time_created' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/provider_v1.py:45", error: "'time_created' is a required property"}
+      t3: {state: "required", source: "core models/provider_v1.py:45", error: "'time_created' is a required property"}
+      t4: {state: "required", source: "core models/provider_v1.py:45", error: "'time_created' is a required property"}
+      t5: {state: "required", source: "core models/provider_v1.py:45", error: "'time_created' is a required property"}
+      t6: {state: "required", source: "core models/provider_v1.py:45", error: "'time_created' is a required property"}
+      t7: {state: "required", source: "core models/provider_v1.py:45", error: "'time_created' is a required property"}
+  - path: provider.services_populator
+    reference: reference/provider.md
+    probe: {"command": "populate.py"}
+    cells:
+      t1: {state: "optional", source: "core models/provider_v1.py:48 (optional field)"}
+      t2: {state: "optional", source: "core models/provider_v1.py:48 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/provider_v1.py:48 (optional field)"}
+      t3: {state: "optional", source: "core models/provider_v1.py:48 (optional field)"}
+      t4: {state: "optional", source: "core models/provider_v1.py:48 (optional field)"}
+      t5: {state: "optional", source: "core models/provider_v1.py:48 (optional field)"}
+      t6: {state: "optional", source: "core models/provider_v1.py:48 (optional field)"}
+      t7: {state: "optional", source: "core models/provider_v1.py:48 (optional field)"}
+  - path: provider.logo
+    reference: reference/documents.md
+    probe: "https://example.com/logo.png"
+    cells:
+      t1: {state: "optional", source: "core models/provider_v1.py:51 (optional field)"}
+      t2: {state: "optional", source: "core models/provider_v1.py:51 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/provider_v1.py:51 (optional field)"}
+      t3: {state: "optional", source: "core models/provider_v1.py:51 (optional field)"}
+      t4: {state: "optional", source: "core models/provider_v1.py:51 (optional field)"}
+      t5: {state: "optional", source: "core models/provider_v1.py:51 (optional field)"}
+      t6: {state: "optional", source: "core models/provider_v1.py:51 (optional field)"}
+      t7: {state: "optional", source: "core models/provider_v1.py:51 (optional field)"}
+  - path: provider.terms_of_service
+    reference: reference/documents.md
+    probe: "https://example.com/terms"
+    cells:
+      t1: {state: "optional", source: "core models/provider_v1.py:53 (optional field)"}
+      t2: {state: "optional", source: "core models/provider_v1.py:53 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/provider_v1.py:53 (optional field)"}
+      t3: {state: "optional", source: "core models/provider_v1.py:53 (optional field)"}
+      t4: {state: "optional", source: "core models/provider_v1.py:53 (optional field)"}
+      t5: {state: "optional", source: "core models/provider_v1.py:53 (optional field)"}
+      t6: {state: "optional", source: "core models/provider_v1.py:53 (optional field)"}
+      t7: {state: "optional", source: "core models/provider_v1.py:53 (optional field)"}
+  - path: offering.name
+    reference: reference/offering.md
+    cells:
+      t1: {state: "required", source: "core models/offering_data.py:45", error: "'name' is a required property"}
+      t2: {state: "required", source: "core models/offering_data.py:45", error: "'name' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/offering_data.py:45", error: "'name' is a required property"}
+      t3: {state: "required", source: "core models/offering_data.py:45", error: "'name' is a required property"}
+      t4: {state: "required", source: "core models/offering_data.py:45", error: "'name' is a required property"}
+      t5: {state: "required", source: "core models/offering_data.py:45", error: "'name' is a required property"}
+      t6: {state: "required", source: "core models/offering_data.py:45", error: "'name' is a required property"}
+      t7: {state: "required", source: "core models/offering_data.py:45", error: "'name' is a required property"}
+  - path: offering.display_name
+    reference: reference/offering.md
+    probe: "Acme service"
+    cells:
+      t1: {state: "optional", source: "core models/offering_data.py:50 (optional field)"}
+      t2: {state: "optional", source: "core models/offering_data.py:50 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_data.py:50 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_data.py:50 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_data.py:50 (optional field)"}
+      t5: {state: "optional", source: "core models/offering_data.py:50 (optional field)"}
+      t6: {state: "optional", source: "core models/offering_data.py:50 (optional field)"}
+      t7: {state: "optional", source: "core models/offering_data.py:50 (optional field)"}
+  - path: offering.service_type
+    reference: reference/offering.md
+    probe: "content"
+    cells:
+      t1: {state: "optional", source: "core models/offering_data.py:56 (optional field)"}
+      t2: {state: "optional", source: "core models/offering_data.py:56 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_data.py:56 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_data.py:56 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_data.py:56 (optional field)"}
+      t5: {state: "optional", source: "core models/offering_data.py:56 (optional field)"}
+      t6: {state: "optional", source: "core models/offering_data.py:56 (optional field)"}
+      t7: {state: "optional", source: "core models/offering_data.py:56 (optional field)"}
+  - path: offering.capabilities
+    reference: reference/offering.md
+    probe: ["search"]
+    cells:
+      t1: {state: "optional", source: "core models/offering_data.py:64 (optional field)"}
+      t2: {state: "optional", source: "core models/offering_data.py:64 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_data.py:64 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_data.py:64 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_data.py:64 (optional field)"}
+      t5: {state: "optional", source: "core models/offering_data.py:64 (optional field)"}
+      t6: {state: "optional", source: "core models/offering_data.py:64 (optional field)"}
+      t7: {state: "optional", source: "core models/offering_data.py:64 (optional field)"}
+  - path: offering.summary
+    reference: reference/offering.md
+    cells:
+      t1: {state: "required", source: "core models/offering_data.py:69", error: "'summary' is a required property"}
+      t2: {state: "required", source: "core models/offering_data.py:69", error: "'summary' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/offering_data.py:69", error: "'summary' is a required property"}
+      t3: {state: "required", source: "core models/offering_data.py:69", error: "'summary' is a required property"}
+      t4: {state: "required", source: "core models/offering_data.py:69", error: "'summary' is a required property"}
+      t5: {state: "required", source: "core models/offering_data.py:69", error: "'summary' is a required property"}
+      t6: {state: "required", source: "core models/offering_data.py:69", error: "'summary' is a required property"}
+      t7: {state: "required", source: "core models/offering_data.py:69", error: "'summary' is a required property"}
+  - path: offering.description
+    reference: reference/offering.md
+    cells:
+      t1: {state: "required", source: "core models/offering_data.py:80", error: "'description' is a required property"}
+      t2: {state: "required", source: "core models/offering_data.py:80", error: "'description' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/offering_data.py:80", error: "'description' is a required property"}
+      t3: {state: "required", source: "core models/offering_data.py:80", error: "'description' is a required property"}
+      t4: {state: "required", source: "core models/offering_data.py:80", error: "'description' is a required property"}
+      t5: {state: "required", source: "core models/offering_data.py:80", error: "'description' is a required property"}
+      t6: {state: "required", source: "core models/offering_data.py:80", error: "'description' is a required property"}
+      t7: {state: "required", source: "core models/offering_data.py:80", error: "'description' is a required property"}
+  - path: offering.status
+    reference: reference/offering.md
+    cells:
+      t1: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "offering status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t2: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "offering status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t2_customer_key: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "offering status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t3: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "offering status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t4: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "offering status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t5: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "offering status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t6: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "offering status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t7: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "offering status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+  - path: offering.details
+    reference: reference/offering.md
+    probe: {"links": {"homepage": "https://example.com"}}
+    cells:
+      t1: {state: "required", source: "core models/validators.py:1324", error: "is an external app: details.links.homepage"}
+      t2: {state: "optional", source: "core models/offering_v1.py:34 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_v1.py:34 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_v1.py:34 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_v1.py:34 (optional field)"}
+      t5: {state: "optional", source: "core models/offering_v1.py:34 (optional field)"}
+      t6: {state: "optional", source: "core models/offering_v1.py:34 (optional field)"}
+      t7: {state: "optional", source: "core models/offering_v1.py:34 (optional field)"}
+  - path: offering.payout_price
+    reference: reference/pricing.md
+    probe: {"type": "revenue_share", "percentage": "80"}
+    cells:
+      t1: {state: "optional", source: "core models/offering_v1.py:71 (optional field)"}
+      t2: {state: "optional", source: "core models/offering_v1.py:71 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_v1.py:71 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_v1.py:71 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_v1.py:71 (optional field)"}
+      t5: {state: "optional", source: "core models/offering_v1.py:71 (optional field)"}
+      t6: {state: "typical", source: "core models/offering_v1.py:71 (optional field)"}
+      t7: {state: "typical", source: "core models/offering_v1.py:71 (optional field)"}
+  - path: offering.upstream_access_config
+    reference: reference/channels.md
+    probe: {"default": {"base_url": "https://api.example.com/v1"}}
+    cells:
+      t1: {state: "not_allowed", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "T1 has no channel. Adding one makes it a channel service, which needs a connectivity test (and user_access_interfaces, for a channel the gateway reaches)."}
+      t2: {state: "required", source: "core models/validators.py:1324", error: "is an external app: details.links.homepage"}
+      t2_customer_key: {state: "required", source: "core models/validators.py:1324", error: "is an external app: details.links.homepage"}
+      t3: {state: "required", source: "core models/validators.py:1324", error: "is an external app: details.links.homepage"}
+      t4: {state: "required", source: "core models/validators.py:1324", error: "is an external app: details.links.homepage"}
+      t5: {state: "required", source: "core models/validators.py:1324", error: "is an external app: details.links.homepage"}
+      t6: {state: "required", source: "core models/validators.py:1324", error: "is an external app: details.links.homepage"}
+      t7: {state: "required", source: "core models/validators.py:1324", error: "is an external app: details.links.homepage"}
+  - path: offering.exports
+    reference: reference/exports.md
+    probe: {"permissions": {"invoke": ["POST /checks"]}}
+    cells:
+      t1: {state: "optional", source: "core models/offering_data.py:109 (optional field)"}
+      t2: {state: "optional", source: "core models/offering_data.py:109 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_data.py:109 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_data.py:109 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_data.py:109 (optional field)"}
+      t5: {state: "optional", source: "core models/offering_data.py:109 (optional field)"}
+      t6: {state: "optional", source: "core models/offering_data.py:109 (optional field)"}
+      t7: {state: "optional", source: "core models/offering_data.py:109 (optional field)"}
+  - path: offering.documents
+    reference: reference/documents.md
+    probe: {"Guide": {"category": "getting_started", "mime_type": "url", "external_url": "https://example.com/guide"}}
+    cells:
+      t1: {state: "optional", source: "core models/offering_v1.py:66 (optional field)"}
+      t2: {state: "optional", source: "core models/offering_v1.py:66 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_v1.py:66 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_v1.py:66 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_v1.py:66 (optional field)", note: "Or, instead of `instance_spec`, one `offering.documents` entry of category `instance_spec`; exactly one of the two."}
+      t5: {state: "optional", source: "core models/offering_v1.py:66 (optional field)"}
+      t6: {state: "optional", source: "core models/offering_v1.py:66 (optional field)"}
+      t7: {state: "optional", source: "core models/offering_v1.py:66 (optional field)"}
+  - path: offering.currency
+    reference: reference/pricing.md
+    probe: "USD"
+    cells:
+      t1: {state: "optional", source: "core models/offering_data.py:130 (optional field)"}
+      t2: {state: "optional", source: "core models/offering_data.py:130 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_data.py:130 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_data.py:130 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_data.py:130 (optional field)"}
+      t5: {state: "optional", source: "core models/offering_data.py:130 (optional field)"}
+      t6: {state: "optional", source: "core models/offering_data.py:130 (optional field)"}
+      t7: {state: "optional", source: "core models/offering_data.py:130 (optional field)"}
+  - path: offering.tags
+    reference: reference/offering.md
+    probe: ["reports"]
+    cells:
+      t1: {state: "optional", source: "core models/offering_data.py:136 (optional field)"}
+      t2: {state: "optional", source: "core models/offering_data.py:136 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_data.py:136 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_data.py:136 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_data.py:136 (optional field)"}
+      t5: {state: "optional", source: "core models/offering_data.py:136 (optional field)"}
+      t6: {state: "optional", source: "core models/offering_data.py:136 (optional field)"}
+      t7: {state: "optional", source: "core models/offering_data.py:136 (optional field)"}
+  - path: offering.time_created
+    reference: reference/offering.md
+    cells:
+      t1: {state: "required", source: "core models/offering_v1.py:31", error: "'time_created' is a required property"}
+      t2: {state: "required", source: "core models/offering_v1.py:31", error: "'time_created' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/offering_v1.py:31", error: "'time_created' is a required property"}
+      t3: {state: "required", source: "core models/offering_v1.py:31", error: "'time_created' is a required property"}
+      t4: {state: "required", source: "core models/offering_v1.py:31", error: "'time_created' is a required property"}
+      t5: {state: "required", source: "core models/offering_v1.py:31", error: "'time_created' is a required property"}
+      t6: {state: "required", source: "core models/offering_v1.py:31", error: "'time_created' is a required property"}
+      t7: {state: "required", source: "core models/offering_v1.py:31", error: "'time_created' is a required property"}
+  - path: offering.logo
+    reference: reference/documents.md
+    probe: "https://example.com/logo.png"
+    cells:
+      t1: {state: "optional", source: "core models/offering_v1.py:44 (optional field)"}
+      t2: {state: "optional", source: "core models/offering_v1.py:44 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/offering_v1.py:44 (optional field)"}
+      t3: {state: "optional", source: "core models/offering_v1.py:44 (optional field)"}
+      t4: {state: "optional", source: "core models/offering_v1.py:44 (optional field)"}
+      t5: {state: "optional", source: "core models/offering_v1.py:44 (optional field)"}
+      t6: {state: "optional", source: "core models/offering_v1.py:44 (optional field)"}
+      t7: {state: "optional", source: "core models/offering_v1.py:44 (optional field)"}
+  - path: offering.instance_spec
+    reference: reference/channels.md
+    probe: "compose.yaml"
+    cells:
+      t1: {state: "not_allowed", source: "core models/offering_v1.py:114", error: "only an offering with a container channel"}
+      t2: {state: "not_allowed", source: "core models/offering_v1.py:114", error: "only an offering with a container channel"}
+      t2_customer_key: {state: "not_allowed", source: "core models/offering_v1.py:114", error: "only an offering with a container channel"}
+      t3: {state: "not_allowed", source: "core models/offering_v1.py:114", error: "only an offering with a container channel"}
+      t4: {state: "required", source: "core models/offering_v1.py:105", error: "needs its instance spec", note: "Or, instead of `instance_spec`, one `offering.documents` entry of category `instance_spec`; exactly one of the two."}
+      t5: {state: "not_allowed", source: "core models/offering_v1.py:114", error: "only an offering with a container channel"}
+      t6: {state: "not_allowed", source: "core models/offering_v1.py:114", error: "only an offering with a container channel"}
+      t7: {state: "not_allowed", source: "core models/offering_v1.py:114", error: "only an offering with a container channel"}
+  - path: listing.name
+    reference: reference/listing.md
+    cells:
+      t1: {state: "required", source: "core models/listing_v1.py:35", error: "'name' is a required property"}
+      t2: {state: "required", source: "core models/listing_v1.py:35", error: "'name' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/listing_v1.py:35", error: "'name' is a required property"}
+      t3: {state: "required", source: "core models/listing_v1.py:35", error: "'name' is a required property"}
+      t4: {state: "required", source: "core models/listing_v1.py:35", error: "'name' is a required property"}
+      t5: {state: "required", source: "core models/listing_v1.py:35", error: "'name' is a required property"}
+      t6: {state: "required", source: "core models/listing_v1.py:35", error: "'name' is a required property"}
+      t7: {state: "required", source: "core models/listing_v1.py:35", error: "'name' is a required property"}
+  - path: listing.display_name
+    reference: reference/listing.md
+    probe: "Acme service"
+    cells:
+      t1: {state: "optional", source: "core models/listing_data.py:64 (optional field)"}
+      t2: {state: "optional", source: "core models/listing_data.py:64 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/listing_data.py:64 (optional field)"}
+      t3: {state: "optional", source: "core models/listing_data.py:64 (optional field)"}
+      t4: {state: "optional", source: "core models/listing_data.py:64 (optional field)"}
+      t5: {state: "optional", source: "core models/listing_data.py:64 (optional field)"}
+      t6: {state: "optional", source: "core models/listing_data.py:64 (optional field)"}
+      t7: {state: "optional", source: "core models/listing_data.py:64 (optional field)"}
+  - path: listing.status
+    reference: reference/listing.md
+    cells:
+      t1: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "listing status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t2: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "listing status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t2_customer_key: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "listing status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t3: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "listing status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t4: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "listing status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t5: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "listing status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t6: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "listing status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+      t7: {state: "required", source: "backend workers/ingest_tasks/service.py:870", publish_only: true, error: "listing status is 'draft'", note: "Set it to `ready`. An omitted status is `draft`, which is refused."}
+  - path: listing.list_price
+    reference: reference/pricing.md
+    probe: {"type": "constant", "price": "1"}
+    cells:
+      t1: {state: "not_allowed", source: "core validator.py:863", error: "remove list_price"}
+      t2: {state: "optional", source: "core models/listing_v1.py:48 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/listing_v1.py:48 (optional field)"}
+      t3: {state: "optional", source: "core models/listing_v1.py:48 (optional field)"}
+      t4: {state: "required", source: "backend core/compute_cost.py:497", publish_only: true, error: "needs a list_price that earns something"}
+      t5: {state: "optional", source: "core models/listing_v1.py:48 (optional field)"}
+      t6: {state: "typical", source: "core models/listing_v1.py:48 (optional field)"}
+      t7: {state: "typical", source: "core models/listing_v1.py:48 (optional field)"}
+  - path: listing.currency
+    reference: reference/pricing.md
+    probe: "USD"
+    cells:
+      t1: {state: "optional", source: "core models/listing_data.py:83 (optional field)"}
+      t2: {state: "optional", source: "core models/listing_data.py:83 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/listing_data.py:83 (optional field)"}
+      t3: {state: "optional", source: "core models/listing_data.py:83 (optional field)"}
+      t4: {state: "optional", source: "core models/listing_data.py:83 (optional field)"}
+      t5: {state: "optional", source: "core models/listing_data.py:83 (optional field)"}
+      t6: {state: "optional", source: "core models/listing_data.py:83 (optional field)"}
+      t7: {state: "optional", source: "core models/listing_data.py:83 (optional field)"}
+  - path: listing.user_access_interfaces
+    reference: reference/interfaces.md
+    probe: {"default": {"access_method": "http", "base_url": "${API_GATEWAY_BASE_URL}/{{ service_name }}"}}
+    cells:
+      t1: {state: "not_allowed", source: "core validator.py:858", error: "remove user_access_interfaces"}
+      t2: {state: "required", source: "backend crud/service.py:750", publish_only: true, error: "need user_access_interfaces"}
+      t2_customer_key: {state: "required", source: "backend crud/service.py:750", publish_only: true, error: "need user_access_interfaces"}
+      t3: {state: "required", source: "backend crud/service.py:750", publish_only: true, error: "need user_access_interfaces"}
+      t4: {state: "optional", source: "core models/listing_v1.py:43 (optional field)"}
+      t5: {state: "optional", source: "backend crud/service.py:697 (runs_through_gateway); crud/document_test_result.py:603", label: "not used", note: "Upload accepts it, but the service is then tested only through the gateway, where this channel has no upstream: an unscoped connectivity test runs in gateway mode, not platform mode, and one scoped to the channel with `meta.channels` leaves no runnable test. Whether submit passes depends on what the test script calls; leave interfaces out."}
+      t6: {state: "optional", source: "backend crud/service.py:697 (runs_through_gateway); crud/document_test_result.py:603", label: "not used", note: "Upload accepts it, but the service is then tested only through the gateway, where this channel has no upstream: an unscoped connectivity test runs in gateway mode, not platform mode, and one scoped to the channel with `meta.channels` leaves no runnable test. Whether submit passes depends on what the test script calls; leave interfaces out."}
+      t7: {state: "optional", source: "backend crud/service.py:697 (runs_through_gateway); crud/document_test_result.py:603", label: "not used", note: "Upload accepts it, but the service is then tested only through the gateway, where this channel has no upstream: an unscoped connectivity test runs in gateway mode, not platform mode, and one scoped to the channel with `meta.channels` leaves no runnable test. Whether submit passes depends on what the test script calls; leave interfaces out."}
+  - path: listing.documents
+    reference: reference/documents.md
+    probe: {"Guide": {"category": "getting_started", "mime_type": "url", "external_url": "https://example.com/guide"}}
+    cells:
+      t1: {state: "optional", source: "core models/listing_v1.py:53 (optional field)"}
+      t2: {state: "required", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "It must include a document of category `connectivity_test`; other documents alone (a getting_started guide, say) are refused."}
+      t2_customer_key: {state: "required", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "It must include a document of category `connectivity_test`; other documents alone (a getting_started guide, say) are refused."}
+      t3: {state: "required", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "It must include a document of category `connectivity_test`; other documents alone (a getting_started guide, say) are refused."}
+      t4: {state: "required", source: "backend crud/service_listing.py:359", publish_only: true, error: "needs an active connectivity_test document", note: "It must include a document of category `connectivity_test`; other documents alone (a getting_started guide, say) are refused."}
+      t5: {state: "required", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "It must include a document of category `connectivity_test`; other documents alone (a getting_started guide, say) are refused."}
+      t6: {state: "required", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "It must include a document of category `connectivity_test`; other documents alone (a getting_started guide, say) are refused."}
+      t7: {state: "required", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "It must include a document of category `connectivity_test`; other documents alone (a getting_started guide, say) are refused."}
+  - path: listing.audience
+    reference: reference/listing.md
+    probe: ["Teams of any size"]
+    cells:
+      t1: {state: "optional", source: "core models/listing_data.py:101 (optional field)"}
+      t2: {state: "optional", source: "core models/listing_data.py:101 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/listing_data.py:101 (optional field)"}
+      t3: {state: "optional", source: "core models/listing_data.py:101 (optional field)"}
+      t4: {state: "optional", source: "core models/listing_data.py:101 (optional field)"}
+      t5: {state: "optional", source: "core models/listing_data.py:101 (optional field)"}
+      t6: {state: "optional", source: "core models/listing_data.py:101 (optional field)"}
+      t7: {state: "optional", source: "core models/listing_data.py:101 (optional field)"}
+  - path: listing.service_options
+    reference: reference/listing.md
+    probe: {"enrollment": {"limit_per_customer": 1}}
+    cells:
+      t1: {state: "optional", source: "core models/listing_data.py:112 (optional field)"}
+      t2: {state: "optional", source: "core models/listing_data.py:112 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/listing_data.py:112 (optional field)"}
+      t3: {state: "optional", source: "core models/listing_data.py:112 (optional field)"}
+      t4: {state: "optional", source: "core models/listing_data.py:112 (optional field)"}
+      t5: {state: "optional", source: "core models/listing_data.py:112 (optional field)"}
+      t6: {state: "typical", source: "core models/listing_data.py:112 (optional field)"}
+      t7: {state: "typical", source: "core models/listing_data.py:112 (optional field)"}
+  - path: listing.time_created
+    reference: reference/listing.md
+    cells:
+      t1: {state: "required", source: "core models/listing_v1.py:28", error: "'time_created' is a required property"}
+      t2: {state: "required", source: "core models/listing_v1.py:28", error: "'time_created' is a required property"}
+      t2_customer_key: {state: "required", source: "core models/listing_v1.py:28", error: "'time_created' is a required property"}
+      t3: {state: "required", source: "core models/listing_v1.py:28", error: "'time_created' is a required property"}
+      t4: {state: "required", source: "core models/listing_v1.py:28", error: "'time_created' is a required property"}
+      t5: {state: "required", source: "core models/listing_v1.py:28", error: "'time_created' is a required property"}
+      t6: {state: "required", source: "core models/listing_v1.py:28", error: "'time_created' is a required property"}
+      t7: {state: "required", source: "core models/listing_v1.py:28", error: "'time_created' is a required property"}
+  - path: channel.base_url
+    reference: reference/channels.md
+    probe: "https://api.example.com/v1"
+    cells:
+      t1: {state: "not_allowed", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "T1 has no channel. Adding one makes it a channel service, which needs a connectivity test (and user_access_interfaces, for a channel the gateway reaches)."}
+      t2: {state: "required", source: "core models/channel.py:210", error: "servers.0.base_url"}
+      t2_customer_key: {state: "required", source: "core models/channel.py:210", error: "servers.0.base_url"}
+      t3: {state: "required", source: "core models/channel.py:210", error: "servers.0.base_url"}
+      t4: {state: "optional", source: "core models/channel.py:527 (a container channel's servers are optional)"}
+      t5: {state: "optional", source: "backend crud/service.py:750 (with an endpoint the channel needs interfaces)", label: "not used", context: {"listing.user_access_interfaces": {"default": {"access_method": "http", "base_url": "${API_GATEWAY_BASE_URL}/{{ service_name }}"}}}, note: "Not used by T5 to T7, whose channel has no endpoint. With one, the gateway delivers the channel, so the listing also needs user_access_interfaces (the T2 shape)."}
+      t6: {state: "optional", source: "backend crud/service.py:750 (with an endpoint the channel needs interfaces)", label: "not used", context: {"listing.user_access_interfaces": {"default": {"access_method": "http", "base_url": "${API_GATEWAY_BASE_URL}/{{ service_name }}"}}}, note: "Not used by T5 to T7, whose channel has no endpoint. With one, the gateway delivers the channel, so the listing also needs user_access_interfaces (the T2 shape)."}
+      t7: {state: "optional", source: "backend crud/service.py:750 (with an endpoint the channel needs interfaces)", label: "not used", context: {"listing.user_access_interfaces": {"default": {"access_method": "http", "base_url": "${API_GATEWAY_BASE_URL}/{{ service_name }}"}}}, note: "Not used by T5 to T7, whose channel has no endpoint. With one, the gateway delivers the channel, so the listing also needs user_access_interfaces (the T2 shape)."}
+  - path: channel.api_key
+    reference: reference/channels.md
+    probe: "${ secrets.ACME_API_KEY }"
+    cells:
+      t1: {state: "not_allowed", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "T1 has no channel. Adding one makes it a channel service, which needs a connectivity test (and user_access_interfaces, for a channel the gateway reaches)."}
+      t2: {state: "typical", source: "core models/channel.py:211 (optional field)"}
+      t2_customer_key: {state: "typical", source: "core models/channel.py:211 (optional field)", note: "In this variant `api_key` reads `customer_secrets`. Without it the channel sends no key, which the code allows."}
+      t3: {state: "typical", source: "core models/channel.py:211 (optional field)"}
+      t4: {state: "optional", source: "core models/channel.py:211 (optional field)", context: {"channel.base_url": "https://api.example.com/v1"}, note: "Only together with `channel.base_url`: a server the gateway reaches."}
+      t5: {state: "optional", source: "core models/channel.py:210 (a server needs base_url)", label: "not used", context: {"listing.user_access_interfaces": {"default": {"access_method": "http", "base_url": "${API_GATEWAY_BASE_URL}/{{ service_name }}"}}, "channel.base_url": "https://api.example.com/v1"}, note: "Not used by T5 to T7. An `api_key` belongs to a server, so it needs a `base_url` and, with it, user_access_interfaces."}
+      t6: {state: "optional", source: "core models/channel.py:210 (a server needs base_url)", label: "not used", context: {"listing.user_access_interfaces": {"default": {"access_method": "http", "base_url": "${API_GATEWAY_BASE_URL}/{{ service_name }}"}}, "channel.base_url": "https://api.example.com/v1"}, note: "Not used by T5 to T7. An `api_key` belongs to a server, so it needs a `base_url` and, with it, user_access_interfaces."}
+      t7: {state: "optional", source: "core models/channel.py:210 (a server needs base_url)", label: "not used", context: {"listing.user_access_interfaces": {"default": {"access_method": "http", "base_url": "${API_GATEWAY_BASE_URL}/{{ service_name }}"}}, "channel.base_url": "https://api.example.com/v1"}, note: "Not used by T5 to T7. An `api_key` belongs to a server, so it needs a `base_url` and, with it, user_access_interfaces."}
+  - path: channel.params
+    reference: reference/parameters.md
+    probe: {"schema": {"type": "object", "properties": {"region": {"type": "string"}}}}
+    cells:
+      t1: {state: "not_allowed", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "T1 has no channel. Adding one makes it a channel service, which needs a connectivity test (and user_access_interfaces, for a channel the gateway reaches)."}
+      t2: {state: "optional", source: "core models/channel.py:328 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/channel.py:328 (optional field)"}
+      t3: {state: "required", source: "core parameter_usage.py:176", error: "declares no params", note: "Required here only because the example's `base_url` reads `params.folder`; a channel that reads no parameter needs none."}
+      t4: {state: "optional", source: "core models/channel.py:328 (optional field)"}
+      t5: {state: "optional", source: "core models/channel.py:328 (optional field)"}
+      t6: {state: "optional", source: "core models/channel.py:328 (optional field)"}
+      t7: {state: "optional", source: "core models/channel.py:328 (optional field)"}
+  - path: channel.customer_access_requests
+    reference: reference/exports.md
+    probe: [{"object": "service:me", "permissions": ["read"], "required": true, "justification": "Reads your profile."}]
+    cells:
+      t1: {state: "not_allowed", source: "core validator.py:893", error: "at least one document with category 'connectivity_test'", note: "T1 has no channel. Adding one makes it a channel service, which needs a connectivity test (and user_access_interfaces, for a channel the gateway reaches)."}
+      t2: {state: "optional", source: "core models/channel.py:325 (optional field)"}
+      t2_customer_key: {state: "optional", source: "core models/channel.py:325 (optional field)"}
+      t3: {state: "optional", source: "core models/channel.py:325 (optional field)"}
+      t4: {state: "optional", source: "core models/channel.py:325 (optional field)"}
+      t5: {state: "required", source: "backend crud/service.py:750", publish_only: true, error: "need user_access_interfaces"}
+      t6: {state: "required", source: "backend crud/service.py:750", publish_only: true, error: "need user_access_interfaces", note: "T6 and T7 are the patterns that request `service:bill`; no rule checks that they do. `service:me` is optional (the T7 example has none)."}
+      t7: {state: "required", source: "backend crud/service.py:750", publish_only: true, error: "need user_access_interfaces", note: "T6 and T7 are the patterns that request `service:bill`; no rule checks that they do. `service:me` is optional (the T7 example has none)."}
+  - path: channel.resources
+    reference: reference/channels.md
+    probe: "nano"
+    cells:
+      t1: {state: "not_allowed", source: "core models/channel.py:309", error: "http.resources"}
+      t2: {state: "not_allowed", source: "core models/channel.py:309", error: "http.resources"}
+      t2_customer_key: {state: "not_allowed", source: "core models/channel.py:309", error: "http.resources"}
+      t3: {state: "not_allowed", source: "core models/channel.py:309", error: "http.resources"}
+      t4: {state: "required", source: "core models/channel.py:528", error: "container.resources"}
+      t5: {state: "not_allowed", source: "core models/channel.py:309", error: "http.resources"}
+      t6: {state: "not_allowed", source: "core models/channel.py:309", error: "http.resources"}
+      t7: {state: "not_allowed", source: "core models/channel.py:309", error: "http.resources"}

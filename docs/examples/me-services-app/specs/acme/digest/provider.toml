@@ -1,0 +1,5 @@
+name = "acme" # required (1)
+contact_email = "seller@example.com" # required
+homepage = "https://example.com" # required
+status = "ready" # required (2)
+time_created = "2026-12-17T00:00:00Z" # required
