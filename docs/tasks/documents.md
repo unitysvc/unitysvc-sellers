@@ -44,6 +44,11 @@ Upload reads each `file_path` and sends the document in one of three ways:
 A Markdown file's links and images that point at local files are uploaded too,
 and the links rewritten to the uploaded copies.
 
+A template rendered at upload is filled in before any customer enrolls, so it
+cannot use `params` or `enrollment`; `specs validate` reports one that does. A
+code example or connectivity test can, and counts as reading a
+parameter that a channel requires.
+
 A template rendered at upload can read the spec files it belongs to, through
 the variables `provider`, `offering` and `listing`, and `interface` for a
 document inside a user access interface:
