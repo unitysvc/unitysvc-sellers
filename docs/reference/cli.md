@@ -2,6 +2,7 @@
 <!-- Regenerate: ./scripts/generate_cli_reference.sh -->
 
 # CLI Reference
+
 # `usvc seller`
 
 UnitySVC seller CLI — local catalog tools and remote API operations.
