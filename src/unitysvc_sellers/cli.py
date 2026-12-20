@@ -8,6 +8,7 @@ import typer
 
 from . import specs as specs_group
 from ._experimental import experimental_enabled
+from .commands import blogs as blogs_cmd
 from .commands import groups as groups_cmd
 from .commands import promotions as promotions_cmd
 from .commands import rooms as rooms_cmd
@@ -59,6 +60,7 @@ app.add_typer(services_cmd.app, name="services")
 app.add_typer(promotions_cmd.app, name="promotions")
 app.add_typer(groups_cmd.app, name="groups")
 app.add_typer(rooms_cmd.app, name="rooms")
+app.add_typer(blogs_cmd.app, name="blogs")
 app.add_typer(secrets_cmd.app, name="secrets")
 app.add_typer(templates_cmd.app, name="templates")
 

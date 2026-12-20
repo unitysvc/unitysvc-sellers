@@ -22,6 +22,17 @@ class RoomConnectorView:
 
     id: UUID
     name: str
+    member_name: None | str | Unset = UNSET
+    """ Whose connector this is, for one that names a member of the account: its notify and email mean theirs
+    (unitysvc#3233); null for one the account shares """
+    user_id: None | Unset | UUID = UNSET
+    """ That member; null for a shared connector, and for a member who has left """
+    unreachable: None | str | Unset = UNSET
+    """ Why a member's connector sends nowhere now; null when it does """
+    can_change: bool | Unset = False
+    """ Whether the caller may change it: an editor any, anybody else their own (its notify and email, on or off)
+    """
+    can_remove: bool | Unset = False
     notify: None | str | Unset = UNSET
     email: None | str | Unset = UNSET
     post: None | str | Unset = UNSET
@@ -37,6 +48,30 @@ class RoomConnectorView:
         id = str(self.id)
 
         name = self.name
+
+        member_name: None | str | Unset
+        if isinstance(self.member_name, Unset):
+            member_name = UNSET
+        else:
+            member_name = self.member_name
+
+        user_id: None | str | Unset
+        if isinstance(self.user_id, Unset):
+            user_id = UNSET
+        elif isinstance(self.user_id, UUID):
+            user_id = str(self.user_id)
+        else:
+            user_id = self.user_id
+
+        unreachable: None | str | Unset
+        if isinstance(self.unreachable, Unset):
+            unreachable = UNSET
+        else:
+            unreachable = self.unreachable
+
+        can_change = self.can_change
+
+        can_remove = self.can_remove
 
         notify: None | str | Unset
         if isinstance(self.notify, Unset):
@@ -70,6 +105,16 @@ class RoomConnectorView:
                 "name": name,
             }
         )
+        if member_name is not UNSET:
+            field_dict["member_name"] = member_name
+        if user_id is not UNSET:
+            field_dict["user_id"] = user_id
+        if unreachable is not UNSET:
+            field_dict["unreachable"] = unreachable
+        if can_change is not UNSET:
+            field_dict["can_change"] = can_change
+        if can_remove is not UNSET:
+            field_dict["can_remove"] = can_remove
         if notify is not UNSET:
             field_dict["notify"] = notify
         if email is not UNSET:
@@ -87,6 +132,45 @@ class RoomConnectorView:
         id = UUID(d.pop("id"))
 
         name = d.pop("name")
+
+        def _parse_member_name(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        member_name = _parse_member_name(d.pop("member_name", UNSET))
+
+        def _parse_user_id(data: object) -> None | Unset | UUID:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                user_id_type_0 = UUID(data)
+
+                return user_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UUID, data)
+
+        user_id = _parse_user_id(d.pop("user_id", UNSET))
+
+        def _parse_unreachable(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        unreachable = _parse_unreachable(d.pop("unreachable", UNSET))
+
+        can_change = d.pop("can_change", UNSET)
+
+        can_remove = d.pop("can_remove", UNSET)
 
         def _parse_notify(data: object) -> None | str | Unset:
             if data is None:
@@ -127,6 +211,11 @@ class RoomConnectorView:
         room_connector_view = cls(
             id=id,
             name=name,
+            member_name=member_name,
+            user_id=user_id,
+            unreachable=unreachable,
+            can_change=can_change,
+            can_remove=can_remove,
             notify=notify,
             email=email,
             post=post,

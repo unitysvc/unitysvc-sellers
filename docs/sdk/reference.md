@@ -77,6 +77,12 @@ awaited. For a walk-through with examples, see the [SDK guide](guide.md).
 
 ::: unitysvc_sellers.atemplates.AsyncTemplates
 
+## Blog posts
+
+::: unitysvc_sellers.blogs.Blogs
+
+::: unitysvc_sellers.ablogs.AsyncBlogs
+
 ## Rooms
 
 ::: unitysvc_sellers.rooms.Rooms

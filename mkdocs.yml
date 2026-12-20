@@ -132,6 +132,7 @@ nav:
       - Operate Live Services: tasks/operate.md
       - Promotions and Groups: tasks/catalog-extras.md
       - Rooms: tasks/rooms.md
+      - Write Blog Posts: tasks/blog.md
       - Publish a Platform Service: tasks/publish-platform-services.md
   - Reference:
       - Provider: reference/provider.md

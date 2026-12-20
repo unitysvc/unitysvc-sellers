@@ -85,7 +85,9 @@ def sync_detailed(
     """Update Room Connector
 
      Change one connector's notify, email or inbound service (``post``,
-    null to clear); other connectors are kept.
+    null to clear); other connectors are kept. ``{name}`` is the
+    connector's id (its exact name still works). A member who is not an
+    editor may turn their own connector's notify and email on or off.
 
     Args:
         target (str):
@@ -129,7 +131,9 @@ def sync(
     """Update Room Connector
 
      Change one connector's notify, email or inbound service (``post``,
-    null to clear); other connectors are kept.
+    null to clear); other connectors are kept. ``{name}`` is the
+    connector's id (its exact name still works). A member who is not an
+    editor may turn their own connector's notify and email on or off.
 
     Args:
         target (str):
@@ -168,7 +172,9 @@ async def asyncio_detailed(
     """Update Room Connector
 
      Change one connector's notify, email or inbound service (``post``,
-    null to clear); other connectors are kept.
+    null to clear); other connectors are kept. ``{name}`` is the
+    connector's id (its exact name still works). A member who is not an
+    editor may turn their own connector's notify and email on or off.
 
     Args:
         target (str):
@@ -210,7 +216,9 @@ async def asyncio(
     """Update Room Connector
 
      Change one connector's notify, email or inbound service (``post``,
-    null to clear); other connectors are kept.
+    null to clear); other connectors are kept. ``{name}`` is the
+    connector's id (its exact name still works). A member who is not an
+    editor may turn their own connector's notify and email on or off.
 
     Args:
         target (str):
