@@ -3,6 +3,7 @@ slug and never publish."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import subprocess
 from contextlib import asynccontextmanager
@@ -163,6 +164,121 @@ def test_since_uploads_only_changed_posts(tmp_path: Path, fake: FakeBlogs) -> No
 
     assert result.exit_code == 0, result.output
     assert [body["slug"] for _, body in fake.calls] == ["new-post"]
+
+
+@pytest.fixture
+def uploads(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Every file sent to storage; the fake names each one after its file."""
+    sent: list[Path] = []
+
+    def upload(_client: Any, path: Path) -> str:
+        sent.append(path)
+        return f"key-{path.name}"
+
+    monkeypatch.setattr(blogs, "_upload_one", upload)
+    return sent
+
+
+def _outside(tmp_path: Path) -> Path:
+    secret = tmp_path / "secret.txt"
+    secret.write_text("not for storage", encoding="utf-8")
+    return secret
+
+
+def _upload(tmp_path: Path) -> Any:
+    return runner.invoke(blogs.app, ["upload", "-d", str(tmp_path)])
+
+
+@pytest.mark.parametrize("reference", ["../../secret.txt", "%2E%2E/%2E%2E/secret.txt", "../../secret.txt#top"])
+def test_a_file_outside_the_post_folder_is_never_uploaded(
+    tmp_path: Path, fake: FakeBlogs, uploads: list[Path], reference: str
+) -> None:
+    _outside(tmp_path)
+    folder = _write_post(tmp_path, content=f"![x]({reference})\n![fine](ok.png)")
+    (folder / "ok.png").write_bytes(b"png")
+
+    result = _upload(tmp_path)
+
+    assert result.exit_code == 1
+    assert "outside the post folder" in result.output
+    assert uploads == [] and fake.calls == []
+
+
+def test_an_absolute_path_is_not_looked_up_or_uploaded(tmp_path: Path, fake: FakeBlogs, uploads: list[Path]) -> None:
+    secret = _outside(tmp_path)
+    _write_post(tmp_path, content=f"![x]({secret.as_posix()})")
+
+    _upload(tmp_path)
+
+    # A site link on a POSIX path, an absolute path on Windows: either way the file stays where it is.
+    assert uploads == []
+
+
+def test_a_symlink_out_of_the_post_folder_is_never_uploaded(
+    tmp_path: Path, fake: FakeBlogs, uploads: list[Path]
+) -> None:
+    secret = _outside(tmp_path)
+    folder = _write_post(tmp_path, content="![x](link.txt)")
+    try:
+        (folder / "link.txt").symlink_to(secret)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are not available here")
+
+    result = _upload(tmp_path)
+
+    assert result.exit_code == 1 and "outside the post folder" in result.output
+    assert uploads == [] and fake.calls == []
+
+
+def test_upload_checks_again_before_sending_anything(tmp_path: Path, fake: FakeBlogs, uploads: list[Path]) -> None:
+    """A caller that skips ``validate`` still cannot send a file from outside the folder."""
+    _outside(tmp_path)
+    folder = _write_post(tmp_path, content="![ok](ok.png) ![x](../../secret.txt)")
+    (folder / "ok.png").write_bytes(b"png")
+    source = load_post(folder)
+    source.errors.clear()
+
+    with pytest.raises(ValueError, match="outside the post folder"):
+        asyncio.run(blogs.upload_post(SimpleNamespace(blogs=fake, _client=None), source))  # type: ignore[arg-type]
+
+    assert uploads == [] and fake.calls == []
+
+
+def test_a_title_on_an_image_is_kept_and_the_path_is_rewritten(
+    tmp_path: Path, fake: FakeBlogs, uploads: list[Path]
+) -> None:
+    folder = _write_post(tmp_path, content='![chart](plot.png "Title") <img src="plot.png" alt="a">')
+    (folder / "plot.png").write_bytes(b"png")
+
+    assert _upload(tmp_path).exit_code == 0
+
+    content = fake.calls[0][1]["content"]
+    base = "${UNITYSVC_S3_BASE_URL}/key-plot.png"
+    assert content == f'![chart]({base} "Title") <img src="{base}" alt="a">'
+    assert uploads == [folder / "plot.png"]  # once, though referenced twice
+
+
+def test_a_fragment_on_a_link_is_not_part_of_the_file_name(
+    tmp_path: Path, fake: FakeBlogs, uploads: list[Path]
+) -> None:
+    folder = _write_post(tmp_path, content="[guide](guide.md#section) [q](<guide.md?v=1#a>)")
+    (folder / "guide.md").write_text("# Guide", encoding="utf-8")
+    assert load_post(folder).errors == []
+
+    assert _upload(tmp_path).exit_code == 0
+
+    base = "${UNITYSVC_S3_BASE_URL}/key-guide.md"
+    assert fake.calls[0][1]["content"] == f"[guide]({base}#section) [q](<{base}?v=1#a>)"
+
+
+def test_code_is_not_scanned_for_references(tmp_path: Path, fake: FakeBlogs, uploads: list[Path]) -> None:
+    folder = _write_post(tmp_path, content="`![a](nope.png)`\n```\n![a](nope.png)\n```\n![b](real.png)")
+    (folder / "real.png").write_bytes(b"png")
+
+    assert _upload(tmp_path).exit_code == 0
+
+    assert fake.calls[0][1]["content"].count("nope.png") == 2
+    assert [path.name for path in uploads] == ["real.png"]
 
 
 def test_the_client_calls_the_seller_blog_routes() -> None:

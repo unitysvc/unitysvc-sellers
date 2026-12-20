@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from .since import _git, merge_base
 
@@ -22,9 +24,13 @@ BLOGS_DIR = "blogs"
 _ALLOWED_KEYS = frozenset(("title", "slug", "excerpt", "tags", "banner"))
 _SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # ``![alt](path)``, ``[text](path)`` and ``<img src="path">``.
-_REFERENCE = re.compile(r"""!?\[[^\]]*\]\(\s*<?([^)\s>]+)|\bsrc=["']([^"']+)["']""")
-_FENCE = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
-_INLINE_CODE = re.compile(r"`[^`\n]*`")
+# The path of ``![alt](path "title")``, ``[text](<path>)`` and ``<img src="path">``, without what follows it,
+# so a title is never part of the path. The one parser for validation and for upload.
+_REFERENCE = re.compile(r"""(?P<lead>!?\[[^\]]*\]\(\s*<?|\bsrc=["'])(?P<ref>[^)\s>"']+)""")
+_CODE = re.compile(r"^(```|~~~).*?^\1|`[^`\n]*`", re.MULTILINE | re.DOTALL)
+# Not a file beside the post: a URL (any scheme), a protocol-relative or site-root link, an anchor, a placeholder.
+_NOT_A_FILE = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//|[#/$]")
+_WINDOWS_ABSOLUTE = re.compile(r"[a-zA-Z]:[\\/]")
 
 
 @dataclass
@@ -66,17 +72,62 @@ def changed_since(ref: str, sources: list[BlogPostSource], directory: Path) -> l
     return [s for s in sources if any(path.is_relative_to(s.folder.resolve()) for path in changed)]
 
 
-def _missing_references(content: str, folder: Path) -> list[str]:
-    prose = _INLINE_CODE.sub("", _FENCE.sub("", content))
-    missing = []
-    for match in _REFERENCE.finditer(prose):
-        ref = match.group(1) or match.group(2)
-        # URLs, placeholders, anchors and site links are not files beside the post.
-        if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:|[#/$]", ref):
-            continue
-        if not (folder / ref).exists():
-            missing.append(ref)
-    return missing
+def _map_references(content: str, change: Callable[[str], str | None]) -> str:
+    """``content`` with every reference outside code replaced by ``change(ref)`` (None keeps it)."""
+
+    def prose(chunk: str) -> str:
+        return _REFERENCE.sub(lambda m: m["lead"] + (change(m["ref"]) or m["ref"]), chunk)
+
+    out, last = [], 0
+    for code in _CODE.finditer(content):
+        out += [prose(content[last : code.start()]), code.group()]
+        last = code.end()
+    out.append(prose(content[last:]))
+    return "".join(out)
+
+
+def reference_suffix(ref: str) -> str:
+    """The fragment and query of a reference, which are not part of the file's name."""
+    return re.match(r"[^#?]*(.*)", ref, re.DOTALL)[1]  # type: ignore[index]
+
+
+def _resolve(folder: Path, ref: str) -> tuple[Path | None, str | None]:
+    """``(file, None)`` for a local asset, ``(None, None)`` for a link that is not a file, else ``(None, error)``.
+
+    Only files that stay inside ``folder`` once symlinks are followed are assets: nothing else is
+    ever read, let alone sent to storage that anyone can read.
+    """
+    if _WINDOWS_ABSOLUTE.match(ref):
+        return None, f"{CONTENT_FILE} references an absolute path: {ref}"
+    if _NOT_A_FILE.match(ref):
+        return None, None
+    path = (folder / unquote(ref[: len(ref) - len(reference_suffix(ref))])).resolve()
+    if not path.is_relative_to(folder.resolve()):
+        return None, f"{CONTENT_FILE} references a file outside the post folder: {ref}"
+    if not path.is_file():
+        return None, f"{CONTENT_FILE} references a missing file: {ref}"
+    return path, None
+
+
+def referenced_assets(folder: Path, content: str) -> tuple[dict[str, Path], list[str]]:
+    """The local files ``content`` references (by reference as written), and what is wrong with the rest."""
+    assets: dict[str, Path] = {}
+    errors: list[str] = []
+
+    def visit(ref: str) -> None:
+        path, error = _resolve(folder, ref)
+        if error and error not in errors:
+            errors.append(error)
+        if path:
+            assets[ref] = path
+
+    _map_references(content, lambda ref: visit(ref))  # type: ignore[func-returns-value]
+    return assets, errors
+
+
+def rewrite_references(content: str, urls: dict[str, str]) -> str:
+    """``content`` with each reference in ``urls`` replaced, leaving titles and everything else as written."""
+    return _map_references(content, urls.get)
 
 
 def _check_banner(folder: Path, declared: Any, errors: list[str]) -> Path | str | None:
@@ -144,8 +195,7 @@ def load_post(folder: Path) -> BlogPostSource:
             errors.append(f"{CONTENT_FILE} is empty")
         if len(source.content) > 200_000:
             errors.append(f"{CONTENT_FILE} is longer than 200000 characters")
-        for ref in _missing_references(source.content, folder):
-            errors.append(f"{CONTENT_FILE} references a missing file: {ref}")
+        errors.extend(referenced_assets(folder, source.content)[1])
 
     source.banner = _check_banner(folder, post.get("banner"), errors)
     return source

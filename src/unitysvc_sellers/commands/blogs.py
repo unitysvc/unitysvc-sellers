@@ -23,9 +23,17 @@ from rich.table import Table
 from rich.text import Text
 
 from ..aclient import AsyncClient
-from ..blog_folders import CONTENT_FILE, BlogPostSource, changed_since, find_post_folders, load_post
+from ..blog_folders import (
+    BlogPostSource,
+    changed_since,
+    find_post_folders,
+    load_post,
+    reference_suffix,
+    referenced_assets,
+    rewrite_references,
+)
 from ..since import SinceError
-from ..storage import _process_markdown, upload_file
+from ..storage import _upload_one
 from ._helpers import api_key_option, async_client, base_url_option, model_to_dict, run_async
 
 console = Console()
@@ -81,10 +89,17 @@ async def _find(client: AsyncClient, slug: str) -> dict[str, Any] | None:
 async def upload_post(client: AsyncClient, source: BlogPostSource, submit: bool = False) -> dict[str, Any]:
     """Create or update the draft for one folder, matched by slug.
 
-    Local figures and a local banner are uploaded first. Every authored field
+    Local figures and a local banner are uploaded first, and only files inside the post folder:
+    anything else a post references stops the upload before a byte is sent. Every authored field
     is sent, so removing an excerpt or tags removes them from the draft too.
     """
-    content = _process_markdown(client._client, source.folder / CONTENT_FILE).decode("utf-8")
+    assets, errors = referenced_assets(source.folder, source.content)
+    if errors:
+        raise ValueError("; ".join(errors))
+    keys = {path: _upload_one(client._client, path) for path in set(assets.values())}
+    content = rewrite_references(
+        source.content, {ref: f"{_PLACEHOLDER}{keys[path]}{reference_suffix(ref)}" for ref, path in assets.items()}
+    )
     body: dict[str, Any] = {
         "title": source.post["title"],
         "content": content,
@@ -92,7 +107,7 @@ async def upload_post(client: AsyncClient, source: BlogPostSource, submit: bool 
         "tags": source.post.get("tags"),
     }
     if isinstance(source.banner, Path):
-        body["banner"] = _PLACEHOLDER + upload_file(client._client, source.banner)
+        body["banner"] = _PLACEHOLDER + _upload_one(client._client, source.banner)
     elif source.banner:
         body["banner"] = source.banner
 
