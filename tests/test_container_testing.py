@@ -143,6 +143,15 @@ def test_secret_references_are_left_empty_and_reported(monkeypatch: pytest.Monke
     assert len(warnings) == 1 and "APP_ID" in warnings[0]
 
 
+def test_a_boolean_property_schema_takes_its_test_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = channel_with(
+        {"X": "{{ params.x }}"},
+        schema={"type": "object", "properties": {"x": True}},
+        testing_defaults={"x": "abc"},
+    )
+    assert run_and_capture_env(monkeypatch, spec)["X"] == "abc"
+
+
 def test_a_parameter_without_a_test_value_fails_before_docker(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[Any] = []
     monkeypatch.setattr(runner, "_docker", lambda *a, **kw: calls.append(a))

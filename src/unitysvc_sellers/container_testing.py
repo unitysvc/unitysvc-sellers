@@ -107,7 +107,10 @@ def _local_environment(
     params: dict[str, Any] = {}
     if channel.params:
         properties = channel.params.json_schema.get("properties") or {}
-        params = {name: spec["default"] for name, spec in properties.items() if "default" in spec}
+        # A property schema may be the boolean ``true`` or ``false`` (draft 7), which has no default.
+        params = {
+            name: spec["default"] for name, spec in properties.items() if isinstance(spec, dict) and "default" in spec
+        }
         params.update(channel.params.testing_defaults or {})
 
     def parameter(match: re.Match[str]) -> str:
