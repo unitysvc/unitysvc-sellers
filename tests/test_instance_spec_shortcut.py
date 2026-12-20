@@ -339,7 +339,7 @@ def test_run_tests_uses_the_offerings_single_spec(
     monkeypatch.setattr(
         runner_module,
         "test_container",
-        lambda source, channel, probes=None, environment=None: seen.append(source) or ["ok"],
+        lambda source, channel, probes=None, environment=None, warnings=None: seen.append(source) or ["ok"],
     )
     (row,) = runner_module.run_container_tests(tmp_path, None)
     assert row["result"]["success"], row["result"]
@@ -355,7 +355,7 @@ def test_run_tests_downloads_a_url_spec(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(
         runner_module,
         "test_container",
-        lambda source, channel, probes=None, environment=None: seen.append(source) or ["ok"],
+        lambda source, channel, probes=None, environment=None, warnings=None: seen.append(source) or ["ok"],
     )
     (row,) = runner_module.run_container_tests(tmp_path, None)
     assert row["result"]["success"], row["result"]

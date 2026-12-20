@@ -6,6 +6,7 @@ host environment, or platform credentials are mounted into seller containers.
 
 from __future__ import annotations
 
+import re
 import secrets
 import socket
 import subprocess
@@ -32,6 +33,9 @@ from .instance_spec_source import (
 from .utils import find_files_by_pattern, service_name_matches
 
 INSTANCE_KEY_REFERENCE = "${UNITYSVC_INSTANCE_API_KEY}"
+_PARAM_RE = re.compile(r"\{\{\s*params\.([A-Za-z_]\w*)\s*\}\}")
+_APIKEY_RE = re.compile(r"\{\{\s*enrollment\.apikey\s*\}\}")
+_SECRET_RE = re.compile(r"\$\{\s*((?:customer_)?secrets\.\w+)\s*(?:\?\?\s*(.*?))?\s*\}")
 
 
 def _docker(*args: str, timeout: float = 120, check: bool = True) -> str:
@@ -87,27 +91,79 @@ def _local_resources(source: str, channel: ContainerChannel) -> dict[str, Resour
     return {name: ResourceSet(limits=dict(_LOCAL_LIMITS)) for name in names}
 
 
+def _local_environment(
+    channel: ContainerChannel,
+    overlay: dict[str, dict[str, str]] | None,
+    app_key: str,
+    warnings: list[str],
+) -> dict[str, dict[str, str]]:
+    """The variables a local run gives each service: the channel's ``environment``, the overlay winning.
+
+    What the platform fills per enrollment is filled with test values: a parameter from
+    ``params.testing_defaults`` (else its schema ``default``), and the enrollment's API key with the local
+    instance key, which no real service accepts. A secret is never looked up, so no real credential reaches
+    the image: the reference takes its ``??`` default, or is left empty with a warning.
+    """
+    params: dict[str, Any] = {}
+    if channel.params:
+        properties = channel.params.json_schema.get("properties") or {}
+        # A property schema may be the boolean ``true`` or ``false`` (draft 7), which has no default.
+        params = {
+            name: spec["default"] for name, spec in properties.items() if isinstance(spec, dict) and "default" in spec
+        }
+        params.update(channel.params.testing_defaults or {})
+
+    def parameter(match: re.Match[str]) -> str:
+        name = match[1]
+        if name not in params:
+            raise ValueError(f"params.{name} has no test value: add it to params.testing_defaults")
+        value = params[name]
+        return str(value).lower() if isinstance(value, bool) else str(value)
+
+    merged: dict[str, dict[str, str]] = {}
+    for layer in (channel.environment or {}, overlay or {}):
+        for service, values in layer.items():
+            merged.setdefault(service, {}).update(values)
+
+    for service, values in merged.items():
+        for name, value in values.items():
+
+            def secret(match: re.Match[str], where: str = f"{service}.{name}") -> str:
+                if match[2] is not None:
+                    return match[2]
+                warnings.append(f"{where}: {match[1]} is not looked up in a local test, so it is left empty")
+                return ""
+
+            value = _PARAM_RE.sub(parameter, str(value))
+            value = _APIKEY_RE.sub(lambda _: app_key, value)
+            values[name] = _SECRET_RE.sub(secret, value)
+    return merged
+
+
 def test_container(
     source: str,
     channel: ContainerChannel,
     probes: ProbesV1 | None = None,
     environment: dict[str, dict[str, str]] | None = None,
+    warnings: list[str] | None = None,
 ) -> list[str]:
     """Pull, start, wait for health, probe entries, then remove every resource.
 
     Local Docker checks the same normalized services and health commands as
-    compute. ``environment`` is the Document's ``meta.environment`` overlay, merged by
-    core at compile time. It does not claim to reproduce Kubernetes/gVisor or disk quotas.
+    compute. ``environment`` is the Document's ``meta.environment`` overlay, laid over
+    the channel's own (see :func:`_local_environment`); what could not be filled is appended to
+    ``warnings``. It does not claim to reproduce Kubernetes/gVisor or disk quotas.
     """
     report = validate_instance_spec(source, channel=channel_with_environment(channel, environment))
     if not report.ok:
         raise ValueError("; ".join(str(issue) for issue in report.errors))
-    compiled = compile_instance_spec(source, _local_resources(source, channel), environment=environment)
+    app_key = secrets.token_urlsafe(32)
+    local = _local_environment(channel, environment, app_key, [] if warnings is None else warnings)
+    compiled = compile_instance_spec(source, _local_resources(source, channel), environment=local or None)
     entries = {entry.name: entry for entry in channel.entries or []}
     if any(probe.entry not in entries for probe in (probes.probes if probes else [])):
         raise ValueError("A connectivity probe names an entry missing from this channel")
     network = "usvc-test-" + secrets.token_hex(6)
-    app_key = secrets.token_urlsafe(32)
     containers: dict[str, str] = {}
     volumes: list[str] = []
     messages: list[str] = []
@@ -271,6 +327,7 @@ def run_container_tests(data_dir: Path, name: str | None) -> list[dict[str, Any]
                     channel,
                     ProbesV1(probes=probes) if probes else None,
                     environment=instance_spec_environment(spec),
+                    warnings=notes,
                 )
                 outcome.update(success=True, exit_code=0, stdout="\n".join(messages))
             except Exception as exc:
