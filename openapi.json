@@ -8851,7 +8851,13 @@
               }
             ],
             "title": "Account Id",
-            "description": "The account that submitted the post; null for an admin post"
+            "description": "The account that submitted the post; null for an admin post. Public routes show it only to staff and that account."
+          },
+          "from_account": {
+            "type": "boolean",
+            "title": "From Account",
+            "description": "An account submitted the post, so it is shown without raw HTML",
+            "default": false
           },
           "has_revision": {
             "type": "boolean",

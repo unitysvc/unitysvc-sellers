@@ -32,7 +32,10 @@ class BlogPostPublic:
     created_at: datetime.datetime
     excerpt: None | str | Unset = UNSET
     account_id: None | Unset | UUID = UNSET
-    """ The account that submitted the post; null for an admin post """
+    """ The account that submitted the post; null for an admin post. Public routes show it only to staff and that
+    account. """
+    from_account: bool | Unset = False
+    """ An account submitted the post, so it is shown without raw HTML """
     has_revision: bool | Unset = False
     """ Changes are saved that are not live yet. Publishing the post applies them; read it with preview=true to see
     them. """
@@ -74,6 +77,8 @@ class BlogPostPublic:
             account_id = str(self.account_id)
         else:
             account_id = self.account_id
+
+        from_account = self.from_account
 
         has_revision = self.has_revision
 
@@ -146,6 +151,8 @@ class BlogPostPublic:
             field_dict["excerpt"] = excerpt
         if account_id is not UNSET:
             field_dict["account_id"] = account_id
+        if from_account is not UNSET:
+            field_dict["from_account"] = from_account
         if has_revision is not UNSET:
             field_dict["has_revision"] = has_revision
         if revision_status is not UNSET:
@@ -207,6 +214,8 @@ class BlogPostPublic:
             return cast(None | Unset | UUID, data)
 
         account_id = _parse_account_id(d.pop("account_id", UNSET))
+
+        from_account = d.pop("from_account", UNSET)
 
         has_revision = d.pop("has_revision", UNSET)
 
@@ -322,6 +331,7 @@ class BlogPostPublic:
             created_at=created_at,
             excerpt=excerpt,
             account_id=account_id,
+            from_account=from_account,
             has_revision=has_revision,
             revision_status=revision_status,
             cover_image_url=cover_image_url,
