@@ -50,6 +50,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from jinja2 import TemplateSyntaxError
+from unitysvc_core.parameter_usage import referenced_param_names
+
 from .exceptions import APIError, SellerSDKError
 from .params_render import (
     discover_system_param_files,
@@ -328,6 +331,16 @@ def _upload_file_deduped(client: Any, full_path: Path) -> str:
     return object_key
 
 
+def _reads_params(template: Path) -> bool:
+    """Whether a document template reads an enrollment parameter, or may."""
+    try:
+        source = template.read_text(encoding="utf-8")
+        # None means the names cannot be known without rendering (``params[name]``).
+        return referenced_param_names(source) != set()
+    except (UnicodeDecodeError, TemplateSyntaxError):
+        return False
+
+
 def _resolve_file_references(
     data: dict[str, Any],
     base_path: Path,
@@ -423,7 +436,7 @@ def _resolve_file_references(
                 "connectivity_test",
             )
 
-            if is_backend_rendered and is_template and client is not None:
+            if is_backend_rendered and is_template and client is not None and not _reads_params(full_path):
                 # Still the RAW template -- the backend renders it at
                 # consumption time (unitysvc/unitysvc#877 / #878). It just
                 # travels by content-addressed S3 key instead of inline, so
@@ -441,7 +454,10 @@ def _resolve_file_references(
                 # the document as a renderable template.
                 result[key] = full_path.name if Path(value).is_absolute() else value
             elif is_backend_rendered and is_template:
-                # No client (dryrun / offline): inline as before.
+                # No client (dryrun / offline), or a template that reads
+                # enrollment parameters: ingest checks that each required one is
+                # read by a channel or by document content, and it does not fetch
+                # a template sent by key. Either way the stored Document is the same.
                 try:
                     content = full_path.read_text(encoding="utf-8")
                 except Exception as exc:
@@ -462,7 +478,13 @@ def _resolve_file_references(
                         interface=current_interface,
                     )
                 except Exception as exc:
-                    raise ValueError(f"Failed to load/render file content from '{value}': {exc}") from exc
+                    hint = ""
+                    if str(exc).startswith(("'params' is undefined", "'enrollment' is undefined")):
+                        hint = (
+                            ". A document that is not a code example or connectivity test is rendered "
+                            "at upload, before any customer enrolls, so it cannot use params or enrollment"
+                        )
+                    raise ValueError(f"Failed to load/render file content from '{value}': {exc}{hint}") from exc
 
                 result["file_content"] = content
                 if Path(value).is_absolute():

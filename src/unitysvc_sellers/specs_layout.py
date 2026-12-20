@@ -36,6 +36,7 @@ from typing import Any
 import typer
 import unitysvc_core
 from rich.console import Console
+from unitysvc_core.parameter_usage import validate_required_parameter_usage
 from unitysvc_core.validator import DataValidator
 
 from .instance_spec_source import check_remote_instance_spec
@@ -46,6 +47,8 @@ from .platform_services import (
     validate_platform_service_folder,
 )
 from .price_headline import check_channel_price_headline
+from .storage import ContentHasher
+from .upload import _build_service_payload
 from .utils import PLATFORM_SERVICES_DIRNAME, is_hidden_path
 
 app = typer.Typer(help="Local operations on the flat specs/ layout")
@@ -185,7 +188,25 @@ def validate_service_folder(validator: DataValidator, root: Path, folder: Path) 
         elif "schema" in data:
             errors.append(f"{service_file.relative_to(root)}: remove the 'schema' field")
 
+    # Last, and only for an otherwise valid folder, so nothing is reported twice.
+    if not errors and "listing" in kind_files:
+        errors.extend(f"{kind_files['listing'].relative_to(root)}: {e}" for e in _upload_errors(kind_files["listing"]))
+
     return errors
+
+
+def _upload_errors(listing_file: Path) -> list[str]:
+    """What upload or the server would reject in the documents upload builds.
+
+    The checks above read templates as written. Upload renders the ones that are
+    not scripts, and the server reads what was sent, so both are repeated on it.
+    Nothing is uploaded: the hasher stands in for the client.
+    """
+    try:
+        _, offering, listing, _ = _build_service_payload(listing_file, client=ContentHasher())
+    except Exception as exc:  # noqa: BLE001 — surface, don't crash the run
+        return [str(exc)]
+    return validate_required_parameter_usage(listing, offering)
 
 
 @app.command()
