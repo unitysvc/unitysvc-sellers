@@ -14,8 +14,7 @@ T = TypeVar("T", bound="RoomConnectorCreate")
 @_attrs_define
 class RoomConnectorCreate:
     name: str
-    """ Unique within this membership: lowercase letters, digits and hyphens; it names the connector and routes
-    email replies """
+    """ What the room calls this speaker: free text, which another speaker may share """
     notify: None | str | Unset = UNSET
     """ A service, such as notify (your Me notify service), labs/msg-to-discord or e/<code>; null = off """
     email: None | str | Unset = UNSET

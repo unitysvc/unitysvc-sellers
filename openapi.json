@@ -5,6 +5,516 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/blog": {
+      "get": {
+        "tags": [
+          "seller-blog"
+        ],
+        "summary": "List Posts",
+        "description": "List your account's blog posts.",
+        "operationId": "seller-blog-list_posts",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BlogStatusEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by status",
+              "title": "Status"
+            },
+            "description": "Filter by status"
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by exact slug",
+              "title": "Slug"
+            },
+            "description": "Filter by exact slug"
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlogPostsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "seller-blog"
+        ],
+        "summary": "Create Post",
+        "description": "Create a draft. Preview it, then submit it for staff to publish.\n\nThe author shown is your account's name.",
+        "operationId": "seller-blog-create_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountBlogPostCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlogPostPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blog/{post_id}": {
+      "get": {
+        "tags": [
+          "seller-blog"
+        ],
+        "summary": "Get Post",
+        "description": "Get one of your posts by ID or 8+ character prefix.",
+        "operationId": "seller-blog-get_post",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Show the pending revision",
+              "default": false,
+              "title": "Preview"
+            },
+            "description": "Show the pending revision"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlogPostPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "seller-blog"
+        ],
+        "summary": "Update Post",
+        "description": "Change your draft, or draft a revision of your published post.\n\nA change takes a submitted post or revision back to draft: submit it\nagain. Readers see a revision only once staff publish it.",
+        "operationId": "seller-blog-update_post",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountBlogPostUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlogPostPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "seller-blog"
+        ],
+        "summary": "Delete Post",
+        "description": "Delete one of your drafts.",
+        "operationId": "seller-blog-delete_post",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blog/{post_id}/submit": {
+      "post": {
+        "tags": [
+          "seller-blog"
+        ],
+        "summary": "Submit Post",
+        "description": "Submit your draft, or draft revision, for staff to publish.",
+        "operationId": "seller-blog-submit_post",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlogPostPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/documents/{document_id}": {
       "get": {
         "tags": [
@@ -3280,7 +3790,7 @@
           "seller-rooms"
         ],
         "summary": "Update Room Connector",
-        "description": "Change one connector's notify, email or inbound service (``post``,\nnull to clear); other connectors are kept.",
+        "description": "Change one connector's notify, email or inbound service (``post``,\nnull to clear); other connectors are kept. ``{name}`` is the\nconnector's id (its exact name still works). A member who is not an\neditor may turn their own connector's notify and email on or off.",
         "operationId": "seller-rooms-update_room_connector",
         "parameters": [
           {
@@ -8155,6 +8665,337 @@
         ],
         "title": "AccessMethodEnum"
       },
+      "AccountBlogPostCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 5,
+            "title": "Title"
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Slug",
+            "description": "Lowercase letters, digits and hyphens. Cannot be changed later."
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Content",
+            "description": "Markdown. Raw HTML is not shown."
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "banner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banner",
+            "description": "Cover image: an http(s) URL, or the ${UNITYSVC_S3_BASE_URL}/<key> placeholder of an uploaded file."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "slug",
+          "content"
+        ],
+        "title": "AccountBlogPostCreate",
+        "description": "A post an account submits. It is always created as a draft, under the\naccount's own name; only staff publish it or a later revision of it."
+      },
+      "AccountBlogPostUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "banner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banner"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AccountBlogPostUpdate",
+        "description": "Changes an account makes to its own draft. Omitted fields are kept."
+      },
+      "BlogPostPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "author_name": {
+            "type": "string",
+            "title": "Author Name"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id",
+            "description": "The account that submitted the post; null for an admin post"
+          },
+          "has_revision": {
+            "type": "boolean",
+            "title": "Has Revision",
+            "description": "Changes are saved that are not live yet. Publishing the post applies them; read it with preview=true to see them.",
+            "default": false
+          },
+          "revision_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlogStatusEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "draft or pending (submitted) while there is a revision"
+          },
+          "cover_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image Url"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BlogStatusEnum"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "slug",
+          "author_name",
+          "status",
+          "created_at"
+        ],
+        "title": "BlogPostPublic",
+        "description": "Public BlogPost model for API responses."
+      },
+      "BlogPostsPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BlogPostPublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "BlogPostsPublic",
+        "description": "List of BlogPosts for API responses."
+      },
+      "BlogStatusEnum": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "pending",
+          "published",
+          "archived"
+        ],
+        "title": "BlogStatusEnum",
+        "description": "Publication status of a blog post."
+      },
       "Body_seller-upload_file": {
         "properties": {
           "file": {
@@ -10012,10 +10853,10 @@
         "properties": {
           "name": {
             "type": "string",
-            "maxLength": 32,
+            "maxLength": 64,
             "minLength": 1,
             "title": "Name",
-            "description": "Unique within this membership: lowercase letters, digits and hyphens; it names the connector and routes email replies"
+            "description": "What the room calls this speaker: free text, which another speaker may share"
           },
           "notify": {
             "anyOf": [
@@ -10131,6 +10972,54 @@
             "type": "string",
             "title": "Name"
           },
+          "member_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Name",
+            "description": "Whose connector this is, for one that names a member of the account: its notify and email mean theirs (unitysvc#3233); null for one the account shares"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id",
+            "description": "That member; null for a shared connector, and for a member who has left"
+          },
+          "unreachable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unreachable",
+            "description": "Why a member's connector sends nowhere now; null when it does"
+          },
+          "can_change": {
+            "type": "boolean",
+            "title": "Can Change",
+            "description": "Whether the caller may change it: an editor any, anybody else their own (its notify and email, on or off)",
+            "default": false
+          },
+          "can_remove": {
+            "type": "boolean",
+            "title": "Can Remove",
+            "default": false
+          },
           "notify": {
             "anyOf": [
               {
@@ -10198,6 +11087,14 @@
           "can_edit": {
             "type": "boolean",
             "title": "Can Edit"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/RoomTeamMember"
+            },
+            "type": "array",
+            "title": "Members",
+            "description": "The account's members, to watch for; empty for an API key"
           }
         },
         "type": "object",
@@ -10206,7 +11103,7 @@
           "can_edit"
         ],
         "title": "RoomDelivery",
-        "description": "How the room reaches the calling account: its connectors, oldest\nfirst, each with a service or null (off) for each channel. A new member\nstarts with one connector, ``main``, holding its account's room defaults\n(``room-{notify,email}-as-{host,guest}``). A post that names no connector\ncame in through none: it goes out through every connector."
+        "description": "How the room reaches the calling account: its connectors, shared ones\nfirst, each with a service or null (off) for each channel. A post that names no connector came in through\nnone: it goes out through every connector."
       },
       "RoomEmailInvitation": {
         "properties": {
@@ -11775,6 +12672,43 @@
         ],
         "title": "RoomSummary",
         "description": "A room the account is in, and the account's place in it."
+      },
+      "RoomTeamMember": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "me": {
+            "type": "boolean",
+            "title": "Me"
+          },
+          "connector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector",
+            "description": "Their connector's name; null when not watching"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "me"
+        ],
+        "title": "RoomTeamMember",
+        "description": "A member of the calling account, and whether they watch the room."
       },
       "RoomUnread": {
         "properties": {

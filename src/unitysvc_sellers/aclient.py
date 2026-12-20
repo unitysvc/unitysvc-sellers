@@ -37,6 +37,7 @@ from ._http import araise_on_non_json_error
 from .client import DEFAULT_SELLER_API_URL, ENV_SELLER_API_KEY, ENV_SELLER_API_URL
 
 if TYPE_CHECKING:
+    from .ablogs import AsyncBlogs
     from .adocuments import AsyncDocuments
     from .aenrollments import AsyncEnrollments
     from .agroups import AsyncGroups
@@ -99,6 +100,7 @@ class AsyncClient:
         self._templates: AsyncTemplates | None = None
         self._secrets: AsyncSecrets | None = None
         self._rooms: AsyncRooms | None = None
+        self._blogs: AsyncBlogs | None = None
 
     # ------------------------------------------------------------------
     # Construction helpers
@@ -172,6 +174,15 @@ class AsyncClient:
 
             self._templates = AsyncTemplates(self._client)
         return self._templates
+
+    @property
+    def blogs(self) -> AsyncBlogs:
+        """Blog posts your account drafts and submits."""
+        if self._blogs is None:
+            from .ablogs import AsyncBlogs
+
+            self._blogs = AsyncBlogs(self._client)
+        return self._blogs
 
     @property
     def rooms(self) -> AsyncRooms:

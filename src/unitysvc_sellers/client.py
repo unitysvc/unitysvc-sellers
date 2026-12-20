@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
     from pathlib import Path
 
+    from .blogs import Blogs
     from .documents import Documents
     from .enrollments import Enrollments
     from .groups import Groups
@@ -130,6 +131,7 @@ class Client:
         self._templates: Templates | None = None
         self._secrets: Secrets | None = None
         self._rooms: Rooms | None = None
+        self._blogs: Blogs | None = None
 
     # ------------------------------------------------------------------
     # Construction helpers
@@ -208,6 +210,15 @@ class Client:
 
             self._templates = Templates(self._client)
         return self._templates
+
+    @property
+    def blogs(self) -> Blogs:
+        """Blog posts your account drafts and submits."""
+        if self._blogs is None:
+            from .blogs import Blogs
+
+            self._blogs = Blogs(self._client)
+        return self._blogs
 
     @property
     def rooms(self) -> Rooms:

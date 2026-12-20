@@ -2,7 +2,6 @@
 <!-- Regenerate: ./scripts/generate_cli_reference.sh -->
 
 # CLI Reference
-
 # `usvc seller`
 
 UnitySVC seller CLI — local catalog tools and remote API operations.
@@ -29,6 +28,7 @@ $ usvc seller [OPTIONS] COMMAND [ARGS]...
 * `promotions`: Remote promotion operations (list, show,...
 * `groups`: Remote service group operations (list,...
 * `rooms`: Rooms: list, read, post, settings,...
+* `blogs`: Blog posts: draft them, submit them, and...
 * `secrets`: Remote secret operations (list, show, set,...
 * `templates`: Browse the system service-template catalog...
 
@@ -1610,6 +1610,151 @@ $ usvc seller rooms chat [OPTIONS] [room]
 * `--enrollment <str>`: Open this enrollment&#x27;s room.
 * `--service <str>`: Open this service&#x27;s room.
 * `--join <str>`: Redeem an invitation code, then open its room.
+* `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
+* `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
+* `--help`: Show this message and exit.
+
+## `usvc seller blogs`
+
+Blog posts: draft them, submit them, and UnitySVC staff publish them.
+
+**Usage**:
+
+```console
+$ usvc seller blogs [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `validate`: Check blog post folders offline; no API...
+* `upload`: Create or update drafts from blog post...
+* `submit`: Submit a draft, or a draft revision, for...
+* `list`: List your blog posts.
+* `show`: Show one post with its content.
+* `delete`: Delete a post that has not been published.
+
+### `usvc seller blogs validate`
+
+Check blog post folders offline; no API key needed.
+
+**Usage**:
+
+```console
+$ usvc seller blogs validate [OPTIONS]
+```
+
+**Options**:
+
+* `-d, --data-path <path>`: A post folder, or a directory holding blogs/&lt;slug&gt;/.
+* `--help`: Show this message and exit.
+
+### `usvc seller blogs upload`
+
+Create or update drafts from blog post folders, matched by slug.
+
+Uploading never publishes. A new post is a draft, and changes to a
+published post are a draft revision that readers do not see. Preview it,
+submit it, and UnitySVC staff publish or reject it.
+
+**Usage**:
+
+```console
+$ usvc seller blogs upload [OPTIONS]
+```
+
+**Options**:
+
+* `-d, --data-path <path>`: A post folder, or a directory holding blogs/&lt;slug&gt;/.
+* `--submit`: Also submit what was uploaded for publishing.
+* `--dryrun`: Check the folders without uploading.
+* `--since <str>`: Upload only posts changed since the current branch left REF, e.g. origin/main.
+* `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
+* `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
+* `--help`: Show this message and exit.
+
+### `usvc seller blogs submit`
+
+Submit a draft, or a draft revision, for UnitySVC staff to publish.
+
+**Usage**:
+
+```console
+$ usvc seller blogs submit [OPTIONS] {slug}
+```
+
+**Arguments**:
+
+* `slug <str>`: The post&#x27;s slug.  [required]
+
+**Options**:
+
+* `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
+* `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
+* `--help`: Show this message and exit.
+
+### `usvc seller blogs list`
+
+List your blog posts.
+
+**Usage**:
+
+```console
+$ usvc seller blogs list [OPTIONS]
+```
+
+**Options**:
+
+* `-s, --status <str>`: draft, pending, published or archived.
+* `--skip <int>`: [default: 0]
+* `--limit <int>`: At most 100.  [default: 20]
+* `-f, --format <str>`: Output format: table | json.  [default: table]
+* `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
+* `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
+* `--help`: Show this message and exit.
+
+### `usvc seller blogs show`
+
+Show one post with its content.
+
+**Usage**:
+
+```console
+$ usvc seller blogs show [OPTIONS] {slug}
+```
+
+**Arguments**:
+
+* `slug <str>`: The post&#x27;s slug.  [required]
+
+**Options**:
+
+* `--published`: Show the live version, not the unpublished revision.
+* `-f, --format <str>`: Output format: text | json.  [default: text]
+* `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
+* `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
+* `--help`: Show this message and exit.
+
+### `usvc seller blogs delete`
+
+Delete a post that has not been published.
+
+**Usage**:
+
+```console
+$ usvc seller blogs delete [OPTIONS] {slug}
+```
+
+**Arguments**:
+
+* `slug <str>`: The post&#x27;s slug.  [required]
+
+**Options**:
+
+* `-y, --yes`: Do not ask for confirmation.
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
 * `--help`: Show this message and exit.
