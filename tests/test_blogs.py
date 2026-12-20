@@ -368,6 +368,60 @@ def test_a_missing_target_is_reported_wherever_the_link_is_written(tmp_path: Pat
     assert len(errors) == 1 and "references a missing file" in errors[0], errors
 
 
+def test_a_definition_that_ends_the_file_without_a_newline(
+    tmp_path: Path, fake: FakeBlogs, uploads: list[Path]
+) -> None:
+    """mistune 3.0 reads such a destination only in block mode."""
+    content = "![chart][figure]\n\n[figure]: plot.png"
+    folder = _write_post(tmp_path, content=content)
+    assert any("missing file: plot.png" in error for error in load_post(folder).errors)
+    (folder / "plot.png").write_bytes(b"png")
+    assert load_post(folder).errors == []
+
+    assert _upload(tmp_path).exit_code == 0
+
+    assert fake.calls[0][1]["content"] == "![chart][figure]\n\n[figure]: ${UNITYSVC_S3_BASE_URL}/key-plot.png"
+
+
+CODE_EXAMPLES = {
+    "indented": "    ![example](plot.png)",
+    "fence-indented-2": "  ```md\n  ![example](plot.png)\n  ```",
+    "fence": "```md\n![example](plot.png)\n```",
+    "tilde-fence": "~~~\n![example](plot.png)\n~~~",
+    "in-list": "- step\n\n  ```md\n  ![example](plot.png)\n  ```",
+    "in-quote": "> ```md\n> ![example](plot.png)\n> ```",
+    "inline": "`![example](plot.png)`",
+    "html": '    <img src="plot.png">',
+}
+
+
+@pytest.mark.parametrize("example", CODE_EXAMPLES.values(), ids=CODE_EXAMPLES.keys())
+def test_a_code_example_is_not_a_reference(tmp_path: Path, fake: FakeBlogs, uploads: list[Path], example: str) -> None:
+    content = f"Intro.\n\n{example}\n\nOutro.\n"
+    folder = _write_post(tmp_path, content=content)
+
+    assert load_post(folder).errors == []  # plot.png is missing, and need not exist
+    (folder / "plot.png").write_bytes(b"png")
+    assert _upload(tmp_path).exit_code == 0
+
+    assert uploads == []
+    assert fake.calls[0][1]["content"] == content
+
+
+def test_a_real_reference_beside_a_code_example_of_it_is_still_uploaded(
+    tmp_path: Path, fake: FakeBlogs, uploads: list[Path]
+) -> None:
+    folder = _write_post(tmp_path, content="    ![example](plot.png)\n\ntext\n\n![real](plot.png)\n")
+    (folder / "plot.png").write_bytes(b"png")
+
+    assert _upload(tmp_path).exit_code == 0
+
+    assert fake.calls[0][1]["content"] == (
+        "    ![example](plot.png)\n\ntext\n\n![real](${UNITYSVC_S3_BASE_URL}/key-plot.png)\n"
+    )
+    assert uploads == [folder / "plot.png"]
+
+
 def test_a_footnote_is_not_a_reference_definition(tmp_path: Path) -> None:
     content = "A claim.[^1]\n\n[^1]: nothing.png is not a file\n"
 

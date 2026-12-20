@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+import mistune
 from mistune.helpers import parse_link_href
 
 from .since import _git, merge_base
@@ -25,14 +26,15 @@ BLOGS_DIR = "blogs"
 
 _ALLOWED_KEYS = frozenset(("title", "slug", "excerpt", "tags", "banner"))
 _SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
-# Where a Markdown destination can start, read with Markdown's own rules (angle brackets, balanced parentheses,
-# escapes) by mistune and never with a pattern of ours: after ``](`` of an inline link or image, after the label of a
-# reference definition, and in the ``src`` of an ``<img>``. Code is masked first, so nothing in it is a reference.
+# Where a Markdown destination can start: after ``](`` of an inline link or image, after the label of a reference
+# definition, and in the ``src`` of an ``<img>``. Each is read with mistune's own href parser, never a pattern of ours
+# (angle brackets, balanced parentheses, escapes). Whether it is a reference at all is mistune's call too: see
+# `_live_markers`.
 _LINK_OPEN = re.compile(r"\]\(")
 _DEFINITION = re.compile(r"^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*\n?[ \t]*", re.MULTILINE)
 _HTML_SRC = re.compile(r"""\bsrc=["']""")
-_CODE = re.compile(r"^(```|~~~).*?^\1|`[^`\n]*`", re.MULTILINE | re.DOTALL)
 _ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
+_MARKER = re.compile(r"usvcref(\d+)x")
 # Not a file beside the post: a URL (any scheme), a protocol-relative or site-root link, an anchor, a placeholder.
 _NOT_A_FILE = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//|[#/$]")
 _WINDOWS_ABSOLUTE = re.compile(r"[a-zA-Z]:[\\/]")
@@ -77,31 +79,68 @@ def changed_since(ref: str, sources: list[BlogPostSource], directory: Path) -> l
     return [s for s in sources if any(path.is_relative_to(s.folder.resolve()) for path in changed)]
 
 
+def _live_markers(tagged: str) -> set[int]:
+    """The markers that sit in a link, an image or raw HTML once mistune has read ``tagged``, and not in code.
+
+    Code of every kind (indented, fenced at any indent, in a list or a quote, inline) keeps its text as a
+    code token, so what is written inside it is never a reference.
+    """
+    live: set[int] = set()
+
+    def walk(tokens: list[dict[str, Any]]) -> None:
+        for token in tokens:
+            kind = token.get("type")
+            if kind in ("link", "image"):
+                text = str((token.get("attrs") or {}).get("url", ""))
+            elif kind in ("inline_html", "block_html"):
+                text = str(token.get("raw", ""))
+            else:
+                text = ""
+            live.update(int(number) for number in _MARKER.findall(text))
+            children = token.get("children")
+            if isinstance(children, list):
+                walk(children)
+
+    walk(mistune.create_markdown(renderer=None)(tagged))  # type: ignore[arg-type]
+    return live
+
+
 def _destinations(content: str) -> list[tuple[int, int, str]]:
     """Where each reference sits in ``content``: ``(start, end, path)``, ``path`` unescaped, the span as written."""
-    masked = _CODE.sub(lambda m: re.sub(r"[^\n]", "\0", m.group()), content)
     found: list[tuple[int, int, str]] = []
 
-    def destination(pos: int) -> None:
+    def destination(pos: int, block: bool = False) -> None:
         while pos < len(content) and content[pos] in " \t\n":
             pos += 1
-        href, end = parse_link_href(content, pos)
+        href, end = parse_link_href(content, pos, block=block)
         if not href or end is None:
             return
         start = pos + 1 if content[pos] == "<" else pos
         stop = end - 1 if content[pos] == "<" else end
         found.append((start, stop, _ESCAPE.sub(r"\1", href)))
 
-    for opening in _LINK_OPEN.finditer(masked):
+    for opening in _LINK_OPEN.finditer(content):
         destination(opening.end())
-    for definition in _DEFINITION.finditer(masked):
-        destination(definition.end())
-    for attribute in _HTML_SRC.finditer(masked):
-        quote = masked[attribute.end() - 1]
-        stop = masked.find(quote, attribute.end())
+    for definition in _DEFINITION.finditer(content):
+        destination(definition.end(), block=True)  # inline mode misses one that ends the file (mistune 3.0)
+    for attribute in _HTML_SRC.finditer(content):
+        stop = content.find(content[attribute.end() - 1], attribute.end())
         if stop > attribute.end():
-            found.append((attribute.end(), stop, masked[attribute.end() : stop]))
-    return sorted(found)
+            found.append((attribute.end(), stop, content[attribute.end() : stop]))
+
+    candidates: list[tuple[int, int, str]] = []
+    for span in sorted(found):
+        if not candidates or span[0] >= candidates[-1][1]:
+            candidates.append(span)
+    if not candidates:
+        return []
+    pieces, last = [], 0
+    for number, (start, end, _) in enumerate(candidates):
+        pieces += [content[last:start], f"usvcref{number}x"]
+        last = end
+    pieces.append(content[last:])
+    live = _live_markers("".join(pieces))
+    return [span for number, span in enumerate(candidates) if number in live]
 
 
 def _map_references(content: str, change: Callable[[str], str | None]) -> str:
