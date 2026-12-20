@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from mistune.helpers import parse_link_href
+
 from .since import _git, merge_base
 
 POST_FILE = "post.json"
@@ -23,11 +25,14 @@ BLOGS_DIR = "blogs"
 
 _ALLOWED_KEYS = frozenset(("title", "slug", "excerpt", "tags", "banner"))
 _SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
-# ``![alt](path)``, ``[text](path)`` and ``<img src="path">``.
-# The path of ``![alt](path "title")``, ``[text](<path>)`` and ``<img src="path">``, without what follows it,
-# so a title is never part of the path. The one parser for validation and for upload.
-_REFERENCE = re.compile(r"""(?P<lead>!?\[[^\]]*\]\(\s*<?|\bsrc=["'])(?P<ref>[^)\s>"']+)""")
+# Where a Markdown destination can start, read with Markdown's own rules (angle brackets, balanced parentheses,
+# escapes) by mistune and never with a pattern of ours: after ``](`` of an inline link or image, after the label of a
+# reference definition, and in the ``src`` of an ``<img>``. Code is masked first, so nothing in it is a reference.
+_LINK_OPEN = re.compile(r"\]\(")
+_DEFINITION = re.compile(r"^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*\n?[ \t]*", re.MULTILINE)
+_HTML_SRC = re.compile(r"""\bsrc=["']""")
 _CODE = re.compile(r"^(```|~~~).*?^\1|`[^`\n]*`", re.MULTILINE | re.DOTALL)
+_ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 # Not a file beside the post: a URL (any scheme), a protocol-relative or site-root link, an anchor, a placeholder.
 _NOT_A_FILE = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//|[#/$]")
 _WINDOWS_ABSOLUTE = re.compile(r"[a-zA-Z]:[\\/]")
@@ -72,18 +77,51 @@ def changed_since(ref: str, sources: list[BlogPostSource], directory: Path) -> l
     return [s for s in sources if any(path.is_relative_to(s.folder.resolve()) for path in changed)]
 
 
+def _destinations(content: str) -> list[tuple[int, int, str]]:
+    """Where each reference sits in ``content``: ``(start, end, path)``, ``path`` unescaped, the span as written."""
+    masked = _CODE.sub(lambda m: re.sub(r"[^\n]", "\0", m.group()), content)
+    found: list[tuple[int, int, str]] = []
+
+    def destination(pos: int) -> None:
+        while pos < len(content) and content[pos] in " \t\n":
+            pos += 1
+        href, end = parse_link_href(content, pos)
+        if not href or end is None:
+            return
+        start = pos + 1 if content[pos] == "<" else pos
+        stop = end - 1 if content[pos] == "<" else end
+        found.append((start, stop, _ESCAPE.sub(r"\1", href)))
+
+    for opening in _LINK_OPEN.finditer(masked):
+        destination(opening.end())
+    for definition in _DEFINITION.finditer(masked):
+        destination(definition.end())
+    for attribute in _HTML_SRC.finditer(masked):
+        quote = masked[attribute.end() - 1]
+        stop = masked.find(quote, attribute.end())
+        if stop > attribute.end():
+            found.append((attribute.end(), stop, masked[attribute.end() : stop]))
+    return sorted(found)
+
+
 def _map_references(content: str, change: Callable[[str], str | None]) -> str:
-    """``content`` with every reference outside code replaced by ``change(ref)`` (None keeps it)."""
+    """``content`` with every reference outside code replaced by ``change(ref)`` (None keeps it).
 
-    def prose(chunk: str) -> str:
-        return _REFERENCE.sub(lambda m: m["lead"] + (change(m["ref"]) or m["ref"]), chunk)
-
+    Only the destination is replaced: the label, a title and the rest of the line stay as written.
+    """
     out, last = [], 0
-    for code in _CODE.finditer(content):
-        out += [prose(content[last : code.start()]), code.group()]
-        last = code.end()
-    out.append(prose(content[last:]))
+    for start, end, ref in _destinations(content):
+        if start < last:  # inside a destination already handled
+            continue
+        out += [content[last:start], change(ref) or content[start:end]]
+        last = end
+    out.append(content[last:])
     return "".join(out)
+
+
+def escape_destination(text: str) -> str:
+    """``text`` safe to place in a Markdown destination: parentheses and backslashes escaped."""
+    return re.sub(r"([()\\])", r"\\\1", text)
 
 
 def reference_suffix(ref: str) -> str:
@@ -151,14 +189,31 @@ def _check_banner(folder: Path, declared: Any, errors: list[str]) -> Path | str 
     return None
 
 
+def _read_inside(folder: Path, name: str, errors: list[str]) -> str | None:
+    """The text of ``folder/name``, if it is a regular file that stays inside ``folder`` once symlinks are followed.
+
+    A symlinked ``content.md`` would otherwise send whatever it points at to the backend as the post.
+    """
+    try:
+        path = (folder / name).resolve(strict=True)
+        if not path.is_relative_to(folder.resolve()) or not path.is_file():
+            errors.append(f"{name} must be a regular file inside the post folder")
+            return None
+        return path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        errors.append(f"{name} cannot be read: {exc}")
+        return None
+
+
 def load_post(folder: Path) -> BlogPostSource:
     """Read and check one post folder; problems are collected in ``errors``."""
     source = BlogPostSource(folder=folder)
     errors = source.errors
 
+    text = _read_inside(folder, POST_FILE, errors)
     try:
-        post = json.loads((folder / POST_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        post = json.loads(text) if text is not None else {}
+    except ValueError as exc:
         errors.append(f"{POST_FILE} cannot be read: {exc}")
         post = {}
     if not isinstance(post, dict):
@@ -186,11 +241,9 @@ def load_post(folder: Path) -> BlogPostSource:
     ):
         errors.append("tags must be a list of at most 10 non-empty strings")
 
-    try:
-        source.content = (folder / CONTENT_FILE).read_text(encoding="utf-8")
-    except (OSError, ValueError) as exc:
-        errors.append(f"{CONTENT_FILE} cannot be read: {exc}")
-    else:
+    content = _read_inside(folder, CONTENT_FILE, errors)
+    if content is not None:
+        source.content = content
         if not source.content.strip():
             errors.append(f"{CONTENT_FILE} is empty")
         if len(source.content) > 200_000:

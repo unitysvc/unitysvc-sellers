@@ -26,6 +26,7 @@ from ..aclient import AsyncClient
 from ..blog_folders import (
     BlogPostSource,
     changed_since,
+    escape_destination,
     find_post_folders,
     load_post,
     reference_suffix,
@@ -98,7 +99,8 @@ async def upload_post(client: AsyncClient, source: BlogPostSource, submit: bool 
         raise ValueError("; ".join(errors))
     keys = {path: _upload_one(client._client, path) for path in set(assets.values())}
     content = rewrite_references(
-        source.content, {ref: f"{_PLACEHOLDER}{keys[path]}{reference_suffix(ref)}" for ref, path in assets.items()}
+        source.content,
+        {ref: f"{_PLACEHOLDER}{keys[path]}{escape_destination(reference_suffix(ref))}" for ref, path in assets.items()},
     )
     body: dict[str, Any] = {
         "title": source.post["title"],

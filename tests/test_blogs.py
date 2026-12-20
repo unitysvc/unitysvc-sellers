@@ -281,6 +281,99 @@ def test_code_is_not_scanned_for_references(tmp_path: Path, fake: FakeBlogs, upl
     assert [path.name for path in uploads] == ["real.png"]
 
 
+@pytest.mark.parametrize("name", ["content.md", "post.json"])
+def test_a_post_file_that_points_outside_the_folder_is_never_read(
+    tmp_path: Path, fake: FakeBlogs, uploads: list[Path], name: str
+) -> None:
+    """A symlinked ``content.md`` must not send whatever it points at as the post."""
+    folder = _write_post(tmp_path)
+    outside = tmp_path / "outside.txt"
+    outside.write_text(
+        json.dumps({"slug": "my-post", "title": "Not this post at all"}) if name == "post.json" else "private notes",
+        encoding="utf-8",
+    )
+    (folder / name).unlink()
+    try:
+        (folder / name).symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are not available here")
+
+    assert any(f"{name} must be a regular file inside" in error for error in load_post(folder).errors)
+    result = _upload(tmp_path)
+
+    assert result.exit_code == 1 and "inside the post folder" in result.output
+    assert uploads == [] and fake.calls == []
+
+
+def test_a_missing_post_file_is_still_reported(tmp_path: Path) -> None:
+    folder = _write_post(tmp_path)
+    (folder / "content.md").unlink()
+
+    assert any("content.md cannot be read" in error for error in load_post(folder).errors)
+
+
+def test_markdown_destinations_are_read_the_way_markdown_reads_them(
+    tmp_path: Path, fake: FakeBlogs, uploads: list[Path]
+) -> None:
+    content = "\n".join(
+        [
+            "[open](<my file.png>)",
+            "",
+            "[see `this`](guide.md)",
+            "",
+            "![chart][figure]",
+            "",
+            '[figure]: plot.png  "A title"',
+            "",
+            "[![nested](inner.png)](outer.png)",
+            "",
+            "![paren](a\\(1\\).png)",
+        ]
+    )
+    folder = _write_post(tmp_path, content=content)
+    for name in ("my file.png", "guide.md", "plot.png", "inner.png", "outer.png", "a(1).png"):
+        (folder / name).write_bytes(b"x")
+    assert load_post(folder).errors == []
+
+    assert _upload(tmp_path).exit_code == 0
+
+    base = "${UNITYSVC_S3_BASE_URL}/key-"
+    assert fake.calls[0][1]["content"] == "\n".join(
+        [
+            f"[open](<{base}my file.png>)",
+            "",
+            f"[see `this`]({base}guide.md)",
+            "",
+            "![chart][figure]",
+            "",
+            f'[figure]: {base}plot.png  "A title"',
+            "",
+            f"[![nested]({base}inner.png)]({base}outer.png)",
+            "",
+            f"![paren]({base}a(1).png)",
+        ]
+    )
+    assert sorted(path.name for path in uploads) == sorted(
+        ["my file.png", "guide.md", "plot.png", "inner.png", "outer.png", "a(1).png"]
+    )
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["[open](<my file.png>)", "[see `this`](gone.md)", "![chart][figure]\n\n[figure]: gone.png", "[x](gone.md#part)"],
+)
+def test_a_missing_target_is_reported_wherever_the_link_is_written(tmp_path: Path, content: str) -> None:
+    errors = load_post(_write_post(tmp_path, content=content)).errors
+
+    assert len(errors) == 1 and "references a missing file" in errors[0], errors
+
+
+def test_a_footnote_is_not_a_reference_definition(tmp_path: Path) -> None:
+    content = "A claim.[^1]\n\n[^1]: nothing.png is not a file\n"
+
+    assert load_post(_write_post(tmp_path, content=content)).errors == []
+
+
 def test_the_client_calls_the_seller_blog_routes() -> None:
     """The facade against the generated client: paths and verbs."""
     seen: list[tuple[str, str]] = []
