@@ -139,6 +139,12 @@ def test_code_and_site_links_are_not_missing_files(tmp_path: Path) -> None:
     assert load_post(_write_post(tmp_path, content=content)).errors == []
 
 
+def test_a_platform_topic_link_is_not_a_missing_file(tmp_path: Path) -> None:
+    content = "A [wallet](?topic=wallet) pays, see [seller docs][docs].\n\n[docs]: ?topic=seller"
+
+    assert load_post(_write_post(tmp_path, content=content)).errors == []
+
+
 def test_an_invalid_folder_blocks_every_upload(tmp_path: Path, fake: FakeBlogs) -> None:
     _write_post(tmp_path)
     _write_post(tmp_path, slug="broken", title="no")

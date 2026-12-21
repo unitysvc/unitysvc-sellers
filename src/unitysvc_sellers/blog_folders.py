@@ -35,8 +35,9 @@ _DEFINITION = re.compile(r"^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*\n?[ \t]*", re.MULTIL
 _HTML_SRC = re.compile(r"""\bsrc=["']""")
 _ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 _MARKER = re.compile(r"usvcref(\d+)x")
-# Not a file beside the post: a URL (any scheme), a protocol-relative or site-root link, an anchor, a placeholder.
-_NOT_A_FILE = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//|[#/$]")
+# Not a file beside the post: a URL (any scheme), a protocol-relative or site-root link, an anchor, a query-only link
+# such as the platform topic link ``?topic=wallet``, a placeholder.
+_NOT_A_FILE = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//|[#/$?]")
 _WINDOWS_ABSOLUTE = re.compile(r"[a-zA-Z]:[\\/]")
 
 
