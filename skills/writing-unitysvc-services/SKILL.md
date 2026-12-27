@@ -37,7 +37,7 @@ Ask how the customer uses the service, pick the matching model, and **copy that 
 | uses your off-platform app, which may use their Me services | [T5 app using Me services](https://unitysvc-sellers.readthedocs.io/en/latest/recipes/me-services-app/) |
 | uses your off-platform app, billed per unit through the platform | [T6 billed app](https://unitysvc-sellers.readthedocs.io/en/latest/recipes/billed-app/) |
 | works with you in a private room | [T7 human services](https://unitysvc-sellers.readthedocs.io/en/latest/recipes/human-services/) |
-| (you add capacity to an existing platform service) | [join a platform service](https://unitysvc-sellers.readthedocs.io/en/latest/recipes/platform-member/) |
+| (you add capacity to an existing pooled service) | [join a pooled service](https://unitysvc-sellers.readthedocs.io/en/latest/recipes/platform-member/) |
 
 The chooser is [service models](https://unitysvc-sellers.readthedocs.io/en/latest/choose/service-models/); the [element map](https://unitysvc-sellers.readthedocs.io/en/latest/choose/element-map/) says which elements each model needs. T5–T7 need test scripts that only trusted or partner sellers may publish (§6): tell the user before starting one.
 

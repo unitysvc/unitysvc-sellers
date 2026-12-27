@@ -2,7 +2,7 @@
 
 The rules for the names in a spec: the service name, the provider name, channel
 names, interface names, and the gateway path in a `base_url`. 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ## The service name is `listing.name`
 
@@ -51,7 +51,7 @@ A name with a `/` before any `@` is namespaced, and its first segment must be
 your provider's `name` (core `validator.py`, `_namespace_errors`; also
 checked at upload). A name with no `/` is top-level.
 
-A member of a platform service is named `<platform>/<provider>/...`: its
+A member of a pooled service is named `<platform>/<provider>/...`: its
 provider's `name` is the **second** segment. The upload accepts that form.
 `specs validate`, run where it finds the provider's file, checks only the first
 segment and reports it.
@@ -96,8 +96,8 @@ listings told apart by `routing_key` (core `models/validators.py`, `validate_lis
   open to listings, and the rest of the path after `a/` must follow the name
   grammar, so `a/` alone and `a/x` are refused (core
   `models/validators.py`, `validate_listing_gateway_base_urls`).
-- **`/p/<route>`** is the address of a platform service. Only a listing under
-  `platform-services/` may use it, written exactly
+- **`/p/<route>`** is the address of a pooled service. Only a listing under
+  `pooled-services/` may use it, written exactly
   `${API_GATEWAY_BASE_URL}/p/<route>` with one route shared by all its
   interfaces (core `models/validators.py`, `_PLATFORM_BASE_URL_RE`,
   `validate_platform_listing_base_urls`).
@@ -105,7 +105,7 @@ listings told apart by `routing_key` (core `models/validators.py`, `validate_lis
 ```toml
 # Refused
 base_url = "${API_GATEWAY_BASE_URL}/u/{{ service_name }}"   # one-letter prefix other than a
-base_url = "${API_GATEWAY_BASE_URL}/p/cohere"               # /p outside platform-services/
+base_url = "${API_GATEWAY_BASE_URL}/p/cohere"               # /p outside pooled-services/
 base_url = "${API_GATEWAY_BASE_URL}/{{ params.endpoint }}"   # a per-enrollment value
 base_url = "https://api.cohere.com/v2"                       # not a gateway address
 ```

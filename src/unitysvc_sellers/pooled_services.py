@@ -1,24 +1,24 @@
-"""Platform services a seller publishes (unitysvc/unitysvc#2569).
+"""Pooled services a seller publishes (unitysvc/unitysvc#2569).
 
-A platform service is a seller's product: it buys capacity from member
+A pooled service is a seller's product: it buys capacity from member
 sellers and resells it at a ``/p`` address. It is published together with its
 member template — what other sellers instantiate to join it — so the template
-is owned through the platform service::
+is owned through the pooled service::
 
-    platform-services/<provider>/<name>/
-        provider.json  offering.json  listing.json   # the platform service
+    pooled-services/<provider>/<name>/
+        provider.json  offering.json  listing.json   # the pooled service
         <name>.service.json                           # its service_id (optional)
         member-template/
             template.json  *.json.j2                  # the member template
             template_id.json                          # its id (optional)
 
 Both ids are optional: without ``<name>.service.json`` the backend matches the
-seller's platform service by name, and without ``template_id.json`` the
+seller's pooled service by name, and without ``template_id.json`` the
 template by ``(name, version)``. After an upload both sidecars are written
 back. The member template's name is the folder name (``<name>``).
 
 These folders are never uploaded as ordinary services: ordinary discovery
-skips ``platform-services/`` and :func:`upload_directory` sends each folder to
+skips ``pooled-services/`` and :func:`upload_directory` sends each folder to
 ``POST /seller/platform-services``.
 """
 
@@ -30,9 +30,9 @@ from typing import Any
 
 from unitysvc_core.utils import expand_presets
 
-from .utils import PLATFORM_SERVICES_DIRNAME, dump_canonical_json, is_hidden_path, load_data_file
+from .utils import POOLED_SERVICES_DIRNAME, dump_canonical_json, is_hidden_path, load_data_file
 
-#: The member template's sub-folder in a platform service folder.
+#: The member template's sub-folder in a pooled service folder.
 MEMBER_TEMPLATE_DIRNAME = "member-template"
 
 # template.json key -> (request body key, default file name); same convention
@@ -46,11 +46,11 @@ _BODY_FILES = {
 _DATA_SUFFIXES = (".json", ".toml")
 
 
-def find_platform_service_folders(root: Path) -> list[Path]:
-    """Every ``platform-services/<provider>/<name>/`` folder under ``root``.
+def find_pooled_service_folders(root: Path) -> list[Path]:
+    """Every ``pooled-services/<provider>/<name>/`` folder under ``root``.
 
     A folder qualifies when it holds a ``listing.{json,toml}`` directly under
-    a ``platform-services`` directory two levels up.
+    a ``pooled-services`` directory two levels up.
     """
     root = Path(root)
     folders: set[Path] = set()
@@ -59,19 +59,19 @@ def find_platform_service_folders(root: Path) -> list[Path]:
             if is_hidden_path(listing, root):
                 continue
             folder = listing.parent
-            if folder.parent.parent.name == PLATFORM_SERVICES_DIRNAME:
+            if folder.parent.parent.name == POOLED_SERVICES_DIRNAME:
                 folders.add(folder)
     return sorted(folders)
 
 
-def platform_service_sidecar(folder: Path) -> Path:
-    """``<folder>/<name>.service.json`` — the platform service's id sidecar."""
+def pooled_service_sidecar(folder: Path) -> Path:
+    """``<folder>/<name>.service.json`` — the pooled service's id sidecar."""
     return folder / f"{folder.name}.service.json"
 
 
-def read_platform_service_id(folder: Path) -> str | None:
-    """The platform service's ``service_id`` from its sidecar, if recorded."""
-    sidecar = platform_service_sidecar(folder)
+def read_pooled_service_id(folder: Path) -> str | None:
+    """The pooled service's ``service_id`` from its sidecar, if recorded."""
+    sidecar = pooled_service_sidecar(folder)
     if not sidecar.is_file():
         return None
     try:
@@ -82,9 +82,9 @@ def read_platform_service_id(folder: Path) -> str | None:
     return str(service_id) if service_id else None
 
 
-def write_platform_service_id(folder: Path, service_id: str) -> None:
+def write_pooled_service_id(folder: Path, service_id: str) -> None:
     """Record ``service_id`` in ``<name>.service.json`` (other keys kept)."""
-    sidecar = platform_service_sidecar(folder)
+    sidecar = pooled_service_sidecar(folder)
     data: dict[str, Any] = {}
     if sidecar.is_file():
         try:
@@ -116,10 +116,10 @@ def _inline_file_paths(node: Any) -> None:
 
 
 def load_member_template(folder: Path) -> dict[str, Any]:
-    """The member template of a platform service folder, as an upload body.
+    """The member template of a pooled service folder, as an upload body.
 
     Reads ``member-template/template.json``, names the template after the
-    platform service folder (a declared ``name`` must match), carries the
+    pooled service folder (a declared ``name`` must match), carries the
     ``template_id.json`` id when present, inlines the three ``.j2`` bodies and
     expands ``$preset`` sentinels in the metadata.
     """
@@ -135,7 +135,7 @@ def load_member_template(folder: Path) -> dict[str, Any]:
     if declared is None:
         data["name"] = folder.name
     elif declared != folder.name:
-        raise ValueError(f"{meta_path}: name {declared!r} does not match the platform service folder {folder.name!r}")
+        raise ValueError(f"{meta_path}: name {declared!r} does not match the pooled service folder {folder.name!r}")
 
     sidecar = template_dir / "template_id.json"
     if sidecar.is_file():
@@ -169,10 +169,10 @@ def write_member_template_id(folder: Path, template_id: str) -> None:
     sidecar.write_text(dump_canonical_json(record), encoding="utf-8")
 
 
-def build_platform_service_payload(folder: Path, *, client: Any | None = None) -> dict[str, Any]:
-    """The ``POST /seller/platform-services`` body for one platform service folder.
+def build_pooled_service_payload(folder: Path, *, client: Any | None = None) -> dict[str, Any]:
+    """The ``POST /seller/platform-services`` body for one pooled service folder.
 
-    The platform service's own files go through the same loader as an ordinary
+    The pooled service's own files go through the same loader as an ordinary
     service (presets, convenience fields, file references); the member template
     is loaded by :func:`load_member_template`.
     """
@@ -193,14 +193,14 @@ def build_platform_service_payload(folder: Path, *, client: Any | None = None) -
         },
         "member_template": load_member_template(folder),
     }
-    service_id = read_platform_service_id(folder)
+    service_id = read_pooled_service_id(folder)
     if service_id:
         payload["service_status"] = {"service_id": service_id}
     return payload
 
 
-def validate_platform_service_folder(folder: Path, root: Path) -> list[str]:
-    """Offline checks of one ``platform-services/<provider>/<name>/`` folder.
+def validate_pooled_service_folder(folder: Path, root: Path) -> list[str]:
+    """Offline checks of one ``pooled-services/<provider>/<name>/`` folder.
 
     The checks the platform makes at publish time that need no server: the
     three files parse as their core models, the folder path matches the

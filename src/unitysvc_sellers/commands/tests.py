@@ -171,7 +171,7 @@ def list_tests(
 
                 docs = [doc if isinstance(doc, dict) else model_to_dict(doc) for doc in detail.get("documents") or []]
                 if results.get("platform_service_id"):
-                    # A platform member is tested on its platform service's
+                    # A pooled member is tested on its pooled service's
                     # documents (unitysvc#2622), not its own: list those.
                     seen: dict[str, dict[str, Any]] = {}
                     for item in (results.get("runs") or []) + (results.get("not_run") or []):
@@ -384,7 +384,7 @@ def _show_test_results(
 
     if results.get("platform_service_id"):
         console.print(
-            f"\nPlatform member of [bold]{results.get('platform_service_name')}[/bold] — tested on its "
+            f"\nPooled member of [bold]{results.get('platform_service_name')}[/bold] — tested on its "
             "documents through /p, pinned to this service."
         )
     verdict = "[green]passed[/green]" if results.get("passed") else f"[red]{results.get('error') or 'not passed'}[/red]"
@@ -435,8 +435,8 @@ def show_test_results(
     """Show a service's test results: verdict, recorded runs, missing runs.
 
     Every runner (submission review, run-tests, single-document runs, the
-    daily sweep) records its runs per service. A platform member's runs are
-    of its platform service's documents, pinned to it.
+    daily sweep) records its runs per service. A pooled member's runs are
+    of its pooled service's documents, pinned to it.
 
         usvc seller services show-test-results cohere/command-r
         usvc seller services show-test-results --id 6c55d6d9 --run 1f2e3d4c
@@ -446,14 +446,14 @@ def show_test_results(
 
 @services_app.command("show-platform-tests", hidden=True)
 def show_platform_tests(
-    name: str | None = typer.Argument(None, help="Platform member by service_name."),
+    name: str | None = typer.Argument(None, help="Pooled member by service_name."),
     service_id: str | None = typer.Option(None, "--id", help="Service ID (full or partial, ≥8 chars)."),
     run_id: str | None = typer.Option(None, "--run", "-r", help=_RUN_OPTION_HELP),
     output_format: str = typer.Option("table", "--format", "-f", help="Output format: table | json."),
     api_key: str | None = api_key_option(),
     base_url: str = base_url_option(),
 ) -> None:
-    """Alias of ``show-test-results`` — the name platform-member rejection
+    """Alias of ``show-test-results`` — the name pooled-member rejection
     messages point at."""
     _show_test_results(name, service_id, run_id, output_format, api_key, base_url)
 

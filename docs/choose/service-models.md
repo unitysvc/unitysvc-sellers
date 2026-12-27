@@ -3,8 +3,8 @@
 Start with how the customer uses your service. T1 to T7 are typical ways of using the platform's
 features, not types a spec declares, so a service can combine them differently. How each one works,
 including billing and payouts, is described on unitysvc.com; the [element map](element-map.md) lists
-what each needs in its spec files. To add capacity to a platform service instead, see
-[Join a platform service](../recipes/platform-member.md).
+what each needs in its spec files. To add capacity to a pooled service instead, see
+[Join a pooled service](../recipes/platform-member.md).
 
 ## T1: Ads only
 

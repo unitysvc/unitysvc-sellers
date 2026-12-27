@@ -68,7 +68,7 @@ usvc seller services deprecate 'acme/*' --yes
 |---|---|
 | `public` | everyone, in the marketplace |
 | `unlisted` | anyone with its address; not listed. A new service starts here. |
-| `private` | no customer: the service is hidden from the catalog and from service pages, as for a service that backs a platform service |
+| `private` | no customer: the service is hidden from the catalog and from service pages, as for a service that backs a pooled service |
 
 ```bash
 usvc seller services set-visibility public acme/chat-api

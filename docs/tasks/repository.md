@@ -24,7 +24,7 @@ my-services/
 Only `specs/` is needed to start. The other folders are described on the pages
 that use them: [many services](many-services.md) (`templates/` and param files),
 [promotions and groups](catalog-extras.md), and the recipe for
-[joining a platform service](../recipes/platform-member.md) (`member-services/`).
+[joining a pooled service](../recipes/platform-member.md) (`member-services/`).
 Folders whose names start with `.` are skipped.
 
 ## The service folder

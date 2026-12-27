@@ -2,7 +2,7 @@
 
 `documents` on a provider, an offering or a listing is an object of documents
 keyed by title. A document is a file in the repository (`file_path`) or a page
-elsewhere (`external_url`). Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version -->
+elsewhere (`external_url`). Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version -->
 (core). How to write the documents themselves is in
 [Add documents](../tasks/documents.md).
 
@@ -15,9 +15,9 @@ elsewhere (`external_url`). Citations name the file and function in unitysvc-cor
 | `mime_type` | one of `markdown`, `python`, `javascript`, `bash`, `html`, `json`, `text`, `pdf`, `jpeg`, `png`, `svg`, `webp`, `url` | yes |  | Document MIME type |
 | `version` | string |  |  | Document version |
 | `category` | one of `getting_started`, `api_reference`, `tutorial`, `code_example`, `code_example_output`, `connectivity_test`, `instance_spec`, `request_template`, `use_case`, `troubleshooting`, `changelog`, `best_practice`, `specification`, `service_level_agreement`, `terms_of_service`, `statement`, `invoice`, `logo`, `avatar`, `blog_content`, `blog_banner`, `attachment`, `other` | yes |  | Document category for organization and filtering |
-| `meta` | object |  |  | JSON containing operation stats |
+| `meta` | object |  |  | Settings for the document, by category, e.g. an instance spec's format and sha256 |
 | `file_path` | string |  |  | Path to file to upload (mutually exclusive with external_url) |
-| `external_url` | string |  |  | External URL for the document (mutually exclusive with object_key) |
+| `external_url` | string |  |  | URL of the document, used instead of file_path |
 | `sort_order` | integer |  | `0` | Sort order within category |
 | `is_active` | boolean |  | `true` | Whether document is active |
 | `is_public` | boolean |  | `false` | Whether document is publicly accessible without authentication |

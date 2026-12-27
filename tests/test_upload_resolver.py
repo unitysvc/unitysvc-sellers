@@ -652,7 +652,7 @@ class TestUploadSystemTemplateParams:
         assert sent["name"] == "crofai/llm-fast/deepseek-v3.2"
 
     @respx.mock
-    def test_upload_instantiates_platform_services_param_file(self, tmp_path: Path) -> None:
+    def test_upload_instantiates_pooled_services_param_file(self, tmp_path: Path) -> None:
         (tmp_path / "templates").mkdir()
         param_dir = tmp_path / "platform_services" / "llm-fast" / "crofai"
         param_dir.mkdir(parents=True)
@@ -743,11 +743,11 @@ class TestSpecsUploadCli:
         assert "--no-submit" not in joined
         assert "--auto-submit" not in joined
 
-    def test_platform_services_subcommand_is_not_registered(self) -> None:
+    def test_pooled_services_subcommand_is_not_registered(self) -> None:
         from typer.testing import CliRunner
 
         from unitysvc_sellers.cli import app
 
-        result = CliRunner().invoke(app, ["platform-services", "--help"])
+        result = CliRunner().invoke(app, ["pooled-services", "--help"])
         assert result.exit_code != 0
         assert "No such command" in result.output

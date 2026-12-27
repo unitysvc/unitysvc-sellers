@@ -141,8 +141,8 @@ For every service folder (one containing a ``listing.{json,toml}``):
 2. each validates against its core schema (routed by filename);
 3. ``listing.name`` equals the folder&#x27;s path relative to ``specs/``.
 
-Platform services (``platform-services/&lt;provider&gt;/&lt;name&gt;/``) get the
-offline publish checks of ``validate_platform_service_folder``.
+Pooled services (``pooled-services/&lt;provider&gt;/&lt;name&gt;/``) get the
+offline publish checks of ``validate_pooled_service_folder``.
 
 **Usage**:
 
@@ -872,8 +872,8 @@ $ usvc seller services show-test [OPTIONS] [[DOCUMENT_ID]]
 Show a service&#x27;s test results: verdict, recorded runs, missing runs.
 
 Every runner (submission review, run-tests, single-document runs, the
-daily sweep) records its runs per service. A platform member&#x27;s runs are
-of its platform service&#x27;s documents, pinned to it.
+daily sweep) records its runs per service. A pooled member&#x27;s runs are
+of its pooled service&#x27;s documents, pinned to it.
 
     usvc seller services show-test-results cohere/command-r
     usvc seller services show-test-results --id 6c55d6d9 --run 1f2e3d4c
@@ -899,7 +899,7 @@ $ usvc seller services show-test-results [OPTIONS] [name]
 
 ### `usvc seller services show-platform-tests`
 
-Alias of ``show-test-results`` — the name platform-member rejection
+Alias of ``show-test-results`` — the name pooled-member rejection
 messages point at.
 
 **Usage**:
@@ -910,7 +910,7 @@ $ usvc seller services show-platform-tests [OPTIONS] [name]
 
 **Arguments**:
 
-* `name <str>`: Platform member by service_name.
+* `name <str>`: Pooled member by service_name.
 
 **Options**:
 

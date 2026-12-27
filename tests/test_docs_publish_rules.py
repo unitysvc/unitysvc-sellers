@@ -259,7 +259,7 @@ def test_unreadable_file_is_an_error(tmp_path):
 
 
 def test_folder_with_only_a_param_file(tmp_path):
-    """A platform member is a param file the backend renders: there is no service folder."""
+    """A pooled member is a param file the backend renders: there is no service folder."""
     (tmp_path / "specs" / "acme").mkdir(parents=True)
     (tmp_path / "specs" / "acme" / "member.json").write_text('{"template": "llm", "parameters": {}}')
     assert publish_errors(tmp_path) == []

@@ -109,7 +109,7 @@ def extract_code_examples_from_listing(listing_data: dict[str, Any], listing_fil
     """
     code_examples = []
 
-    # service_name IS listing.name — the platform service identifier (#1138).
+    # service_name IS listing.name — the pooled service identifier (#1138).
     service_name = listing_data.get("name") or "unknown"
 
     # Categories that are testable (executable code)

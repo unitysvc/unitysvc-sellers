@@ -357,13 +357,13 @@ class AsyncServices:
             )
         )
 
-    async def upload_platform_service(
+    async def upload_pooled_service(
         self,
         body: PlatformServiceUpload | dict[str, Any],
     ) -> ServiceUploadResponse:
-        """Publish a platform service together with its member template.
+        """Publish a pooled service together with its member template.
 
-        See :meth:`unitysvc_sellers.services.Services.upload_platform_service`.
+        See :meth:`unitysvc_sellers.services.Services.upload_pooled_service`.
         """
         from ._generated.api.seller_platform_services import platform_services_upload
         from ._generated.models.platform_service_upload import PlatformServiceUpload

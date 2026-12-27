@@ -49,7 +49,7 @@ TEST_SKIPPED = "skipped"
 # Kinds of upload, one per way ``upload_directory`` sends a service.
 KIND_SERVICE = "service"
 KIND_SYSTEM = "system"
-KIND_PLATFORM = "platform"
+KIND_POOLED = "pooled"
 
 _ERROR_LIMIT = 400
 

@@ -7,7 +7,7 @@ customers pay for a set of services. Each is one file: `groups/*.json` or
 `usvc seller promotions upload` from the directory that holds them (sellers
 `src/unitysvc_sellers/upload.py`, `upload_promotions`, `upload_groups`). Both
 upserts match on `name`.
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ## Service groups {#service-groups}
 
@@ -25,7 +25,7 @@ Citations name the file and function in unitysvc-core <!-- core-version -->0.3.2
 | `group_type` | one of `category`, `collection`, `open`, `keyed` |  | `category` | Backend-derived group type: category (browse-only parent), collection (not routable), open (routable keyless fanout), or keyed (routable by key). |
 | `parent_group_name` | string |  |  | Parent group name for hierarchy (resolved to ancestor_path by the backend). Must itself be a valid group slug. |
 | `membership_rules` | object |  |  | Rules for automatic service membership. Format: {"expression": "&lt;python_expression&gt;"} Available variables: service_id, seller_id, provider_id, seller_name, provider_name, name, display_name, service_type, status, listing_type, tags, is_featured |
-| `access_interface_data_template` | string |  |  | Jinja2 template that renders to AccessInterfaceData JSON when populated with service data. Used by admin to auto-generate group-scoped AccessInterfaces. |
+| `access_interface_data_template` | string |  |  | Jinja2 template that renders to a user access interface (JSON) when populated with service data. Used by admin to auto-generate group-scoped access interfaces. |
 | `sort_order` | integer |  | `0` | Display order within parent level |
 <!-- /fields -->
 

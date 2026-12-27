@@ -167,7 +167,7 @@ def _service_template_label(service: dict[str, Any]) -> str | None:
     return template_name
 
 
-def _platform_service_label(service: dict[str, Any]) -> str | None:
+def _pooled_service_label(service: dict[str, Any]) -> str | None:
     """The facade a pooled member backs, from the structured detail fields.
 
     ``parent_name`` is the facade Service's routable name — equal to the
@@ -649,9 +649,9 @@ def show_service(
     kind = _nested_str(service, "kind")
     if kind and kind != "regular":
         id_table.add_row("Kind", kind)
-    platform_service = _platform_service_label(service)
-    if platform_service:
-        id_table.add_row("Pooled service", platform_service)
+    pooled_service = _pooled_service_label(service)
+    if pooled_service:
+        id_table.add_row("Pooled service", pooled_service)
     if service.get("routing_vars"):
         id_table.add_row("Routing vars", json.dumps(service["routing_vars"]))
     console.print(id_table)

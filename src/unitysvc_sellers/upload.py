@@ -61,14 +61,14 @@ from .params_render import (
     service_name_for_param,
     write_service_id_for_param,
 )
-from .platform_services import (
-    build_platform_service_payload,
-    find_platform_service_folders,
+from .pooled_services import (
+    build_pooled_service_payload,
+    find_pooled_service_folders,
     write_member_template_id,
-    write_platform_service_id,
+    write_pooled_service_id,
 )
 from .state import (
-    KIND_PLATFORM,
+    KIND_POOLED,
     KIND_SERVICE,
     KIND_SYSTEM,
     TEST_PASSED,
@@ -813,10 +813,10 @@ def catalog_fingerprints(data_dir: Path) -> dict[str, tuple[str, str]]:
     from .storage import ContentHasher
 
     fingerprints: dict[str, tuple[str, str]] = {}
-    for folder in find_platform_service_folders(data_dir):
+    for folder in find_pooled_service_folders(data_dir):
         with contextlib.suppress(Exception):
-            payload = build_platform_service_payload(folder, client=ContentHasher())
-            fingerprints[_platform_service_name(folder)] = (KIND_PLATFORM, canonical_digest(payload))
+            payload = build_pooled_service_payload(folder, client=ContentHasher())
+            fingerprints[_pooled_service_name(folder)] = (KIND_POOLED, canonical_digest(payload))
     for param_file in discover_system_param_files(data_dir):
         with contextlib.suppress(Exception):
             data = load_param_data(param_file)
@@ -956,7 +956,7 @@ def upload_directory(
     all_listings = find_files_by_pattern(data_dir, "listing_v1")
     all_system_params = discover_system_param_files(data_dir)
     all_platform_folders = {
-        folder: _platform_service_name(folder) for folder in find_platform_service_folders(data_dir)
+        folder: _pooled_service_name(folder) for folder in find_pooled_service_folders(data_dir)
     }
     if name is not None:
         name = _normalize_service_selector(name)
@@ -977,7 +977,7 @@ def upload_directory(
         platform_folders = sorted(all_platform_folders)
     result.services.total = len(listing_files) + len(system_param_files) + len(platform_folders)
 
-    # Platform services (#2569): each folder is published with its member
+    # Pooled services (#2569): each folder is published with its member
     # template through its own endpoint, never as an ordinary service.
     for folder in platform_folders:
         service_name = all_platform_folders[folder]
@@ -987,14 +987,14 @@ def upload_directory(
             try:
                 from .storage import ContentHasher
 
-                digest = canonical_digest(build_platform_service_payload(folder, client=ContentHasher()))
+                digest = canonical_digest(build_pooled_service_payload(folder, client=ContentHasher()))
             except Exception:
                 digest = None  # the real build below reports why
-            if digest is not None and _unchanged(service_name, KIND_PLATFORM, digest, None):
+            if digest is not None and _unchanged(service_name, KIND_POOLED, digest, None):
                 continue
         try:
-            platform_payload = build_platform_service_payload(folder, client=client)
-            resp = client.services.upload_platform_service(platform_payload)
+            platform_payload = build_pooled_service_payload(folder, client=client)
+            resp = client.services.upload_pooled_service(platform_payload)
         except APIError as exc:
             result.services.failed += 1
             result.services.errors.append({"file": str(folder), "error": f"{exc.status_code}: {exc}"})
@@ -1002,7 +1002,7 @@ def upload_directory(
                 on_progress("service", "error", service_name, str(exc))
             if state is not None and digest is not None:
                 state.record_failed(
-                    service_name, kind=KIND_PLATFORM, digest=digest, submitted=auto_submit, error=str(exc)
+                    service_name, kind=KIND_POOLED, digest=digest, submitted=auto_submit, error=str(exc)
                 )
             continue
         except Exception as exc:
@@ -1012,7 +1012,7 @@ def upload_directory(
                 on_progress("service", "error", service_name, str(exc))
             if state is not None and digest is not None:
                 state.record_failed(
-                    service_name, kind=KIND_PLATFORM, digest=digest, submitted=auto_submit, error=str(exc)
+                    service_name, kind=KIND_POOLED, digest=digest, submitted=auto_submit, error=str(exc)
                 )
             continue
         task_id = getattr(resp, "task_id", None)
@@ -1024,7 +1024,7 @@ def upload_directory(
             continue
         pending_platform_tasks[str(task_id)] = (folder, service_name)
         if state is not None and digest is not None:
-            pending_state[str(task_id)] = (service_name, KIND_PLATFORM, digest)
+            pending_state[str(task_id)] = (service_name, KIND_POOLED, digest)
         if on_progress is not None:
             on_progress("service", "queued", service_name, f"task_id={task_id}")
 
@@ -1300,7 +1300,7 @@ def upload_directory(
                     service_id = record.get("service_id")
                     template_id = record.get("member_template_id")
                     if service_id:
-                        write_platform_service_id(folder, str(service_id))
+                        write_pooled_service_id(folder, str(service_id))
                     if template_id:
                         write_member_template_id(folder, str(template_id))
                     detail = (
@@ -1390,8 +1390,8 @@ def upload_directory(
     return result
 
 
-def _platform_service_name(folder: Path) -> str:
-    """The platform service's name: its listing's ``name``, else ``<provider>/<name>``."""
+def _pooled_service_name(folder: Path) -> str:
+    """The pooled service's name: its listing's ``name``, else ``<provider>/<name>``."""
     for suffix in (".json", ".toml"):
         listing = folder / f"listing{suffix}"
         if listing.is_file():

@@ -49,7 +49,7 @@ plugins:
         sdk-guide.md: sdk/guide.md
         service-types.md: choose/service-models.md
         guides/choose-a-service-model.md: choose/service-models.md
-        guides/platform-service-members.md: recipes/platform-member.md
+        guides/pooled-service-members.md: recipes/platform-member.md
         dev-notes/core-0.3.0-migration.md: reference/migrating-core-030.md
         service-templates.md: tasks/many-services.md
         guides/create-from-template.md: tasks/many-services.md
@@ -121,7 +121,7 @@ nav:
       - "T5: App Using Me Services": recipes/me-services-app.md
       - "T6: Billed App": recipes/billed-app.md
       - "T7: Human Services": recipes/human-services.md
-      - Join a Platform Service: recipes/platform-member.md
+      - Join a Pooled Service: recipes/platform-member.md
   - Tasks:
       - Set Up a Repository: tasks/repository.md
       - Write Many Services: tasks/many-services.md
@@ -133,7 +133,7 @@ nav:
       - Promotions and Groups: tasks/catalog-extras.md
       - Rooms: tasks/rooms.md
       - Write Blog Posts: tasks/blog.md
-      - Publish a Platform Service: tasks/publish-platform-services.md
+      - Publish a Pooled Service: tasks/publish-platform-services.md
   - Reference:
       - Provider: reference/provider.md
       - Offering: reference/offering.md

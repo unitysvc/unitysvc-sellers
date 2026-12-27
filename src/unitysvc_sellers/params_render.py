@@ -884,7 +884,7 @@ def _committed_service_names(root: Path) -> dict[str, Path]:
     return found
 
 
-def _platform_services_root(output_dir: Path) -> Path:
+def _pooled_services_root(output_dir: Path) -> Path:
     """Return the member-services param root for a ``services/specs`` dir.
 
     ``member-services/``; the pre-#2569 ``platform_services/`` when only that
@@ -900,11 +900,11 @@ def _platform_services_root(output_dir: Path) -> Path:
     return repo / MEMBER_SERVICES_DIRNAME
 
 
-def _committed_platform_service_names(root: Path) -> dict[str, list[Path]]:
+def _committed_pooled_service_names(root: Path) -> dict[str, list[Path]]:
     """Platform param files keyed by their regular service path.
 
-    ``member-services/<platform_service>/<regular_service_path>.json`` mirrors
-    ``services/specs/<regular_service_path>.json``. The platform-service segment
+    ``member-services/<pooled_service>/<regular_service_path>.json`` mirrors
+    ``services/specs/<regular_service_path>.json``. The pooled-service segment
     is membership context, not the upstream model identity, so deprecation drains
     by the path after that first segment.
     """
@@ -1114,7 +1114,7 @@ def _deprecate_missing_services(
             except ValueError:
                 display = target
             if changed:
-                print(f"  deprecated platform member (not served upstream): {display}")
+                print(f"  deprecated pooled member (not served upstream): {display}")
                 stats["deprecated"] += 1
             else:
                 stats["already_deprecated"] += 1
@@ -1192,13 +1192,13 @@ def write_params_from_iterator(
 
     # Everything committed before this run. Each yielded service is drained out
     # below, so whatever is still here at the end never appeared in this run —
-    # i.e. the upstream stopped serving it. Regular specs and platform-member
+    # i.e. the upstream stopped serving it. Regular specs and pooled-member
     # specs stay in separate inventories: a yielded regular service drains
-    # same-name regular params and every platform member whose path after the
-    # platform-service segment points at that same regular service.
+    # same-name regular params and every pooled member whose path after the
+    # pooled-service segment points at that same regular service.
     remaining = _committed_service_names(output_dir)
-    platform_root = _platform_services_root(output_dir)
-    remaining_platform = _committed_platform_service_names(platform_root)
+    platform_root = _pooled_services_root(output_dir)
+    remaining_platform = _committed_pooled_service_names(platform_root)
     committed_total = len(remaining) + sum(len(paths) for paths in remaining_platform.values())
     seen: set[str] = set()
 
