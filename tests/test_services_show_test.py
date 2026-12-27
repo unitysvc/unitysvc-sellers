@@ -188,7 +188,7 @@ def test_show_test_results_lists_the_verdict_runs_and_gaps() -> None:
     assert "not run (missing)" in result.output and "Connectivity test" in result.output
 
 
-def test_show_test_results_names_the_platform_service_for_a_member() -> None:
+def test_show_test_results_names_the_pooled_service_for_a_member() -> None:
     result, _ = _invoke(
         ["show-test-results", "--id", SERVICE_ID],
         results=_results(platform_service_id="p", platform_service_name="labs/llm-fast", not_run=[]),

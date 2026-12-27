@@ -3,7 +3,7 @@
 `listing.toml` (or `.json`, schema `listing_v1`) describes how the service is
 sold: its name, its price to customers, the addresses customers call and the
 documents they read. 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ### ListingV1
 
@@ -19,7 +19,7 @@ Citations name the file and function in unitysvc-core <!-- core-version -->0.3.2
 | `documents` | object of [DocumentData](documents.md#documentdata) |  |  | Documents associated with the listing, keyed by title (e.g. service level agreements) |
 | `audience` | list of string |  |  | Who the service is for and what a buyer must know before enrolling, as short plain-text phrases (e.g. 'US customers only / export restrictions may apply'). Shown before enrollment; informational only, never enforced. At most 8 phrases of 1-120 characters, no URLs or markup. |
 | `service_options` | object |  |  | Service-specific options that modify backend behavior. Keys are option names, values are option configurations. The backend decides which options it supports. |
-| `time_created` | date-time | yes |  |  |
+| `time_created` | date-time | yes |  | When this file was created; required, though the platform does not read it |
 <!-- /fields -->
 
 The field tables of the parts live on their own pages:

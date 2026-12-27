@@ -1,4 +1,4 @@
-"""``client.templates`` — the platform service-template catalog (read-only).
+"""``client.templates`` — the pooled service-template catalog (read-only).
 
 Wraps the seller-tagged ``/v1/seller/templates`` listing operations: ``list``
 and ``get`` expose the active system templates and their parameter schemas.
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 class Templates:
-    """Read-only manager for the platform service-template catalog."""
+    """Read-only manager for the pooled service-template catalog."""
 
     def __init__(self, client: AuthenticatedClient) -> None:
         self._client = client

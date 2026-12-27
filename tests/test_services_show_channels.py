@@ -101,7 +101,7 @@ def test_show_renders_upstream_channels(env):
 
 
 def test_show_renders_platform_member_kind_and_facade(env):
-    """A platform member reports its role and the facade it backs from the
+    """A pooled member reports its role and the facade it backs from the
     structured detail fields (#1979) — no text scraping."""
     detail = {
         "service_id": SID,
@@ -135,7 +135,7 @@ def test_show_renders_platform_member_kind_and_facade(env):
     assert "llm-fast" in result.output
 
 
-def test_show_platform_service_falls_back_to_parent_id_prefix(env):
+def test_show_pooled_service_falls_back_to_parent_id_prefix(env):
     detail = {
         "service_id": SID,
         "service_name": "crofai-deepseek-v3-2",

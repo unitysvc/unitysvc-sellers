@@ -106,9 +106,9 @@ other service ([publish](publish.md#upload)):
 usvc seller specs upload acme/chat
 ```
 
-A member of a platform service is a system-template param file under
+A member of a pooled service is a system-template param file under
 `member-services/` instead of `specs/`: see
-[join a platform service](../recipes/platform-member.md).
+[join a pooled service](../recipes/platform-member.md).
 
 ## Local templates
 

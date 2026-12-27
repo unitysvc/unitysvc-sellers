@@ -202,7 +202,7 @@ def test_system_template_param_repo_materializes_without_local_renders(tmp_path:
     assert discover_system_param_files(tmp_path) == [param]
 
 
-def test_platform_param_service_name_comes_from_platform_services_path(tmp_path: Path) -> None:
+def test_platform_param_service_name_comes_from_pooled_services_path(tmp_path: Path) -> None:
     (tmp_path / "services" / "templates").mkdir(parents=True)
     param = tmp_path / "platform_services" / "llm-fast" / "crofai" / "deepseek-v3.2.json"
     param.parent.mkdir(parents=True)

@@ -3,7 +3,7 @@
 `offering.toml` (or `.json`, schema `offering_v1`) describes what the service
 is and how the platform reaches it: its channels, what the platform pays you,
 what it exports to other services. 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ### OfferingV1
 
@@ -14,18 +14,18 @@ Citations name the file and function in unitysvc-core <!-- core-version -->0.3.2
 | `display_name` | string |  |  | Human-readable service name for display (e.g., 'GPT-4 Turbo', 'Claude 3 Opus') |
 | `service_type` | one of `llm`, `embedding`, `image_generation`, `notification`, `email`, `content`, `streaming`, `compute`, `container`, `proxy`, `gateway`, `mcp`, `database`, `monitoring`, `analytics`, `communication`, `buy_and_sell` |  |  | Category for grouping/comparison; omit it when none fits, and describe the service with capabilities and tags |
 | `capabilities` | list of string |  | `[]` | Specific features this service provides (e.g., 'text_to_speech', 'embedding') |
-| `summary` | string | yes |  | One-line marketplace summary (max 200 characters) — shown on collapsed catalog rows and cards. Required everywhere, deliberately: the teaser is part of the offering, not an optional garnish. Renames the vestigial ``tagline`` field (unitysvc/unitysvc#1838). |
+| `summary` | string | yes |  | One-line marketplace summary (max 200 characters) — shown on collapsed catalog rows and cards. Required everywhere, deliberately: the teaser is part of the offering, not an optional garnish. Renames the vestigial ``tagline`` field. |
 | `description` | string | yes |  | Service description (long-form; the summary carries the teaser) |
 | `status` | one of `draft`, `ready`, `deprecated` |  | `draft` | Offering status: draft (skip publish), ready (for review), or deprecated (retired) |
 | `details` | object |  | `{}` | Dictionary of static features and information. Its 'links' key holds the product links (label -&gt; https:// URL, including 'homepage'), required when the offering declares no channel |
 | `payout_price` | one of 19 types, see [pricing](pricing.md) |  |  | Payout pricing: How to calculate seller payout |
 | `upstream_access_config` | object of one of 5 types, see [channels](channels.md) |  | `{}` | Upstream access channels, keyed by channel name; omit for an external app |
-| `exports` | object |  |  | How other services may use this one (what a customer access request can ask for): {"permissions": {&lt;name&gt;: ["&lt;METHOD&gt; /&lt;path&gt;", ...]}, "options": &lt;JSON Schema object of the options a grant may set&gt;, "options_ui_schema": &lt;rjsf uiSchema&gt;}. Without permissions, the service exports one, invoke, on every route; with permissions, exactly those (invoke only if declared), so a data service declaring read/write is never reached by invoke or service:\*. Omitted: invoke only, no options. See unitysvc_core.grants. |
+| `exports` | object |  |  | How other services may use this one (what a customer access request can ask for): {"permissions": {&lt;name&gt;: ["&lt;METHOD&gt; /&lt;path&gt;", ...]}, "options": &lt;JSON Schema object of the options a grant may set&gt;, "options_ui_schema": &lt;rjsf uiSchema&gt;}. Without permissions, the service exports one, invoke, on every route; with permissions, exactly those (invoke only if declared), so a data service declaring read/write is never reached by invoke or service:\*. Omitted: invoke only, no options. |
 | `documents` | object of [DocumentData](documents.md#documentdata) |  |  | Documents associated with the service, keyed by title (e.g. tech spec.) |
 | `currency` | one of `USD`, `EUR`, `GBP`, `JPY`, `CNY`, `CAD`, `AUD`, `CHF`, `INR`, `KRW`, `BTC`, `ETH`, `USDT`, `USDC`, `TAO`, `CREDITS` |  | `USD` | Currency for payout_price |
 | `tags` | list of string |  |  | List of tags for the service (arbitrary strings) |
-| `time_created` | date-time | yes |  |  |
-| `logo` | string or URL |  |  |  |
+| `time_created` | date-time | yes |  | When this file was created; required, though the platform does not read it |
+| `logo` | string or URL |  |  | The service's logo: a path relative to this file, which must exist, or a URL. Without one the catalog shows the provider's logo |
 | `instance_spec` | string or URL |  |  | The Compose file a container service runs: a path relative to this file, or an https URL (a snapshot source, fetched once at upload). Shortcut for one instance_spec Document |
 <!-- /fields -->
 

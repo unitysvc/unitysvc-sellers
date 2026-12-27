@@ -39,7 +39,7 @@ Use `Client` in scripts and jobs, and `AsyncClient` in `asyncio` code. Both have
 the namespaces `services`, `templates`, `documents`, `groups`, `promotions`,
 `enrollments`, `rooms`, `secrets` and `tasks`, and the async methods are
 awaited. `AsyncClient` has no `upload`, `upload_file`, `upload_promotions` or
-`upload_groups`; `AsyncClient.services.upload` and `.upload_platform_service`
+`upload_groups`; `AsyncClient.services.upload` and `.upload_pooled_service`
 exist.
 
 Three namespaces return objects with methods:
@@ -180,8 +180,8 @@ parameters ([many services](../tasks/many-services.md)).
 - `idempotency_key=` (letters, digits, `-`, `_`; at most 128) makes a retry
   safe: for 24 hours, the same key returns the same task id and queues nothing
   more.
-- To join a platform service this way:
-  [join a platform service](../recipes/platform-member.md).
+- To join a pooled service this way:
+  [join a pooled service](../recipes/platform-member.md).
 
 ## Documents
 

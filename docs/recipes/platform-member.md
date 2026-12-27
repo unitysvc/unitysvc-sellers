@@ -1,13 +1,13 @@
-# Join a platform service
+# Join a pooled service
 
-For a seller who adds their own capacity to a platform service: customers call
-the platform service at its `/p` address, and it routes each request to one of
-its members. [How it works](https://unitysvc.com/docs?audience=seller&topic=platform-service)
+For a seller who adds their own capacity to a pooled service: customers call
+the pooled service at its `/p` address, and it routes each request to one of
+its members. [How it works](https://unitysvc.com/docs?audience=seller&topic=pooled-service)
 
 ## Platform features
 
 A member is a private service of yours, created by the platform from the
-platform service's system template with your parameters: your upstream, your
+pooled service's system template with your parameters: your upstream, your
 secret, your prices. You write one parameter file, not a spec. That is a typical
 use of the platform's features, not a type a spec declares.
 
@@ -34,7 +34,7 @@ Parameter files are JSON only: a `.toml` parameter file is ignored.
 --8<-- "docs/examples/platform-member/member-services/llm-premium/acme/chat-model.json"
 ```
 
-- `template` names the platform service's system template.
+- `template` names the pooled service's system template.
 - `parameters.service_name` must equal the path under `member-services/`.
 - The other parameters are the template's own. In this example `price_*` is
   the member's list price, what the platform pays for your capacity, and
@@ -51,7 +51,7 @@ usvc seller templates show llm-premium
 
 ## What to change
 
-- The path and `service_name`: the platform service, your provider, your
+- The path and `service_name`: the pooled service, your provider, your
   member's name.
 - `template`: the template `templates show` describes.
 - `parameters`: the ones the template asks for, with your values. If one names
@@ -71,9 +71,9 @@ and writes the result under `expanded/`, without creating a service. Upload
 writes `chat-model.service.json` with the member's service id; commit it, so
 the next upload updates the same service
 ([service.json](../tasks/publish.md#servicejson)). `usvc seller services show` names the
-platform service a member backs, and `--local-ids` commands such as
+pooled service a member backs, and `--local-ids` commands such as
 `usvc seller services submit --local-ids` read the sidecars too, taking the
-provider from the segment after the platform service.
+provider from the segment after the pooled service.
 
 `--submit` sends the member for review as it uploads: it is `pending` while
 the platform runs its tests, then `review` (awaiting approval) or `active`, or
@@ -99,6 +99,6 @@ the refresh leaves it alone.
 
 ## Links
 
-- [Publish platform services](../tasks/publish-platform-services.md): for
-  sellers who publish the platform service itself.
+- [Publish pooled services](../tasks/publish-platform-services.md): for
+  sellers who publish the pooled service itself.
 - [Names](../reference/names.md#cli-selection): selecting services on the CLI.

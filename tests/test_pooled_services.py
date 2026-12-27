@@ -1,4 +1,4 @@
-"""Publishing platform services and the member-services rename (unitysvc/unitysvc#2569)."""
+"""Publishing pooled services and the member-services rename (unitysvc/unitysvc#2569)."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ import respx
 
 from unitysvc_sellers import Client
 from unitysvc_sellers.params_render import service_name_for_param, validate_system_param_file
-from unitysvc_sellers.platform_services import (
-    build_platform_service_payload,
-    find_platform_service_folders,
+from unitysvc_sellers.pooled_services import (
+    build_pooled_service_payload,
+    find_pooled_service_folders,
     load_member_template,
 )
 from unitysvc_sellers.specs_layout import find_service_folders
@@ -30,9 +30,9 @@ def _write(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
-def _platform_service(root: Path, *, service_id: str | None = None, template_id: str | None = None) -> Path:
-    """``platform-services/labs/llm-fast/`` with its member template."""
-    folder = root / "platform-services" / "labs" / "llm-fast"
+def _pooled_service(root: Path, *, service_id: str | None = None, template_id: str | None = None) -> Path:
+    """``pooled-services/labs/llm-fast/`` with its member template."""
+    folder = root / "pooled-services" / "labs" / "llm-fast"
     _write(
         folder / "provider.json",
         {
@@ -77,7 +77,7 @@ def _platform_service(root: Path, *, service_id: str | None = None, template_id:
         {
             "name": "llm-fast",
             "version": "v1",
-            "display_name": "Fast LLM Platform Member",
+            "display_name": "Fast LLM Pooled Member",
             "service_type": "llm",
             "status": "active",
             "parameter_schema": {"type": "object", "properties": {}},
@@ -93,12 +93,12 @@ def _platform_service(root: Path, *, service_id: str | None = None, template_id:
 # --- discovery ----------------------------------------------------------------
 
 
-def test_platform_service_folders_are_found_and_kept_out_of_ordinary_discovery(tmp_path: Path) -> None:
-    folder = _platform_service(tmp_path)
+def test_pooled_service_folders_are_found_and_kept_out_of_ordinary_discovery(tmp_path: Path) -> None:
+    folder = _pooled_service(tmp_path)
     regular = tmp_path / "specs" / "acme" / "svc1"
     _write(regular / "listing.json", {"name": "acme/svc1"})
 
-    assert find_platform_service_folders(tmp_path) == [folder]
+    assert find_pooled_service_folders(tmp_path) == [folder]
     ordinary = [p for p, _, _ in find_files_by_pattern(tmp_path, "listing_v1")]
     assert ordinary == [regular / "listing.json"]
     assert find_service_folders(tmp_path) == [regular]
@@ -107,8 +107,8 @@ def test_platform_service_folders_are_found_and_kept_out_of_ordinary_discovery(t
 # --- payload ------------------------------------------------------------------
 
 
-def test_member_template_is_named_after_its_platform_service(tmp_path: Path) -> None:
-    folder = _platform_service(tmp_path, template_id=TEMPLATE_ID)
+def test_member_template_is_named_after_its_pooled_service(tmp_path: Path) -> None:
+    folder = _pooled_service(tmp_path, template_id=TEMPLATE_ID)
 
     body = load_member_template(folder)
 
@@ -119,30 +119,30 @@ def test_member_template_is_named_after_its_platform_service(tmp_path: Path) -> 
 
 
 def test_a_member_template_named_differently_is_refused(tmp_path: Path) -> None:
-    folder = _platform_service(tmp_path)
+    folder = _pooled_service(tmp_path)
     meta = folder / "member-template" / "template.json"
     data = json.loads(meta.read_text())
     data["name"] = "something-else"
     meta.write_text(json.dumps(data))
 
-    with pytest.raises(ValueError, match="does not match the platform service folder"):
+    with pytest.raises(ValueError, match="does not match the pooled service folder"):
         load_member_template(folder)
 
 
 def test_ids_are_optional(tmp_path: Path) -> None:
-    folder = _platform_service(tmp_path)
+    folder = _pooled_service(tmp_path)
 
-    payload = build_platform_service_payload(folder)
+    payload = build_pooled_service_payload(folder)
 
     assert "service_status" not in payload
     assert "id" not in payload["member_template"]
     assert payload["service_data"]["listing_data"]["name"] == "labs/llm-fast"
 
 
-def test_the_service_id_sidecar_targets_the_existing_platform_service(tmp_path: Path) -> None:
-    folder = _platform_service(tmp_path, service_id=SERVICE_ID)
+def test_the_service_id_sidecar_targets_the_existing_pooled_service(tmp_path: Path) -> None:
+    folder = _pooled_service(tmp_path, service_id=SERVICE_ID)
 
-    payload = build_platform_service_payload(folder)
+    payload = build_pooled_service_payload(folder)
 
     assert payload["service_status"] == {"service_id": SERVICE_ID}
 
@@ -152,7 +152,7 @@ def test_the_service_id_sidecar_targets_the_existing_platform_service(tmp_path: 
 
 @respx.mock
 def test_upload_publishes_through_its_own_endpoint_and_writes_both_ids_back(tmp_path: Path) -> None:
-    folder = _platform_service(tmp_path)
+    folder = _pooled_service(tmp_path)
     ordinary = respx.post(f"{BASE_URL}/services").mock(return_value=httpx.Response(500))
     publish = respx.post(f"{BASE_URL}/platform-services").mock(
         return_value=httpx.Response(202, json={"task_id": "task-ps", "status": "queued", "message": "queued"})
@@ -195,8 +195,8 @@ def test_upload_publishes_through_its_own_endpoint_and_writes_both_ids_back(tmp_
 
 
 @respx.mock
-def test_upload_by_name_selects_a_platform_service(tmp_path: Path) -> None:
-    _platform_service(tmp_path)
+def test_upload_by_name_selects_a_pooled_service(tmp_path: Path) -> None:
+    _pooled_service(tmp_path)
     publish = respx.post(f"{BASE_URL}/platform-services").mock(
         return_value=httpx.Response(202, json={"task_id": "task-ps", "status": "queued", "message": "queued"})
     )
@@ -243,43 +243,43 @@ def test_a_member_service_name_must_match_its_member_services_path(tmp_path: Pat
 # --- specs list / show / validate -------------------------------------------
 
 
-def test_validate_checks_platform_services(tmp_path: Path) -> None:
+def test_validate_checks_pooled_services(tmp_path: Path) -> None:
     from typer.testing import CliRunner
 
     from unitysvc_sellers.specs_layout import app as validate_app
 
-    _platform_service(tmp_path, service_id=SERVICE_ID)
+    _pooled_service(tmp_path, service_id=SERVICE_ID)
     result = CliRunner().invoke(validate_app, [str(tmp_path), "--has-service-id"])
     assert result.exit_code == 0, result.output
-    assert "1 platform service(s)" in result.output
+    assert "1 pooled service(s)" in result.output
 
 
-def test_validate_reports_platform_service_problems(tmp_path: Path) -> None:
-    from unitysvc_sellers.platform_services import validate_platform_service_folder
+def test_validate_reports_pooled_service_problems(tmp_path: Path) -> None:
+    from unitysvc_sellers.pooled_services import validate_pooled_service_folder
 
-    folder = _platform_service(tmp_path)
+    folder = _pooled_service(tmp_path)
     listing = json.loads((folder / "listing.json").read_text())
     listing["name"] = "labs/other"
     listing["user_access_interfaces"]["default"]["base_url"] = "https://api.example.com/v1"
     _write(folder / "listing.json", listing)
 
-    errors = validate_platform_service_folder(folder, tmp_path)
+    errors = validate_pooled_service_folder(folder, tmp_path)
 
     assert any("name must be 'labs/llm-fast'" in e for e in errors)
     assert any("/p/<route>" in e for e in errors)
 
 
-def test_list_and_show_include_platform_services(tmp_path: Path) -> None:
+def test_list_and_show_include_pooled_services(tmp_path: Path) -> None:
     from typer.testing import CliRunner
 
     from unitysvc_sellers.specs import app as specs_app
 
-    _platform_service(tmp_path, service_id=SERVICE_ID)
+    _pooled_service(tmp_path, service_id=SERVICE_ID)
     runner = CliRunner()
 
     listed = runner.invoke(specs_app, ["list", "services", str(tmp_path)])
     assert listed.exit_code == 0, listed.output
-    assert "labs/llm-fast" in listed.output and "platform" in listed.output
+    assert "labs/llm-fast" in listed.output and "pooled" in listed.output
 
     shown = runner.invoke(specs_app, ["show", "labs/llm-fast", "--data-dir", str(tmp_path), "--format", "text"])
     assert shown.exit_code == 0, shown.output

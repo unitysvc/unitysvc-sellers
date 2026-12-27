@@ -41,15 +41,15 @@ from unitysvc_core.validator import DataValidator
 
 from .instance_spec_source import check_remote_instance_spec
 from .params_render import discover_system_param_files, validate_system_param_file
-from .platform_services import (
-    find_platform_service_folders,
-    read_platform_service_id,
-    validate_platform_service_folder,
+from .pooled_services import (
+    find_pooled_service_folders,
+    read_pooled_service_id,
+    validate_pooled_service_folder,
 )
 from .price_headline import check_channel_price_headline
 from .storage import ContentHasher
 from .upload import _build_service_payload
-from .utils import PLATFORM_SERVICES_DIRNAME, is_hidden_path
+from .utils import POOLED_SERVICES_DIRNAME, is_hidden_path
 
 app = typer.Typer(help="Local operations on the flat specs/ layout")
 console = Console()
@@ -96,8 +96,8 @@ def find_service_folders(root: Path) -> list[Path]:
         for listing in root.rglob(f"listing{suffix}"):
             if is_hidden_path(listing, root):
                 continue
-            # Platform services publish through their own endpoint (#2569).
-            if PLATFORM_SERVICES_DIRNAME in listing.relative_to(root).parts:
+            # Pooled services publish through their own endpoint (#2569).
+            if POOLED_SERVICES_DIRNAME in listing.relative_to(root).parts:
                 continue
             folders.add(listing.parent)
     return sorted(folders)
@@ -230,8 +230,8 @@ def validate(
     2. each validates against its core schema (routed by filename);
     3. ``listing.name`` equals the folder's path relative to ``specs/``.
 
-    Platform services (``platform-services/<provider>/<name>/``) get the
-    offline publish checks of ``validate_platform_service_folder``.
+    Pooled services (``pooled-services/<provider>/<name>/``) get the
+    offline publish checks of ``validate_pooled_service_folder``.
     """
     start = (specs_dir or Path.cwd()).resolve()
     if not start.exists():
@@ -247,10 +247,10 @@ def validate(
 
     system_params = discover_system_param_files(start)
     folders = find_service_folders(root)
-    platform_folders = find_platform_service_folders(start)
+    platform_folders = find_pooled_service_folders(start)
     if not folders and not system_params and not platform_folders:
         console.print(
-            f"[red]✗[/red] No service folders, system-template param files or platform services found under {start}"
+            f"[red]✗[/red] No service folders, system-template param files or pooled services found under {start}"
         )
         raise typer.Exit(1)
 
@@ -280,8 +280,8 @@ def validate(
                 validation_errors.append(f"{rel}: missing service_id in sidecar (run 'usvc seller specs upload' first)")
 
     for folder in platform_folders:
-        validation_errors.extend(validate_platform_service_folder(folder, start))
-        if has_service_id and not read_platform_service_id(folder):
+        validation_errors.extend(validate_pooled_service_folder(folder, start))
+        if has_service_id and not read_pooled_service_id(folder):
             rel = folder.relative_to(start).as_posix()
             validation_errors.append(
                 f"{rel}: missing service_id in {folder.name}.service.json (run 'usvc seller specs upload' first)"
@@ -296,7 +296,7 @@ def validate(
 
     parts = [f"{len(folders)} service folder(s)"] if folders or not platform_folders else []
     if platform_folders:
-        parts.append(f"{len(platform_folders)} platform service(s)")
+        parts.append(f"{len(platform_folders)} pooled service(s)")
     if system_params:
         parts.append(f"{len(system_params)} system-template param file(s)")
     console.print(f"[green]✓ All {' and '.join(parts)} are valid![/green]")

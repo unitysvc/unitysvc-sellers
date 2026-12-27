@@ -4,7 +4,7 @@ Two fields hold a price: the offering's `payout_price` (what the platform pays
 you) and the listing's `list_price` (what the customer pays). Both take the
 same price object, chosen by its `type`, and each file's `currency` says what
 the amounts are in. 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ## Rules {#rules}
 
@@ -106,13 +106,13 @@ your own claim.
 <!-- fields:TokenPriceData -->
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `price` | string |  |  | Summary price per million tokens for marketplace comparison. For unified pricing, this is the billing rate. For separate input/output pricing, this is a representative price for sorting/filtering. |
+| `price` | string |  |  | Summary price per unit of type, for marketplace comparison. For unified pricing, this is the billing rate. For separate input/output pricing, this is a representative price for sorting/filtering. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | one of `one_million_tokens`, `one_thousand_tokens`, `one_token` |  | `one_million_tokens` |  |
-| `input` | string |  |  | Price per million input tokens |
-| `cached_input` | string |  |  | Price per million cached input tokens (optional, for discounted cached rates) |
-| `output` | string |  |  | Price per million output tokens |
+| `type` | one of `one_million_tokens`, `one_thousand_tokens`, `one_token` |  | `one_million_tokens` | The token unit the prices are per: one_million_tokens (the default), one_thousand_tokens or one_token |
+| `input` | string |  |  | Price of input tokens, per unit of type |
+| `cached_input` | string |  |  | Price of cached input tokens, per unit of type; the input price when omitted |
+| `output` | string |  |  | Price of output tokens, per unit of type |
 <!-- /fields -->
 
 ### TimePriceData
@@ -123,7 +123,7 @@ your own claim.
 | `price` | string | yes |  | Price per one unit of the specified type |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | one of `one_second`, `one_minute`, `one_hour`, `one_day`, `one_month` |  | `one_second` |  |
+| `type` | one of `one_second`, `one_minute`, `one_hour`, `one_day`, `one_month` |  | `one_second` | The time unit price is per (default one_second; one_month is 30 days); usage in any time unit is converted |
 <!-- /fields -->
 
 ### DataPriceData
@@ -134,7 +134,7 @@ your own claim.
 | `price` | string | yes |  | Price per one unit of the specified type |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | one of `one_byte`, `one_kilobyte`, `one_megabyte`, `one_gigabyte` |  | `one_megabyte` |  |
+| `type` | one of `one_byte`, `one_kilobyte`, `one_megabyte`, `one_gigabyte` |  | `one_megabyte` | The data unit price is per (default one_megabyte); a kilobyte is 1024 bytes |
 | `based_on` | one of `bytes_out`, `bytes_in`, `bytes_total` |  | `bytes_out` | Which byte counter to price. Defaults to egress, the conventional billable direction; 'bytes_total' sums both. |
 <!-- /fields -->
 
@@ -146,7 +146,7 @@ your own claim.
 | `price` | string | yes |  | Price per one unit of the specified type |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | one of `one_thousand`, `one_million` |  | `one_thousand` |  |
+| `type` | one of `one_thousand`, `one_million` |  | `one_thousand` | The count unit price is per: one_thousand (the default) or one_million |
 <!-- /fields -->
 
 ### CharacterPriceData
@@ -157,7 +157,7 @@ your own claim.
 | `price` | string | yes |  | Price per one unit of the specified type |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | one of `one_character`, `one_thousand_characters`, `one_million_characters` |  | `one_million_characters` |  |
+| `type` | one of `one_character`, `one_thousand_characters`, `one_million_characters` |  | `one_million_characters` | The character unit price is per (default one_million_characters) |
 <!-- /fields -->
 
 ### ImagePriceData
@@ -168,7 +168,7 @@ your own claim.
 | `price` | string | yes |  | Price per image |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `image` |  | `image` |  |
+| `type` | `image` |  | `image` | image: a price per image generated |
 <!-- /fields -->
 
 ### StepPriceData
@@ -179,7 +179,7 @@ your own claim.
 | `price` | string | yes |  | Price per step/iteration |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `step` |  | `step` |  |
+| `type` | `step` |  | `step` | step: a price per step, such as a diffusion step |
 <!-- /fields -->
 
 ### ConstantPriceData
@@ -190,7 +190,7 @@ your own claim.
 | `price` | string | yes |  | Fixed price (positive for charge, negative for discount) |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `constant` |  | `constant` |  |
+| `type` | `constant` |  | `constant` | constant: a fixed amount, whatever the usage |
 <!-- /fields -->
 
 ### RevenueSharePriceData
@@ -201,7 +201,7 @@ your own claim.
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `revenue_share` |  | `revenue_share` |  |
+| `type` | `revenue_share` |  | `revenue_share` | revenue_share: a percentage of what the customer is charged |
 | `percentage` | string | yes |  | Percentage of customer charge that goes to the seller (0-100) |
 <!-- /fields -->
 
@@ -225,7 +225,7 @@ cover its cost (checked at upload).
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `base_cost` |  | `base_cost` |  |
+| `type` | `base_cost` |  | `base_cost` | base_cost: what the platform pays to run the container channel's size |
 <!-- /fields -->
 
 ## Composite prices
@@ -238,7 +238,7 @@ cover its cost (checked at upload).
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `add` |  | `add` |  |
+| `type` | `add` |  | `add` | add: the sum of prices |
 | `prices` | list of object | yes |  | List of pricing components to sum together |
 <!-- /fields -->
 
@@ -250,7 +250,7 @@ cover its cost (checked at upload).
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `multiply` |  | `multiply` |  |
+| `type` | `multiply` |  | `multiply` | multiply: base times factor |
 | `factor` | string | yes |  | Multiplication factor (e.g., '0.70' for 70%) |
 | `base` | object | yes |  | Base pricing to multiply |
 <!-- /fields -->
@@ -263,7 +263,7 @@ cover its cost (checked at upload).
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `max` |  | `max` |  |
+| `type` | `max` |  | `max` | max: the highest of the prices that apply |
 | `prices` | list of object | yes |  | List of pricing components — the highest result is used |
 <!-- /fields -->
 
@@ -275,7 +275,7 @@ cover its cost (checked at upload).
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `min` |  | `min` |  |
+| `type` | `min` |  | `min` | min: the lowest of the prices that apply |
 | `prices` | list of object | yes |  | List of pricing components — the lowest result is used |
 <!-- /fields -->
 
@@ -287,7 +287,7 @@ cover its cost (checked at upload).
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `first` |  | `first` |  |
+| `type` | `first` |  | `first` | first: the first of the prices that applies |
 | `prices` | list of object | yes |  | List of pricing components — the first successful result is used |
 <!-- /fields -->
 
@@ -301,7 +301,7 @@ Every unit is priced at the rate of the tier the metric falls in.
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `tiered` |  | `tiered` |  |
+| `type` | `tiered` |  | `tiered` | tiered: the tier that based_on falls in prices all of the usage |
 | `based_on` | string | yes |  | Metric for tier selection: 'request_count', 'customer_charge', or UsageData field |
 | `tiers` | list of [PriceTier](#pricetier) | yes |  | List of tiers, ordered by up_to (ascending). Last tier should have up_to=null. |
 <!-- /fields -->
@@ -325,7 +325,7 @@ Each tier's units are priced at that tier's rate.
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `graduated` |  | `graduated` |  |
+| `type` | `graduated` |  | `graduated` | graduated: each tier's units are charged at that tier's unit_price |
 | `based_on` | string | yes |  | Metric for graduated calc: 'request_count', 'customer_charge', or UsageData field |
 | `tiers` | list of [GraduatedTier](#graduatedtier) | yes |  | List of tiers, ordered by up_to (ascending). Last tier should have up_to=null. |
 <!-- /fields -->
@@ -347,7 +347,7 @@ Each tier's units are priced at that tier's rate.
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `expr` |  | `expr` |  |
+| `type` | `expr` |  | `expr` | expr: an arithmetic expression over the usage |
 | `expr` | string | yes |  | Arithmetic expression using usage metrics (e.g., 'input_tokens / 1000000 \* 2.5') |
 <!-- /fields -->
 
@@ -378,7 +378,7 @@ highest of its channels' prices
 | `price` | string |  |  | Summary price for marketplace comparison and sorting. For simple pricing types this is the billing rate. For composite types (add, multiply, tiered, graduated) this is a seller-provided nominal value for marketplace display. |
 | `description` | string |  |  | Human-readable description of the pricing model |
 | `reference` | string |  |  | URL to upstream provider's pricing page |
-| `type` | `channel` |  | `channel` |  |
+| `type` | `channel` |  | `channel` | channel: picks the price of the channel the request is routed through |
 | `default` | string | yes |  | Channel name evaluated when the request's channel is unknown or unset. Must be one of the keys in `channels`. |
 | `channels` | object of object | yes |  | Per-channel pricing keyed by channel name (e.g. 'managed', 'byok'). Each value is a nested pricing object of any type. |
 <!-- /fields -->

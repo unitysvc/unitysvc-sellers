@@ -2,7 +2,7 @@
 
 `provider.toml` (or `.json`, schema `provider_v1`) describes who operates the
 upstream: one per provider directory. Citations name the file and function in
-unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core).
+unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core).
 
 ### ProviderV1
 
@@ -18,9 +18,9 @@ unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core).
 | `status` | one of `draft`, `ready`, `deprecated` |  | `draft` | Provider status: draft (skip publish), ready (for review), or deprecated (retired) |
 | `documents` | object of [DocumentData](documents.md#documentdata) |  |  | Documents associated with the provider, keyed by title (e.g. logo) |
 | `rate_limits` | list of [ProviderAccountRateLimit](#provideraccountratelimit) |  |  | Ceilings the provider grants the seller's account, shared by every service and customer routed through that credential. Not per service, and not per customer — the gateway derives a customer's share from these. |
-| `time_created` | date-time | yes |  |  |
-| `services_populator` | [ServicesPopulator](#servicespopulator) |  |  |  |
-| `logo` | string or URL |  |  |  |
+| `time_created` | date-time | yes |  | When this file was created; required, though the platform does not read it |
+| `services_populator` | [ServicesPopulator](#servicespopulator) |  |  | A command that generates this provider's service files, for the seller's own tooling; the platform does not read it |
+| `logo` | string or URL |  |  | The provider's logo: a path relative to this file, which must exist, or a URL. The catalog shows it for a service whose offering has no logo |
 | `terms_of_service` | string or URL |  |  | Either a path to a .md file or a URL to terms of service |
 <!-- /fields -->
 
@@ -54,7 +54,7 @@ is counted over a `window`, which is then required (core
 <!-- fields:ProviderAccountRateLimit -->
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | yes |  | Seller-scoped rate-limit bucket name. Channels reference this name via rate_limit_refs / ops_rate_limit_refs; all matching refs for the same seller consume the same live gateway bucket. |
+| `name` | string | yes |  | Seller-scoped rate-limit bucket name. Channels reference this name via rate_limit_refs; all matching refs for the same seller consume the same live gateway bucket. |
 | `limit` | integer | yes |  | Maximum allowed — in flight for `concurrent`, per window otherwise |
 | `unit` | one of `requests`, `tokens`, `input_tokens`, `output_tokens`, `bytes`, `concurrent` | yes |  | What is being limited (requests, tokens, concurrent, …) |
 | `window` | one of `second`, `minute`, `hour`, `day`, `month` |  |  | Time window. Omitted for `concurrent`, which is a gauge rather than a counter. |
@@ -74,7 +74,7 @@ from that file's directory (sellers `src/unitysvc_sellers/populate.py`, `_popula
 <!-- fields:ServicesPopulator -->
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `command` | string or list of string |  |  | Command to execute for populating services (string or list of arguments). Comment out to disable. |
+| `command` | string or list of string |  |  | Command to execute for populating services (string or list of arguments) |
 | `requirements` | list of string |  |  | Python packages to install before executing the command (e.g., ['any-llm-sdk[anthropic]']) |
 | `envs` | object |  |  | Environment variables to set when executing the command (values converted to strings) |
 <!-- /fields -->

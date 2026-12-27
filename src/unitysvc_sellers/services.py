@@ -699,11 +699,11 @@ class Services:
             )
         )
 
-    def upload_platform_service(
+    def upload_pooled_service(
         self,
         body: PlatformServiceUpload | dict[str, Any],
     ) -> ServiceUploadResponse:
-        """Publish a platform service together with its member template.
+        """Publish a pooled service together with its member template.
 
         ``body`` is ``{"service_data": {provider_data, offering_data,
         listing_data}, "service_status": {"service_id": ...} | None,
@@ -872,7 +872,7 @@ class Services:
         runs that decide it (plus upstream probes, with no ``interface_id``);
         ``not_run`` are required runs that are missing (or, for a platform
         member, stale); ``skipped`` are documents marked skip. A platform
-        member's runs are of its platform service's documents, pinned to it —
+        member's runs are of its pooled service's documents, pinned to it —
         then ``platform_service_id`` / ``platform_service_name`` are set.
         """
         from ._generated.api.seller_services import services_test_results

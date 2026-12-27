@@ -598,7 +598,7 @@ def test_read_local_service_ids_deeply_nested_hierarchical_name(tmp_path: Path) 
     assert read_local_service_ids(tmp_path, provider="qwen") == []
 
 
-def test_read_local_service_ids_collects_platform_service_sidecars(tmp_path: Path) -> None:
+def test_read_local_service_ids_collects_pooled_service_sidecars(tmp_path: Path) -> None:
     regular = tmp_path / "services" / "specs" / "crofai" / "deepseek-v3.2.service.json"
     platform = tmp_path / "platform_services" / "llm-fast" / "crofai" / "deepseek-v3.2.service.json"
     regular.parent.mkdir(parents=True, exist_ok=True)

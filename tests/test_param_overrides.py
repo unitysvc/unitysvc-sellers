@@ -37,7 +37,7 @@ def test_override_merges_into_parameters(tmp_path: Path) -> None:
 
 
 def test_platform_member_override_merges_lifecycle_status(tmp_path: Path) -> None:
-    """Platform member param files use the same override companion format."""
+    """Pooled member param files use the same override companion format."""
     param = tmp_path / "platform_services" / "llm-fast" / "crofai" / "model.json"
     param.parent.mkdir(parents=True)
     param.write_text(

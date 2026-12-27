@@ -2,7 +2,7 @@
 
 A listing's `user_access_interfaces` are the addresses customers call: an
 object keyed by interface name, each value an access interface. 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.28<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 An interface is the service's address, the same for every caller. What a
 request does once it arrives (which upstream, which credentials, which

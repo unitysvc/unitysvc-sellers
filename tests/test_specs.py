@@ -151,10 +151,10 @@ def test_no_service_folders_errors(tmp_path: Path) -> None:
     (tmp_path / "specs").mkdir()
     result = _run(tmp_path)
     assert result.exit_code == 1
-    assert "no service folders, system-template param files or platform services" in _norm(result.output).lower()
+    assert "no service folders, system-template param files or pooled services" in _norm(result.output).lower()
 
 
-def test_platform_services_system_params_validate_without_rendered_folders(tmp_path: Path) -> None:
+def test_pooled_services_system_params_validate_without_rendered_folders(tmp_path: Path) -> None:
     (tmp_path / "services" / "templates").mkdir(parents=True)
     param = tmp_path / "platform_services" / "llm-fast" / "crofai" / "deepseek-v3.2.json"
     param.parent.mkdir(parents=True)
@@ -182,7 +182,7 @@ def test_platform_services_system_params_validate_without_rendered_folders(tmp_p
     assert "1 system-template param file" in _norm(result.output)
 
 
-def test_platform_services_reject_legacy_data_constants(tmp_path: Path) -> None:
+def test_pooled_services_reject_legacy_data_constants(tmp_path: Path) -> None:
     (tmp_path / "services" / "templates").mkdir(parents=True)
     param = tmp_path / "platform_services" / "llm-fast" / "crofai" / "legacy.json"
     param.parent.mkdir(parents=True)
@@ -205,7 +205,7 @@ def test_platform_services_reject_legacy_data_constants(tmp_path: Path) -> None:
     assert "data-level 'constants' is not supported" in _norm(result.output)
 
 
-def test_platform_services_system_params_require_matching_service_name(tmp_path: Path) -> None:
+def test_pooled_services_system_params_require_matching_service_name(tmp_path: Path) -> None:
     (tmp_path / "services" / "templates").mkdir(parents=True)
     param = tmp_path / "platform_services" / "llm-fast" / "crofai" / "deepseek-v3.2.json"
     param.parent.mkdir(parents=True)

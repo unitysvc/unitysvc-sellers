@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment as JinjaEnvironment
-from unitysvc_core.models import PLATFORM_SERVICES_DIRNAME as _CORE_PLATFORM_SERVICES_DIRNAME
+from unitysvc_core.models import POOLED_SERVICES_DIRNAME as _CORE_POOLED_SERVICES_DIRNAME
 
 # Re-exports from unitysvc_core so seller modules can import everything
 # from a single place. ``load_data_file`` and the file-discovery helpers
@@ -55,20 +55,20 @@ from unitysvc_core.utils import (
 # with a real provider/service path.
 EXPANDED_DIRNAME = "expanded"
 
-# A seller's members of other sellers' platform services:
-# ``member-services/<platform-service>/<provider>/<member>.json`` param files.
+# A seller's members of other sellers' pooled services:
+# ``member-services/<pooled-service>/<provider>/<member>.json`` param files.
 # ``platform_services/`` is the name this tree had before unitysvc#2569 and is
 # still read, so a repo keeps working across the rename.
 MEMBER_SERVICES_DIRNAME = "member-services"
 LEGACY_MEMBER_SERVICES_DIRNAME = "platform_services"
 MEMBER_SERVICES_DIRNAMES = (MEMBER_SERVICES_DIRNAME, LEGACY_MEMBER_SERVICES_DIRNAME)
 
-# The platform services a seller publishes itself (unitysvc#2569):
-# ``platform-services/<provider>/<name>/`` holds the platform service
+# The pooled services a seller publishes itself (unitysvc#2569):
+# ``pooled-services/<provider>/<name>/`` holds the pooled service
 # (provider/offering/listing + ``<name>.service.json``) and its
 # ``member-template/``. Uploaded through their own endpoint, never as an
 # ordinary service, so ordinary discovery skips the tree. Core owns the name.
-PLATFORM_SERVICES_DIRNAME = _CORE_PLATFORM_SERVICES_DIRNAME
+POOLED_SERVICES_DIRNAME = _CORE_POOLED_SERVICES_DIRNAME
 
 
 def member_services_index(parts: tuple[str, ...]) -> int | None:
@@ -111,7 +111,7 @@ def find_files_by_pattern(
             continue
         if rel.parts and rel.parts[0] == EXPANDED_DIRNAME:
             continue
-        if PLATFORM_SERVICES_DIRNAME in rel.parts:
+        if POOLED_SERVICES_DIRNAME in rel.parts:
             continue
         kept.append((path, fmt, data))
     return kept
