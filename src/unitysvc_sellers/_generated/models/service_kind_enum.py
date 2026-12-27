@@ -1,10 +1,10 @@
 from typing import Literal, cast
 
-ServiceKindEnum = Literal["platform", "platform_member", "regular"]
+ServiceKindEnum = Literal["pooled", "pooled_member", "regular"]
 
 SERVICE_KIND_ENUM_VALUES: set[ServiceKindEnum] = {
-    "platform",
-    "platform_member",
+    "pooled",
+    "pooled_member",
     "regular",
 }
 
