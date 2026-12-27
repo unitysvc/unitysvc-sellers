@@ -67,17 +67,15 @@ class ServicePublic:
     - public: In catalog, fully discoverable
     - private: Live and routable, ops/internal use only """
     kind: ServiceKindEnum | Unset = UNSET
-    """ Role of a Service row in the platform-facade model (#1979).
+    """ Role of a service in a pool.
 
     - regular: ordinary seller service (the default).
-    - platform: platform-owned public facade Service materialized for a
-      PlatformService endpoint; customers discover/group/price this row.
-    - platform_member: private seller service backing a facade; carries
-      ``parent_id`` pointing at its facade Service.
+    - pooled: public service a seller publishes at a /p endpoint.
+    - pooled_member: private seller service backing a pooled service.
+      Its ``parent_id`` identifies the pooled service.
 
-    ``platform_member`` is derivable from ``parent_id`` at write time; it is
-    stored explicitly so billing/usage queries can distinguish the executed
-    member identity from the customer-facing facade identity without joins. """
+    Billing and usage queries use ``pooled_member`` to distinguish the member
+    that handled a request from the service the customer called without a join. """
     parent_id: None | Unset | UUID = UNSET
     routing_vars: None | ServicePublicRoutingVarsType0 | Unset = UNSET
     managed_by_template: None | str | Unset = UNSET
