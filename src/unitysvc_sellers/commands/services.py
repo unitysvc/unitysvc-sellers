@@ -109,8 +109,8 @@ _DEFAULT_LIST_FIELDS = [
     "service_type",
     "status",
     "visibility",
-    # Platform-facade role (#1979): "regular", "platform" (a facade), or
-    # "platform_member" (a private service backing a facade). Drop with
+    # Pooled-service role (#1979): "regular", "pooled" (a facade), or
+    # "pooled_member" (a private service backing a facade). Drop with
     # ``--fields -kind``; add the facade link with ``--fields +parent_id``.
     "kind",
     "managed_by_template",
@@ -168,10 +168,10 @@ def _service_template_label(service: dict[str, Any]) -> str | None:
 
 
 def _platform_service_label(service: dict[str, Any]) -> str | None:
-    """The facade a platform member backs, from the structured detail fields.
+    """The facade a pooled member backs, from the structured detail fields.
 
     ``parent_name`` is the facade Service's routable name — equal to the
-    platform-service slug (e.g. ``llm-fast``). Falls back to an id prefix if
+    pooled-service slug (e.g. ``llm-fast``). Falls back to an id prefix if
     the backend knows the link but not the name.
     """
     parent_name = _nested_str(service, "parent_name")
@@ -651,7 +651,7 @@ def show_service(
         id_table.add_row("Kind", kind)
     platform_service = _platform_service_label(service)
     if platform_service:
-        id_table.add_row("Platform service", platform_service)
+        id_table.add_row("Pooled service", platform_service)
     if service.get("routing_vars"):
         id_table.add_row("Routing vars", json.dumps(service["routing_vars"]))
     console.print(id_table)

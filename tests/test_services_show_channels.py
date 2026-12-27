@@ -108,7 +108,7 @@ def test_show_renders_platform_member_kind_and_facade(env):
         "service_name": "crofai-deepseek-v3-2",
         "status": "active",
         "managed_by_template": None,
-        "kind": "platform_member",
+        "kind": "pooled_member",
         "parent_id": "12345678-9abc-def0-1234-56789abcdef0",
         "parent_name": "llm-fast",
         "provider": {"name": "unitysvc-labs"},
@@ -130,8 +130,8 @@ def test_show_renders_platform_member_kind_and_facade(env):
     assert "Provider" in result.output
     assert "unitysvc-labs" in result.output
     assert "Kind" in result.output
-    assert "platform_member" in result.output
-    assert "Platform service" in result.output
+    assert "pooled_member" in result.output
+    assert "Pooled service" in result.output
     assert "llm-fast" in result.output
 
 
@@ -140,7 +140,7 @@ def test_show_platform_service_falls_back_to_parent_id_prefix(env):
         "service_id": SID,
         "service_name": "crofai-deepseek-v3-2",
         "status": "active",
-        "kind": "platform_member",
+        "kind": "pooled_member",
         "parent_id": "12345678-9abc-def0-1234-56789abcdef0",
         "documents": [],
         "interfaces": [],
@@ -156,7 +156,7 @@ def test_show_platform_service_falls_back_to_parent_id_prefix(env):
         result = runner.invoke(cli_app, ["services", "show", "--id", SID])
 
     assert result.exit_code == 0, result.output
-    assert "Platform service" in result.output
+    assert "Pooled service" in result.output
     assert "12345678" in result.output
 
 
@@ -181,4 +181,4 @@ def test_show_regular_service_has_no_kind_row(env):
 
     assert result.exit_code == 0, result.output
     assert "Kind" not in result.output
-    assert "Platform service" not in result.output
+    assert "Pooled service" not in result.output

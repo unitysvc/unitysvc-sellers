@@ -14136,11 +14136,11 @@
         "type": "string",
         "enum": [
           "regular",
-          "platform",
-          "platform_member"
+          "pooled",
+          "pooled_member"
         ],
         "title": "ServiceKindEnum",
-        "description": "Role of a Service row in the platform-facade model (#1979).\n\n- regular: ordinary seller service (the default).\n- platform: platform-owned public facade Service materialized for a\n  PlatformService endpoint; customers discover/group/price this row.\n- platform_member: private seller service backing a facade; carries\n  ``parent_id`` pointing at its facade Service.\n\n``platform_member`` is derivable from ``parent_id`` at write time; it is\nstored explicitly so billing/usage queries can distinguish the executed\nmember identity from the customer-facing facade identity without joins."
+        "description": "Role of a service in a pool.\n\n- regular: ordinary seller service (the default).\n- pooled: public service a seller publishes at a /p endpoint.\n- pooled_member: private seller service backing a pooled service.\n  Its ``parent_id`` identifies the pooled service.\n\nBilling and usage queries use ``pooled_member`` to distinguish the member\nthat handled a request from the service the customer called without a join."
       },
       "ServiceListingData": {
         "properties": {
