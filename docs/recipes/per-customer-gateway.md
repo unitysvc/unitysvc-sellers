@@ -96,21 +96,11 @@ which the platform provides. See
 
 ## How to test
 
-```bash
-export ACME_API_KEY=...
-usvc seller specs validate
-usvc seller specs run-tests acme/file-drop
-usvc seller secrets set ACME_API_KEY
-usvc seller specs upload acme/file-drop
-usvc seller services run-tests acme/file-drop
-usvc seller services submit acme/file-drop
-```
+Store `ACME_API_KEY` as your secret before you upload, and set it in your
+environment for local runs. Both runs fill the parameters from
+`testing_defaults`.
 
-Both runs fill the parameters from `testing_defaults`.
-
-Upload leaves the service a `draft`. `services submit` sends it for review: it
-is `pending` while the platform runs its tests, then `review` (awaiting
-approval) or `active`, or `rejected`.
+[Test](../tasks/testing.md) and [publish](../tasks/publish.md) give the commands and what each step does.
 
 ## Links
 

@@ -167,43 +167,15 @@ instead.
 ## How to test
 
 Locally, a `${ secrets.X }` or `${ customer_secrets.X }` reference is read from
-the environment variable `X`:
-
-```bash
-export ACME_API_KEY=...
-usvc seller specs validate
-usvc seller specs run-tests acme/chat-api
-```
-
-At the platform, store the key as your secret before you upload, then run the
-platform's test:
-
-```bash
-usvc seller secrets set ACME_API_KEY
-usvc seller specs upload acme/chat-api
-usvc seller services run-tests acme/chat-api
-usvc seller services submit acme/chat-api
-```
+the environment variable `X`. On the platform, store the key as your secret
+before you upload.
 
 A `${ customer_secrets.X }` written without `??` needs a secret of yours with the
 same name, `X`, for testing: the platform's test has no customer, so it reads
 yours in its place. With `?? default` the default is used when the secret is
 missing.
 
-The customer-key example is tested the same way, with the same secret name:
-
-```bash
-export ACME_API_KEY=...
-usvc seller specs run-tests acme/chat-api-byok
-usvc seller secrets set ACME_API_KEY
-usvc seller specs upload acme/chat-api-byok
-usvc seller services run-tests acme/chat-api-byok
-usvc seller services submit acme/chat-api-byok
-```
-
-Upload leaves the service a `draft`. `services submit` sends it for review: it
-is `pending` while the platform runs its tests, then `review` (awaiting
-approval) or `active`, or `rejected`.
+[Test](../tasks/testing.md) and [publish](../tasks/publish.md) give the commands and what each step does.
 
 ## Links
 

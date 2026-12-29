@@ -1,0 +1,9 @@
+{
+  "slug": "sell-hosted-app",
+  "title": "Deploy a hosted app",
+  "excerpt": "UnitySVC runs a private copy of your container for each customer.",
+  "tags": [
+    "tutorial",
+    "sellers"
+  ]
+}

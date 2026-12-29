@@ -1,0 +1,9 @@
+{
+  "slug": "sell-secrets",
+  "title": "Keep keys out of your service specs",
+  "excerpt": "Name a secret in the spec and store the value on the platform.",
+  "tags": [
+    "tutorial",
+    "sellers"
+  ]
+}

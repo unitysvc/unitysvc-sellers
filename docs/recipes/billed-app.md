@@ -110,20 +110,10 @@ ask for.
 
 ## How to test
 
-```bash
-usvc seller specs validate
-usvc seller specs run-tests acme/reports
-usvc seller specs upload acme/reports
-usvc seller services run-tests acme/reports
-usvc seller services submit acme/reports
-```
-
 `specs run-tests` runs `connectivity.py` on your machine. The platform runs it
 too, after upload.
 
-Upload leaves the service a `draft`. `services submit` sends it for review: it
-is `pending` while the platform runs its tests, then `review` (awaiting
-approval) or `active`, or `rejected`.
+[Test](../tasks/testing.md) and [publish](../tasks/publish.md) give the commands and what each step does.
 
 ## Links
 
