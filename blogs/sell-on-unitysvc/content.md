@@ -2,6 +2,8 @@ Short walkthroughs, one topic each. They build on one small example, an app
 that tells residents their trash pickup days, published seven ways in
 [unitysvc-services-trash-pickup](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup).
 The schedule it serves is fictional demo data.
+For the whole picture first, read [Seven ways to bring your app to customers on
+UnitySVC](/blog/seven-ways-trash-pickup-days).
 
 ![Customers have one prepaid wallet for every seller, so a one-cent charge works.](overview.svg)
 
