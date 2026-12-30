@@ -1,0 +1,42 @@
+name: Upload Blogs to Production
+
+# Manual: run it from the Actions tab. Uploads the posts in blogs/ with the
+# seller's production key. Uploading never publishes: a new post is a draft,
+# and changes to a published post are a draft revision. UnitySVC staff publish
+# a submitted post.
+#
+# Needs these repository (or organization) secrets:
+#   UNITYSVC_SELLER_PRODUCTION_API_KEY, UNITYSVC_SELLER_PRODUCTION_API_URL
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: "Also submit the posts for publishing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upload-blogs-production
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # This repository is the CLI, so run the checked-out version.
+      - run: pip install .
+      - name: Validate
+        run: usvc_seller blogs validate -d blogs
+      - name: Upload
+        env:
+          UNITYSVC_SELLER_API_KEY: ${{ secrets.UNITYSVC_SELLER_PRODUCTION_API_KEY }}
+          UNITYSVC_SELLER_API_URL: ${{ secrets.UNITYSVC_SELLER_PRODUCTION_API_URL }}
+          SUBMIT: ${{ inputs.submit }}
+        run: usvc_seller blogs upload -d blogs $( [ "$SUBMIT" = "true" ] && echo --submit )
