@@ -34,6 +34,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from unitysvc_core.local_template import validate_local_template
 from unitysvc_core.utils import deep_merge_dicts
 
 from .pooled_services import MEMBER_TEMPLATE_DIRNAME, find_pooled_service_folders, pooled_service_sidecar
@@ -60,6 +61,20 @@ class ParamRenderError(ValueError):
 # ``materialized_param_specs`` before it chdirs into the ephemeral render copy.
 # ``None`` outside that window (concrete repos, non-CLI callers).
 _invocation_cwd: Path | None = None
+# (real repo root, ephemeral render copy of it) inside the same window.
+_render_copy: tuple[Path, Path] | None = None
+
+
+def source_path(path: Path) -> Path:
+    """The committed file or directory behind *path*, which may point into the
+    ephemeral render copy made by ``materialized_param_specs``."""
+    if _render_copy is None:
+        return path
+    real, copy = _render_copy
+    try:
+        return real / path.resolve().relative_to(copy.resolve())
+    except ValueError:
+        return path
 
 
 def invocation_cwd() -> Path:
@@ -234,6 +249,50 @@ def discover_local_param_files(root: Path) -> list[Path]:
 def discover_system_param_files(root: Path) -> list[Path]:
     """Param files under ``root`` that must be rendered by the backend."""
     return [p for p in discover_param_files(root) if not is_local_param_file(p)]
+
+
+def _template_dirs_of(start: Path) -> list[Path]:
+    """The template directories of the repo at *start* (a repo root or its
+    ``specs/``), so a template no param file uses yet is checked too."""
+    roots = [start / "templates", start / "services" / "templates"]
+    if start.name == "specs":
+        roots.append(start.parent / "templates")
+    found: list[Path] = []
+    for root in roots:
+        if root.is_dir():
+            found.extend(d for d in (root, *root.iterdir()) if (d / "offering.json.j2").is_file())
+    return found
+
+
+def check_local_templates(start: Path) -> list[str]:
+    """Check the local templates under *start*, and every param file using them,
+    against the platform's template rules (unitysvc#3377).
+
+    The expanded folders ``specs`` commands work on are rendered leniently;
+    this is the check that the platform would render the same templates.
+    """
+    start = source_path(start.resolve())
+    groups: dict[Path, dict[str, tuple[str, dict[str, Any]]]] = {d.resolve(): {} for d in _template_dirs_of(start)}
+    errors: list[str] = []
+    for param_file in discover_param_files(start):
+        label = param_file.relative_to(start).as_posix()
+        try:
+            data = load_param_data(param_file)
+            template_dir = _resolve_template_dir_or_none(param_file, data.get("template"))
+            if template_dir is None:
+                continue  # system template: the platform's to render
+            parameters = data.get("parameters")
+            if not isinstance(parameters, dict):
+                errors.append(f"{label}: 'parameters' must be a JSON object")
+                continue
+            groups.setdefault(template_dir.resolve(), {})[label] = (_service_name_for(param_file), parameters)
+        except (OSError, ValueError) as exc:
+            errors.append(f"{label}: {exc}")
+
+    for template_dir, services in sorted(groups.items()):
+        shown = os.path.relpath(template_dir, start)
+        errors.extend(f"{shown}: {e}" for e in validate_local_template(template_dir, services))
+    return errors
 
 
 def _service_name_for(param_file: Path) -> str:
@@ -533,8 +592,9 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
 
         # Point the whole cwd-rooted pipeline at the isolated copy, keeping
         # the real invocation dir reachable for user-facing artifact writes.
-        global _invocation_cwd
+        global _invocation_cwd, _render_copy
         _invocation_cwd = original_cwd
+        _render_copy = (repo_root, tmp)
         os.chdir(tmp)
         yield [folder for folder, _ in rendered]
 
@@ -542,6 +602,7 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
         _invocation_cwd = None
         for folder, _ in rendered:
             _RENDERED_INPUTS.pop(folder.resolve(), None)
+        _render_copy = None
         os.chdir(original_cwd)
         for source_sidecar, real_sidecar in sidecar_pairs:
             # Round-trip the backend-assigned service_id and the local

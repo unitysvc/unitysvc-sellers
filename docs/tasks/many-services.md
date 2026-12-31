@@ -119,15 +119,15 @@ templates/notes/
 ├── provider.json          # copied into every service as it is
 ├── offering.json.j2       # rendered with Jinja2
 ├── listing.json.j2
-└── description.md         # any other file is copied beside them
+└── parameter_schema.json  # every parameter, each with a default
 ```
 
 - `provider.json` is plain JSON, not a template. Without it the rendered
   services have no provider file and fail validation.
 - `offering.json.j2` and `listing.json.j2` must render to JSON.
-- Every other file in the folder, except `config.json`, is copied into each
-  rendered service, so a listing can refer to it by its bare name in
-  `file_path`.
+- `parameter_schema.json` is required. See [template rules](#template-rules).
+- A template attaches no files: take documents from `$doc_preset` /
+  `$file_preset`, or give an `external_url`.
 
 The templates see the param file's `parameters`, plus `service_name` (the path,
 `acme/notes-app`) and `provider_name` (its first segment, `acme`). Set the listing
@@ -156,9 +156,41 @@ name from `service_name`, so the name always matches the path:
     }
     ```
 
+=== "parameter_schema.json"
+
+    ```json
+    {
+      "type": "object",
+      "properties": {
+        "homepage": {"type": "string", "default": "https://example.com"},
+        "product": {"type": "string", "default": "notes-app"},
+        "service_name": {"type": "string", "default": "acme/notes-app"},
+        "summary": {"type": "string", "default": "A note-taking app"}
+      }
+    }
+    ```
+
 With one template only, its files can sit in `templates/` itself and param files
 leave out `template`. With several, give each its own folder and name it in each
 param file.
+
+### Template rules
+
+`specs validate` checks local templates as the platform renders them:
+
+- `parameter_schema.json` declares every parameter the param files send,
+  including `name`, `service_name` or `provider_name` if the template reads
+  them, and gives each a `default`. The template must render into valid files
+  from the defaults alone.
+- The Jinja is limited to output, `{% if %}`, `{% set %}`, conditional
+  expressions, comparisons, `and`/`or`/`not`, attribute and item access,
+  literals and `~`; the filters `tojson`, `default`, `length`, `lower`, `upper`,
+  `trim`, `slugify`, `replace`, `string` and `merge` (`a | merge(b)` unites two
+  mappings); and string methods such as `split`, `strip`, `startswith` and
+  `endswith`. Loops, macros, includes, arithmetic and other calls are refused.
+- A variable that is not set is an error, not an empty string.
+- No rendered file may contain `file_path` or `file_content`.
+- All services of one template have the same `service_type`.
 
 Rendering happens in a temporary copy of the repository each time a `specs`
 command runs; nothing rendered is written to your tree. The commands work on

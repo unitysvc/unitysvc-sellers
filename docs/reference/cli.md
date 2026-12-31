@@ -150,6 +150,11 @@ offline publish checks of ``validate_pooled_service_folder``.
 Each ``&lt;name&gt;.spec.zip`` is checked the same way, and a service written in
 two layouts is an error.
 
+Local templates (``templates/``) are also rendered as the platform renders
+them: the template language, a ``parameter_schema.json`` with a default for
+every parameter, a render with defaults only and one per param file, no
+attached files, and one ``service_type`` per template.
+
 **Usage**:
 
 ```console
