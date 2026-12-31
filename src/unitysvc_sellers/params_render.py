@@ -36,6 +36,7 @@ from typing import Any
 
 from unitysvc_core.utils import deep_merge_dicts
 
+from .pooled_services import MEMBER_TEMPLATE_DIRNAME, find_pooled_service_folders, pooled_service_sidecar
 from .spec_package import SPEC_ZIP_SUFFIX, sidecar_for_zip
 from .template_populate import _deprecate_service, _sanitize_dirname, populate_from_iterator
 from .utils import (
@@ -395,6 +396,7 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
     rendered: list[tuple[Path, Path]] = []  # (folder in copy, REAL sidecar)
     sidecar_pairs: list[tuple[Path, Path]] = []  # (sidecar in copy, REAL sidecar)
     unchanged: dict[Path, bytes] = {}  # sidecar in copy -> its content before the run
+    pooled_pairs: list[tuple[Path, Path]] = []  # (pooled-service identity file in copy, REAL file)
 
     try:
         # A faithful mirror so every template, relative doc ref, and shared file
@@ -518,6 +520,17 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
             if sidecar_in_copy.is_file():
                 unchanged[sidecar_in_copy] = sidecar_in_copy.read_bytes()
 
+        # A pooled service's id and its member template's are whole files of their own, merged by the
+        # upload itself, so one the run changed is copied back as it is.
+        for folder in find_pooled_service_folders(tmp):
+            for sidecar_in_copy in (
+                pooled_service_sidecar(folder),
+                folder / MEMBER_TEMPLATE_DIRNAME / "template_id.json",
+            ):
+                pooled_pairs.append((sidecar_in_copy, repo_root / sidecar_in_copy.relative_to(tmp)))
+                if sidecar_in_copy.is_file():
+                    unchanged[sidecar_in_copy] = sidecar_in_copy.read_bytes()
+
         # Point the whole cwd-rooted pipeline at the isolated copy, keeping
         # the real invocation dir reachable for user-facing artifact writes.
         global _invocation_cwd
@@ -543,6 +556,9 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
                 carry = {k: rendered_data[k] for k in ("service_id", "upstream_test_status") if rendered_data.get(k)}
                 if carry and _read_sidecar_fields(real_sidecar, carry) != carry:
                     _merge_into_sidecar(real_sidecar, carry)
+        for source_sidecar, real_sidecar in pooled_pairs:
+            if source_sidecar.is_file() and source_sidecar.read_bytes() != unchanged.get(source_sidecar):
+                real_sidecar.write_bytes(source_sidecar.read_bytes())
         shutil.rmtree(tmp, ignore_errors=True)
 
 

@@ -735,8 +735,11 @@ class Services:
         root plus the files they refer to (see
         :func:`unitysvc_sellers.spec_package.pack_service`). ``service_status`` is
         the content of the service's ``service.json``, sent beside the archive.
-        Returns the queued ingest task; its result carries ``service_id`` and, when
-        the service was saved but later work failed, ``post_commit_errors``.
+        Returns the queued ingest task. The platform checks the files' content in
+        that task: invalid files end it as ``failed``, with the problems in its
+        ``error``, and nothing is saved. A completed task's result carries
+        ``service_id`` and, when the service was saved but later work failed,
+        ``post_commit_errors``.
         """
         from ._generated.api.seller_services import services_upload_specs as op
         from ._generated.models.service_upload_response import ServiceUploadResponse

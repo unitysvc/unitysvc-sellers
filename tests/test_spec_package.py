@@ -15,6 +15,7 @@ import pytest
 from typer.testing import CliRunner
 from unitysvc_core.utils import find_files_by_pattern as core_find_files
 
+from tests.test_pooled_services import _pooled_service
 from unitysvc_sellers import Client, package_commands
 from unitysvc_sellers.cli import app
 from unitysvc_sellers.exceptions import NotFoundError, ValidationError
@@ -134,6 +135,9 @@ class _Platform:
     def upload(self, payload: dict[str, Any], *, auto_submit: bool) -> SimpleNamespace:
         self.direct.append(payload)
         return self._queue(payload["data"]["listing_data"]["name"])
+
+    def upload_pooled_service(self, payload: dict[str, Any]) -> SimpleNamespace:
+        return self._queue(payload["service_data"]["listing_data"]["name"])
 
     def iter_all(self, limit: int = 200) -> list[SimpleNamespace]:
         return [SimpleNamespace(name=name) for name in self.names]
@@ -343,6 +347,29 @@ class TestUpload:
         assert "routing cache unavailable" in result.notes[0]
         sidecar = json.loads((repo / "specs" / "acme" / "chat" / "service.json").read_text())
         assert "post_commit_errors" not in sidecar
+
+    def test_files_the_platform_refuses_fail_their_task(self, repo: Path) -> None:
+        folder = _write_service(repo)
+        platform = _Platform()
+        problem = "Invalid spec files: listing: name: Field required"
+        platform.wait = lambda *ids, **kwargs: {i: {"status": "failed", "error": problem} for i in ids}
+
+        result = upload_directory(platform, repo, zip_specs=True)  # type: ignore[arg-type]
+
+        assert (result.services.success, result.services.failed) == (0, 1)
+        assert result.services.errors[0]["error"] == problem
+        assert not (folder / "service.json").exists()
+
+    def test_a_zip_holding_an_identity_file_is_not_sent(self, repo: Path) -> None:
+        files = pack_service(_write_service(repo))
+        archive = repo / "chat.spec.zip"
+        archive.write_bytes(write_spec_zip({**files, "service.json": b"{}"}))
+        platform = _Platform()
+
+        result = upload_directory(platform, repo, bundle=archive)  # type: ignore[arg-type]
+
+        assert platform.zips == []
+        assert "service.json" in result.services.errors[0]["error"]
 
 
 class TestFingerprint:
@@ -591,3 +618,22 @@ class TestLocalTemplates:
         check.write_bytes(check.read_bytes() + b"# changed\n")
         run()
         assert len(platform.direct) == 3, "a template file counts"
+
+    @pytest.mark.parametrize("zip_specs", [False, True])
+    def test_a_pooled_service_keeps_its_ids(self, repo: Path, monkeypatch: pytest.MonkeyPatch, zip_specs: bool) -> None:
+        from unitysvc_sellers.params_render import materialized_param_specs
+
+        self._repo(repo)
+        folder = _pooled_service(repo)
+        sidecar = folder / "llm-fast.service.json"
+        template_id = folder / "member-template" / "template_id.json"
+        monkeypatch.chdir(repo)
+        platform = _Platform()
+        platform.extra_result = {"member_template_id": "template-1"}
+
+        with materialized_param_specs(repo):
+            result = _upload(platform, Path.cwd(), name="labs/llm-fast", zip_specs=zip_specs)
+
+        assert result.services.success == 1, result.services.errors
+        assert json.loads(sidecar.read_text()) == {"service_id": "id-labs/llm-fast"}
+        assert json.loads(template_id.read_text()) == {"id": "template-1", "name": "llm-fast"}

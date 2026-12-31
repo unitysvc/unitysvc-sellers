@@ -79,6 +79,7 @@ from .pooled_services import (
 from .spec_package import (
     SPEC_ZIP_SUFFIX,
     bundle_service_name,
+    check_root_entries,
     discover_spec_zips,
     find_layout_conflicts,
     input_digest,
@@ -490,7 +491,7 @@ class _ZipJob:
         """The ZIP to send; a ZIP file is sent as it is."""
         if self.folder is None:
             content = self.path.read_bytes()
-            read_spec_zip(content)  # refuse what the platform would before sending it
+            check_root_entries(read_spec_zip(content))  # refuse what the platform would before sending it
             return content
         return write_spec_zip(pack_service(self.folder, catalog_dir=catalog_dir, pooled=self.pooled))
 

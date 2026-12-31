@@ -134,6 +134,9 @@ files, generators and `service.json` are left out, and a reference to a hidden
 or credential file is refused. The platform limits a ZIP to 20 MB, 200 files,
 10 MB per file and 50 MB unpacked.
 
+The platform checks the files after it accepts the ZIP, so a problem in them
+shows as a failed upload that lists what is wrong, and nothing is saved.
+
 ```bash
 usvc seller specs pack                      # write packed/<name>.spec.zip
 usvc seller specs validate packed/acme/chat-api.spec.zip
