@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from typer.testing import CliRunner
 
 from unitysvc_sellers.cli import app
@@ -117,9 +118,88 @@ def test_credentials_never_become_defaults(tmp_path: Path) -> None:
     assert FAKE_KEY not in text and "hunter2" not in text
     for name in ("api_key", "password", "extra", "hook", "fallback"):
         assert properties[name]["default"] is None, name
-    assert properties["env_api_key_name"] == {"default": "ACME_API_KEY", "format": "secret", "type": "string"}
+    assert properties["env_api_key_name"] == {
+        "default": "ACME_API_KEY",
+        "pattern": "^[A-Z_][A-Z0-9_]*$",
+        "type": "string",
+    }
     assert properties["headers"]["default"] == {"Authorization": "Bearer ${ secrets.ACME_API_KEY }"}
     assert {("sensitive", "api_key"), ("sensitive", "extra"), ("missing-default", "password")} <= _flags(root)
+
+
+def _keyed(reference: str) -> str:
+    """OFFERING with ``reference`` as the channel's api_key."""
+    url = '"base_url": "{{ base_url }}"'
+    return OFFERING.replace(url, f'{url}, "api_key": "{reference}"')
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "${ secrets.{{ key_name }} }",
+        "${secrets.{{- key_name | default('ACME_API_KEY') -}} ?? none }",
+        "{{ '${ secrets.' ~ key_name ~ ' }' }}",
+    ],
+)
+def test_a_name_used_as_the_sellers_secret_is_format_secret(tmp_path: Path, reference: str) -> None:
+    root = _repo(tmp_path, {"acme/a": _service(key_name="ACME_API_KEY")}, offering=_keyed(reference))
+
+    prop = _properties(root)["key_name"]
+
+    assert prop == {"default": "ACME_API_KEY", "format": "secret", "type": "string"}
+    assert not [kind for kind, _ in _flags(root) if kind == "secret-owner"]
+
+
+def test_a_name_used_as_the_customers_secret_is_not_format_secret(tmp_path: Path) -> None:
+    offering = _keyed("${ customer_secrets.{{ env_api_key_name }} }")
+    root = _repo(tmp_path, {"acme/a": _service(env_api_key_name="ACME_API_KEY")}, offering=offering)
+
+    proposals, _ = propose_schemas(root)
+
+    assert proposals[0].schema["properties"]["env_api_key_name"] == {
+        "default": "ACME_API_KEY",
+        "pattern": "^[A-Z_][A-Z0-9_]*$",
+        "type": "string",
+    }
+    assert ("secret-owner", "env_api_key_name") not in _flags(root)
+    assert validate_proposal(proposals[0]) == []
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "${ secrets.{{ env_api_key_name }} ?? ${ customer_secrets.{{ env_api_key_name }} }",
+        "${ customer_secrets.{{ env_api_key_name }}_KEY }",
+        "${ customer_secrets.{{ env_api_key_name | upper }} }",
+        "{% raw %}${ customer_secrets.{{ params.env_api_key_name }} }{% endraw %}",
+    ],
+)
+def test_unclear_ownership_is_flagged_and_not_format_secret(tmp_path: Path, reference: str) -> None:
+    root = _repo(tmp_path, {"acme/a": _service(env_api_key_name="ACME_API_KEY")}, offering=_keyed(reference))
+
+    assert "format" not in _properties(root)["env_api_key_name"]
+    assert ("secret-owner", "env_api_key_name") in _flags(root)
+
+
+def test_an_existing_secret_format_on_a_customer_name_is_flagged(tmp_path: Path) -> None:
+    offering = _keyed("${ customer_secrets.{{ env_api_key_name }} }")
+    root = _repo(tmp_path, {"acme/a": _service(env_api_key_name="ACME_API_KEY")}, offering=offering)
+    reviewed = {"default": "ACME_API_KEY", "format": "secret", "type": "string"}
+    _write(root / "templates/parameter_schema.json", {"properties": {"env_api_key_name": reviewed}})
+
+    assert _properties(root)["env_api_key_name"] == reviewed
+    assert ("secret-owner", "env_api_key_name") in _flags(root)
+
+
+def test_a_secret_name_may_be_blank_or_unsent(tmp_path: Path) -> None:
+    offering = _keyed("${ customer_secrets.{{ key_name }} }${ customer_secrets.{{ unsent_name }} }")
+    root = _repo(tmp_path, {"acme/a": _service(key_name="")}, offering=offering)
+
+    properties = _properties(root)
+
+    assert properties["key_name"]["pattern"] == "^([A-Z_][A-Z0-9_]*)?$"
+    assert properties["unsent_name"] == {"default": None, "type": ["string", "null"], "pattern": "^[A-Z_][A-Z0-9_]*$"}
+    assert ("missing-default", "unsent_name") in _flags(root)
 
 
 def test_one_credential_keeps_every_value_of_a_parameter_out(tmp_path: Path) -> None:

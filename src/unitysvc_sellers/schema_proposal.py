@@ -15,6 +15,13 @@ Path-derived names
     declares them, and a value in the param file wins. A proposal therefore
     declares the ones the template reads.
 
+Secret names
+    A parameter may hold the *name* of a secret. ``format: secret`` means a
+    secret of the seller's: the platform looks the name up among them and can
+    refuse the service. So it is proposed only when the bodies use the
+    parameter as ``${ secrets.<value> }``. A ``${ customer_secrets.<value> }``
+    name gets a ``pattern`` instead. Both uses, or neither, are flagged.
+
 Safe to rerun
     A property already in an existing ``parameter_schema.json`` is kept as
     written; only new names are added and nothing is removed.
@@ -67,6 +74,7 @@ _NO_VALUE = object()
 # Flag kinds, in the order reports list them.
 FLAG_KINDS: dict[str, str] = {
     "sensitive": "sensitive: check what the parameter holds",
+    "secret-owner": "secret name: check whose secret it is, and so whether it is format: secret",
     "missing-default": "missing default: null was proposed, set a real value",
     "ambiguous-type": "ambiguous type",
     "template-syntax": "value holds template syntax; the default is wrapped in {% raw %} so it stays literal",
@@ -95,6 +103,9 @@ _CREDENTIAL_VALUE = re.compile(
 _SECRET_REFERENCE = re.compile(r"\$\{[^{}]*\}|\{\{\s*params\.\w+\s*\}\}")
 _REFERENCE_SYNTAX = re.compile(r"[a-z][a-z0-9+.-]*://|\b(?:Bearer|Basic|Token)\b|[\s/:@?&=]")
 _SECRET_NAME = re.compile(SECRET_NAME_PATTERN)
+# The template text before and after the ``{{ x }}`` of ``${ secrets.{{ x }} }``.
+_REFERENCE_HEAD = re.compile(r"\$\{\s*(secrets|customer_secrets)\.\s*$")
+_REFERENCE_TAIL = re.compile(r"\s*(\}|\?\?)")
 
 
 @dataclass(frozen=True, order=True)
@@ -120,6 +131,8 @@ class _Usage:
     guarded: set[str] = field(default_factory=set)
     # Literal fallbacks of ``name | default(<literal>)``.
     fallbacks: dict[str, list[Any]] = field(default_factory=dict)
+    # Namespaces (``secrets``, ``customer_secrets``) a variable names a secret in.
+    secret_owners: dict[str, set[str]] = field(default_factory=dict)
 
 
 def find_templates(root: Path) -> list[Path]:
@@ -154,6 +167,43 @@ def _template_sources(template_dir: Path) -> Iterator[str]:
                 queue.append(template_dir / str(include.template.value))
 
 
+def _literal_text(node: jinja2.nodes.Node) -> str | None:
+    if isinstance(node, jinja2.nodes.TemplateData):
+        return node.data
+    if isinstance(node, jinja2.nodes.Const) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _secret_references(tree: jinja2.nodes.Template) -> Iterator[tuple[str, str]]:
+    """``(variable, namespace)`` for each ``${ <namespace>.<variable> }`` written.
+
+    Covers ``{{ x }}`` inside the text and ``"..." ~ x ~ "..."``. Only the
+    whole secret name counts: ``${ secrets.{{ x }}_KEY }`` does not.
+    """
+    for node in tree.find_all((jinja2.nodes.Output, jinja2.nodes.Concat)):
+        assert isinstance(node, jinja2.nodes.Output | jinja2.nodes.Concat)
+        before, name, namespace, after = "", "", "", ""
+        for part in [*node.nodes, None]:
+            text = None if part is None else _literal_text(part)
+            if text is not None:
+                if name:
+                    after += text
+                else:
+                    before += text
+                continue
+            if name and _REFERENCE_TAIL.match(after):
+                yield name, namespace
+            head = _REFERENCE_HEAD.search(after if name else before)
+            while isinstance(part, jinja2.nodes.Filter) and part.name in ("default", "d"):
+                part = part.node
+            if head and isinstance(part, jinja2.nodes.Name):
+                name, namespace = part.name, head.group(1)
+            else:
+                name, namespace = "", ""
+            before, after = "", ""
+
+
 def _template_usage(template_dir: Path) -> _Usage:
     usage = _Usage()
     env = jinja2.Environment()
@@ -179,6 +229,8 @@ def _template_usage(template_dir: Path) -> _Usage:
             except jinja2.nodes.Impossible:
                 fallback = _NO_VALUE
             usage.fallbacks.setdefault(node.node.name, []).append(fallback)
+        for variable, namespace in _secret_references(tree):
+            usage.secret_owners.setdefault(variable, set()).add(namespace)
     usage.read = loaded - assigned - set(env.globals) - {"loop", "caller", "varargs", "kwargs"}
     usage.guarded &= usage.read
     return usage
@@ -255,9 +307,9 @@ def _propose_property(
     fallback = fallbacks[0] if fallbacks and all(f is not _NO_VALUE for f in fallbacks) and _same(fallbacks) else None
     everywhere = total > 0 and len(values) == total
 
-    sensitive = bool(_SENSITIVE_NAME.search(name))
-    holds_names = all(_is_secret_name(v) and not _holds_credential(v, name) for v in observed)
-    if sensitive and observed and types == ["string"] and holds_names:
+    owners = usage.secret_owners.get(name, set())
+    holds_names = _holds_secret_names(name, observed, owners)
+    if holds_names and owners == {"secrets"}:
         default = observed[0] if everywhere and _same(observed) else ""
         return {"type": "string", "format": "secret", "default": default}
 
@@ -279,7 +331,35 @@ def _propose_property(
     prop: dict[str, Any] = {"default": default}
     if types and types != ["null"]:
         prop["type"] = types[0] if len(types) == 1 else types
+    elif holds_names:
+        prop["type"] = ["string", "null"] if default is None else "string"
+    if holds_names:
+        # Blank stands for "no key", as it does for a secret-typed parameter.
+        blank = "" in observed or default == ""
+        prop["pattern"] = f"^({SECRET_NAME_PATTERN[1:-1]})?$" if blank else SECRET_NAME_PATTERN
     return prop
+
+
+def _holds_secret_names(name: str, observed: list[Any], owners: set[str]) -> bool:
+    """True if the parameter is meant to hold the name of a secret."""
+    if not owners and not (observed and _SENSITIVE_NAME.search(name)):
+        return False
+    return all(_is_secret_name(v) and not _holds_credential(v, name) for v in observed)
+
+
+def _secret_owner_note(name: str, prop: Mapping[str, Any], observed: list[Any], usage: _Usage) -> str:
+    """Why a person has to look at ``format: secret``, or "" if usage settles it."""
+    owners = usage.secret_owners.get(name, set())
+    formatted = prop.get("format") == "secret"
+    if len(owners) > 1:
+        return "used as both ${ secrets.* } and ${ customer_secrets.* }"
+    if owners == {"customer_secrets"} and formatted:
+        return "names the customer's secret, but format: secret is looked up among yours; remove it"
+    if owners == {"secrets"} and not formatted:
+        return "names your secret, but is not format: secret"
+    if not owners and (formatted or _holds_secret_names(name, observed, owners)):
+        return "no ${ secrets.* } or ${ customer_secrets.* } in the template uses it directly"
+    return ""
 
 
 def _flags_for(
@@ -299,6 +379,8 @@ def _flags_for(
         yield Flag("sensitive", name, "a value looks like a credential")
     if _holds_credential(default, name):
         yield Flag("sensitive", name, "the existing default looks like a credential")
+    if note := _secret_owner_note(name, prop, observed, usage):
+        yield Flag("secret-owner", name, note)
     if "default" not in prop or default is None:
         yield Flag("missing-default", name)
     if any(isinstance(v, str) and _is_templated(v) for v in observed):

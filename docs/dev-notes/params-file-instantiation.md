@@ -200,7 +200,10 @@ usvc seller specs propose-schema -o /tmp/out   # elsewhere; the repository is un
 It reads every param file and override of each template, keeps properties that
 a schema file already has, lists what needs a decision (ambiguous types,
 missing defaults, sensitive fields) and prints what the shared rules still
-refuse. Credential-like values never become defaults. Review the result,
+refuse. Credential-like values never become defaults. A parameter naming a
+secret gets `format: secret` only when the template uses it as
+`${ secrets.<value> }`, your own secret. A `${ customer_secrets.<value> }` name
+gets a `pattern` instead; both uses, or neither, are flagged. Review the result,
 in particular every default that differs from what omitting the parameter did.
 
 Under the shared rules the path-derived names (`name`, `service_name`,
