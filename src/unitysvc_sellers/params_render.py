@@ -45,6 +45,7 @@ from unitysvc_core.local_template import (
 from unitysvc_core.template_render import FormRenderError
 from unitysvc_core.utils import deep_merge_dicts
 
+from .local_templates import TEMPLATE_ID_FILE
 from .pooled_services import MEMBER_TEMPLATE_DIRNAME, find_pooled_service_folders, pooled_service_sidecar
 from .spec_package import SPEC_ZIP_SUFFIX, sidecar_for_zip
 from .template_files import template_attaches_files
@@ -104,7 +105,7 @@ def invocation_cwd() -> Path:
 _RESERVED_STEMS = {"provider", "offering", "listing", "service", "promotion", "service_group", "config"}
 # Template-dir files that must NOT be copied verbatim into a rendered folder:
 # the two rendered templates and the populator's config.
-_NON_BUNDLED = {"offering.json.j2", "listing.json.j2", "config.json"}
+_NON_BUNDLED = {"offering.json.j2", "listing.json.j2", "config.json", PARAMETER_SCHEMA_FILE, TEMPLATE_ID_FILE}
 _SYSTEM_STATUS_VALUES = {"draft", "ready", "deprecated"}
 
 
@@ -177,6 +178,20 @@ def rendered_inputs(folder: Path) -> dict[Path, bytes] | None:
     return _RENDERED_INPUTS.get(folder.resolve())
 
 
+def authored_inputs(tdir: Path, param_file: Path) -> dict[Path, bytes]:
+    """What a service of a local template is authored as: the template's files, its param file and override."""
+    return {
+        p.resolve(): p.read_bytes()
+        for p in (*_template_files(tdir), param_file, override_file_for(param_file))
+        if p.is_file()
+    }
+
+
+def local_template_dir(param_file: Path) -> Path | None:
+    """The local template directory of a param file, or None when its template is on the platform."""
+    return _resolve_template_dir_or_none(param_file, load_param_data(param_file).get("template"))
+
+
 def _template_files(tdir: Path) -> list[Path]:
     """A template's own files, without the sub-folders that are other templates and without identity."""
     others = [p.parent for p in tdir.rglob("listing.json.j2") if p.parent != tdir]
@@ -184,7 +199,7 @@ def _template_files(tdir: Path) -> list[Path]:
         p
         for p in sorted(tdir.rglob("*"))
         if p.is_file()
-        and p.name != "template_id.json"
+        and p.name != TEMPLATE_ID_FILE
         and "__pycache__" not in p.parts
         and not is_hidden_path(p, tdir)
         and not any(p.is_relative_to(other) for other in others)
@@ -462,7 +477,7 @@ def validate_system_param_file(param_file: Path) -> list[str]:
 
 
 @contextmanager
-def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
+def materialized_param_specs(root: Path, *, for_upload: bool = False) -> Iterator[list[Path]]:
     """Render every param file into an **isolated temp copy** of the repo and
     ``chdir`` into it for the duration of the ``with`` block, then restore the
     cwd and remove the copy.
@@ -486,6 +501,11 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
     folder paths (inside the copy). Use ``specs expand`` for a persistent,
     inspectable render.
 
+    With ``for_upload``, a param file whose local template can be uploaded is
+    not rendered: ``specs upload`` sends the template and the parameters. Only
+    the services of a template that attaches files are rendered, to be sent as
+    direct JSON.
+
     No-op — no copy, no ``chdir`` — when the repo has no param files, so
     concrete-only repos are unaffected.
 
@@ -505,7 +525,7 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
     rendered: list[tuple[Path, Path]] = []  # (folder in copy, REAL sidecar)
     sidecar_pairs: list[tuple[Path, Path]] = []  # (sidecar in copy, REAL sidecar)
     unchanged: dict[Path, bytes] = {}  # sidecar in copy -> its content before the run
-    pooled_pairs: list[tuple[Path, Path]] = []  # (pooled-service identity file in copy, REAL file)
+    whole_file_pairs: list[tuple[Path, Path]] = []  # (pooled-service or template identity in copy, REAL file)
 
     try:
         # A faithful mirror so every template, relative doc ref, and shared file
@@ -559,15 +579,33 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
             }
             groups.setdefault(tdir, []).append((pf, ctx))
 
+        if for_upload:
+            for tdir, items in list(groups.items()):
+                if template_attaches_files(tdir):
+                    continue
+                del groups[tdir]
+                for pf, ctx in items:
+                    if (pf.parent / pf.stem).exists():
+                        raise ParamRenderError(
+                            f"both {pf.name} and folder {pf.stem}/ exist for service "
+                            f"'{ctx['service_name']}' — a service is one or the other."
+                        )
+                    sidecar_in_copy = _sidecar_for(pf)
+                    sidecar_pairs.append((sidecar_in_copy, repo_root / sidecar_in_copy.relative_to(tmp)))
+                identity = tdir / TEMPLATE_ID_FILE
+                whole_file_pairs.append((identity, repo_root / identity.relative_to(tmp)))
+                if identity.is_file():
+                    unchanged[identity] = identity.read_bytes()
+
         for tdir, items in groups.items():
             specs_root = _specs_root_for(items[0][0])
             _populate(tdir, [ctx for _pf, ctx in items], specs_root)
             extras = [f for f in tdir.iterdir() if f.is_file() and f.name not in (_NON_BUNDLED | {"provider.json"})]
             for pf, ctx in items:
                 folder = specs_root / ctx["name"]
-                if not folder.is_dir():
-                    # It did not render: ``specs validate`` reports why, and
-                    # the param file stays as it is.
+                if not folder.is_dir() or (for_upload and not (folder / "listing.json").is_file()):
+                    # It did not render: the param file stays, and ``specs
+                    # validate`` or the upload reports why.
                     continue
                 # Bundle the template's other files (e.g. connectivity.sh.j2)
                 # so the folder is self-contained (provider.json already copied).
@@ -591,11 +629,7 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
                 rendered.append((folder, real_sidecar))
                 sidecar_pairs.append((folder / "service.json", real_sidecar))
                 # What the folder was authored as, for its fingerprint.
-                _RENDERED_INPUTS[folder.resolve()] = {
-                    p.resolve(): p.read_bytes()
-                    for p in (*_template_files(tdir), pf, override_file_for(pf))
-                    if p.is_file()
-                }
+                _RENDERED_INPUTS[folder.resolve()] = authored_inputs(tdir, pf)
                 # Drop the param file in the copy so the walk sees exactly one
                 # form (the rendered folder) per service.
                 pf.unlink()
@@ -632,7 +666,7 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
                 pooled_service_sidecar(folder),
                 folder / MEMBER_TEMPLATE_DIRNAME / "template_id.json",
             ):
-                pooled_pairs.append((sidecar_in_copy, repo_root / sidecar_in_copy.relative_to(tmp)))
+                whole_file_pairs.append((sidecar_in_copy, repo_root / sidecar_in_copy.relative_to(tmp)))
                 if sidecar_in_copy.is_file():
                     unchanged[sidecar_in_copy] = sidecar_in_copy.read_bytes()
 
@@ -663,7 +697,7 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
                 carry = {k: rendered_data[k] for k in ("service_id", "upstream_test_status") if rendered_data.get(k)}
                 if carry and _read_sidecar_fields(real_sidecar, carry) != carry:
                     _merge_into_sidecar(real_sidecar, carry)
-        for source_sidecar, real_sidecar in pooled_pairs:
+        for source_sidecar, real_sidecar in whole_file_pairs:
             if source_sidecar.is_file() and source_sidecar.read_bytes() != unchanged.get(source_sidecar):
                 real_sidecar.write_bytes(source_sidecar.read_bytes())
         shutil.rmtree(tmp, ignore_errors=True)

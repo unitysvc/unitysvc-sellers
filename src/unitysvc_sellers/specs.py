@@ -15,6 +15,7 @@ from . import example, format_data, package_commands, populate, schema_proposal,
 from . import list as list_cmd
 from .client import Client
 from .commands._helpers import api_key_option, base_url_option
+from .local_templates import TemplateResolver, declared_parameters
 from .params_render import (
     ParamRenderError,
     _resolve_template_dir_or_none,
@@ -30,7 +31,6 @@ from .pooled_services import (
     load_member_template,
     read_pooled_service_id,
 )
-from .upload import _resolve_system_template_id
 from .utils import (
     MEMBER_SERVICES_DIRNAMES,
     find_files_by_pattern,
@@ -73,9 +73,11 @@ def _expand_system_param_file(
     if not isinstance(parameters, dict):
         raise ParamRenderError(f"{param_file}: parameters must be a JSON object.")
 
-    template_id = _resolve_system_template_id(client, template_ref)
-    rendered = client.services.render_from_template(template_id, parameters=parameters)
     service_name = service_name_for_param(param_file)
+    template = TemplateResolver(client).resolve(template_ref)
+    if "/" in template_ref:
+        parameters = declared_parameters(template.parameter_schema, service_name, parameters)
+    rendered = client.services.render_from_template(template.id, parameters=parameters)
     expanded_root = Path(output_dir) if output_dir is not None else _system_expand_root(param_file)
     folder = expanded_root if flat else expanded_root / service_name
     if not flat and folder.exists():
@@ -117,7 +119,7 @@ def _expand_params(ctx: typer.Context) -> None:
     if not sub or sub in {"format", "populate", "expand", "unpack", "download", "propose-schema"}:
         return
     try:
-        ctx.with_resource(materialized_param_specs(Path.cwd()))
+        ctx.with_resource(materialized_param_specs(Path.cwd(), for_upload=sub == "upload"))
     except ParamRenderError as exc:
         console.print(f"[red]✗[/red] Param render error: {exc}")
         raise typer.Exit(1) from exc

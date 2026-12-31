@@ -6,8 +6,8 @@ each service only its values in a small **param file**. Three ways:
 | You have | Use | Who renders the template |
 |---|---|---|
 | a template the platform offers | [a system template](#system-templates) | the platform, at upload |
-| a few services of your own shape | [a local template and param files](#local-templates) | the `specs` commands, on your machine |
-| many services from a list (an upstream's models) | [a populator](#populators) that writes the param files | the same |
+| a few services of your own shape | [a local template and param files](#local-templates) | the platform, at upload; the `specs` commands preview it on your machine |
+| many services from a list (an upstream's models) | [a populator](#populators) that writes the param files | as for the template they use |
 
 A repository can mix these with ordinary [service folders](repository.md).
 
@@ -43,7 +43,8 @@ usually a `template`:
 
 A param file's `template` names a local template when the folder
 `templates/<template>/` exists; with no `template` key the folder is `templates/`
-itself. Otherwise the name is taken as a system template.
+itself. Otherwise the name is taken as a template on the platform: a system
+template, or [another account's](#templates-of-other-accounts).
 
 So a misspelled local template name is read as a system template. `specs
 validate` passes it, since it cannot check a system template offline, and the
@@ -110,31 +111,65 @@ A member of a pooled service is a system-template param file under
 `member-services/` instead of `specs/`: see
 [join a pooled service](../recipes/platform-member.md).
 
+## Templates of other accounts
+
+A template another account published is named by account and template:
+
+```json
+{"template": "acme/llm", "parameters": {"model": "notes-1"}}
+```
+
+`acme/llm` is the newest active version at upload. `acme/llm:<template_id>`
+keeps one version. A template decides what the service contains, including
+upstream URLs and which of **your** secrets it reads, so pin a version unless
+you trust the publisher with that. With `--state`, a newer version of an
+unpinned name sends the service again; `--since` compares only your repository,
+so it does not see one.
+
 ## Local templates
 
 A local template is a folder under `templates/`:
 
 ```text
 templates/notes/
-├── provider.json          # copied into every service as it is
+├── provider.json          # the provider of every service
 ├── offering.json.j2       # rendered with Jinja2
 ├── listing.json.j2
-└── parameter_schema.json  # every parameter, each with a default
+├── parameter_schema.json  # every parameter, each with a default
+└── template_id.json       # written by upload; commit it
 ```
 
-- `provider.json` is plain JSON, not a template. Without it the rendered
-  services have no provider file and fail validation.
 - `offering.json.j2` and `listing.json.j2` must render to JSON.
-- `parameter_schema.json` is required. See [template rules](#template-rules).
+- `parameter_schema.json` is required: a JSON Schema whose `properties`
+  declare every parameter the template takes, each with a `default`. A param
+  file may not send a parameter it does not declare. See
+  [template rules](#template-rules).
 - A template on the platform attaches no files: take documents from
   `$doc_preset` / `$file_preset`, or give an `external_url`. A local template
   that does attach files is not refused. Its services are uploaded as direct
-  JSON, with no link to the template, so the rules above do not apply to it.
-  `specs validate` warns, and checks the expanded specs and their files.
+  JSON, **with no link to the template**, so the rules above do not apply to
+  them. The services of a template that attaches no files stay bound to it.
+  `specs validate` warns about the first kind, and checks their expanded specs
+  and files.
 
-The templates see the param file's `parameters`, plus `service_name` (the path,
-`acme/notes-app`) and `provider_name` (its first segment, `acme`). Set the listing
-name from `service_name`, so the name always matches the path:
+The templates see the param file's `parameters`. The path gives `name` and
+`service_name` (`acme/notes-app`) and `provider_name` (its first segment,
+`acme`); upload sends those the schema declares. Set the listing name from
+`service_name`, so the name always matches the path:
+
+=== "parameter_schema.json"
+
+    ```json
+    {
+      "type": "object",
+      "properties": {
+        "product": {"type": "string", "default": "product"},
+        "summary": {"type": "string", "default": "An app"},
+        "homepage": {"type": "string", "default": "https://example.com"},
+        "service_name": {"type": "string", "default": "acme/app"}
+      }
+    }
+    ```
 
 === "offering.json.j2"
 
@@ -204,6 +239,36 @@ usvc seller specs validate
 usvc seller specs run-tests acme/notes-app
 usvc seller specs upload acme/notes-app
 ```
+
+### What upload does
+
+`specs upload` sends the template once, then each service's template id and
+parameters (the override merged in). The platform renders the service and keeps
+the parameters. It checks the template first, with the defaults only, and
+refuses one it cannot render: the platform's template language has no loops,
+macros or includes, and a missing variable is an error.
+
+- The template is yours, named after its folder (`default` for `templates/`
+  itself, unless its `template_id.json` has a `name`).
+- Changed content is a new version; identical content reuses the existing one.
+  Commit `template_id.json`. Only an upload to production replaces an id already
+  in it.
+- A service already uploaded as expanded JSON moves to the template on its next
+  upload and keeps its id.
+- After a new version, upload every service that uses it. An upload of only some
+  of them warns about your services left on an older version.
+
+A template on the platform cannot attach files. If a body of yours refers to one
+(`file_path`, `file_content`, or a local `logo`, `terms_of_service` or
+`instance_spec`), the template is not uploaded: its services are rendered on your
+machine, with every other file of the folder but `config.json` copied beside
+them, and sent as expanded JSON. Their parameters cannot be edited online. The
+platform refuses this for a service already managed by a template.
+
+Every other `specs` command renders the templates on your machine, in a
+temporary copy of the repository; nothing rendered is written to your tree. That
+rendering is plain Jinja2: it does not apply the schema's defaults or the
+platform's limits, so it can differ from what the platform renders.
 
 To read what a param file renders to, write it out with `specs expand`. The
 result goes to `expanded/<name>/`, which no command reads back, so it may go

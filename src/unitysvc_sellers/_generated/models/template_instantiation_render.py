@@ -18,7 +18,7 @@ T = TypeVar("T", bound="TemplateInstantiationRender")
 
 @_attrs_define
 class TemplateInstantiationRender:
-    """Render a platform-owned template without creating a service."""
+    """Render a template without creating a service."""
 
     template_id: UUID
     parameters: TemplateInstantiationRenderParameters | Unset = UNSET

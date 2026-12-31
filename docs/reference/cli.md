@@ -246,7 +246,7 @@ $ usvc seller specs upload [OPTIONS] [name]
 
 **Options**:
 
-* `--zip`: Send hand-written service folders as spec ZIPs, so the platform keeps the files and &#x27;specs download&#x27; returns them. Services rendered from templates are sent as before.
+* `--zip`: Send hand-written service folders as spec ZIPs, so the platform keeps the files and &#x27;specs download&#x27; returns them. Services written as param files are not affected.
 * `--sidecar <path>`: With a ZIP file argument, read and write this identity file instead of the &lt;name&gt;.service.json beside the ZIP: one file per environment.
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]

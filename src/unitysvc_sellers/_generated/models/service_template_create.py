@@ -26,7 +26,7 @@ T = TypeVar("T", bound="ServiceTemplateCreate")
 
 @_attrs_define
 class ServiceTemplateCreate:
-    """Schema for creating/updating a ServiceTemplate (admin upload).
+    """Schema for publishing a ServiceTemplate (admin upload, member template).
 
     ``status`` defaults to ``draft``; the renderer bodies and schemas are
     required so the stored row is self-contained.
@@ -54,6 +54,7 @@ class ServiceTemplateCreate:
 
     AI modalities (vision, tools, rerank, etc.) are tracked via the
     `capabilities` list on ServiceOffering, not service_type. """
+    parameter_schema: ServiceTemplateCreateServiceTemplateCreateParameterSchema
     offering_template: str
     listing_template: str
     provider_template: str
@@ -68,7 +69,6 @@ class ServiceTemplateCreate:
     auto-deprecates the prior active one. Deprecated templates can no longer
     generate net-new services, but services already built from them can still
     be revised against their pinned version. """
-    parameter_schema: ServiceTemplateCreateServiceTemplateCreateParameterSchema | Unset = UNSET
     parameter_ui_schema: None | ServiceTemplateCreateParameterUiSchemaType0 | Unset = UNSET
     constants: ServiceTemplateCreateServiceTemplateCreateConstants | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -85,6 +85,8 @@ class ServiceTemplateCreate:
         display_name = self.display_name
 
         service_type: str = self.service_type
+
+        parameter_schema = self.parameter_schema.to_dict()
 
         offering_template = self.offering_template
 
@@ -110,10 +112,6 @@ class ServiceTemplateCreate:
         if not isinstance(self.status, Unset):
             status = self.status
 
-        parameter_schema: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.parameter_schema, Unset):
-            parameter_schema = self.parameter_schema.to_dict()
-
         parameter_ui_schema: dict[str, Any] | None | Unset
         if isinstance(self.parameter_ui_schema, Unset):
             parameter_ui_schema = UNSET
@@ -134,6 +132,7 @@ class ServiceTemplateCreate:
                 "version": version,
                 "display_name": display_name,
                 "service_type": service_type,
+                "parameter_schema": parameter_schema,
                 "offering_template": offering_template,
                 "listing_template": listing_template,
                 "provider_template": provider_template,
@@ -145,8 +144,6 @@ class ServiceTemplateCreate:
             field_dict["id"] = id
         if status is not UNSET:
             field_dict["status"] = status
-        if parameter_schema is not UNSET:
-            field_dict["parameter_schema"] = parameter_schema
         if parameter_ui_schema is not UNSET:
             field_dict["parameter_ui_schema"] = parameter_ui_schema
         if constants is not UNSET:
@@ -174,6 +171,10 @@ class ServiceTemplateCreate:
         display_name = d.pop("display_name")
 
         service_type = check_service_type_enum(d.pop("service_type"))
+
+        parameter_schema = ServiceTemplateCreateServiceTemplateCreateParameterSchema.from_dict(
+            d.pop("parameter_schema")
+        )
 
         offering_template = d.pop("offering_template")
 
@@ -214,13 +215,6 @@ class ServiceTemplateCreate:
         else:
             status = check_template_status_enum(_status)
 
-        _parameter_schema = d.pop("parameter_schema", UNSET)
-        parameter_schema: ServiceTemplateCreateServiceTemplateCreateParameterSchema | Unset
-        if isinstance(_parameter_schema, Unset):
-            parameter_schema = UNSET
-        else:
-            parameter_schema = ServiceTemplateCreateServiceTemplateCreateParameterSchema.from_dict(_parameter_schema)
-
         def _parse_parameter_ui_schema(data: object) -> None | ServiceTemplateCreateParameterUiSchemaType0 | Unset:
             if data is None:
                 return data
@@ -250,13 +244,13 @@ class ServiceTemplateCreate:
             version=version,
             display_name=display_name,
             service_type=service_type,
+            parameter_schema=parameter_schema,
             offering_template=offering_template,
             listing_template=listing_template,
             provider_template=provider_template,
             description=description,
             id=id,
             status=status,
-            parameter_schema=parameter_schema,
             parameter_ui_schema=parameter_ui_schema,
             constants=constants,
         )

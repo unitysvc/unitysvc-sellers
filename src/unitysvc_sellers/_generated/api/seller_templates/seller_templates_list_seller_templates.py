@@ -16,6 +16,7 @@ def _get_kwargs(
     skip: int | Unset = 0,
     limit: int | Unset = 100,
     service_type: None | ServiceTypeEnum | Unset = UNSET,
+    owned: bool | Unset = False,
     authorization: None | str | Unset = UNSET,
     x_role_id: None | str | Unset = UNSET,
 ) -> dict[str, Any]:
@@ -40,6 +41,8 @@ def _get_kwargs(
     else:
         json_service_type = service_type
     params["service_type"] = json_service_type
+
+    params["owned"] = owned
 
     params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
@@ -89,21 +92,24 @@ def sync_detailed(
     skip: int | Unset = 0,
     limit: int | Unset = 100,
     service_type: None | ServiceTypeEnum | Unset = UNSET,
+    owned: bool | Unset = False,
     authorization: None | str | Unset = UNSET,
     x_role_id: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | ServiceTemplateSummariesPublic]:
     """List Seller Templates
 
-     List the ``active`` templates a seller can instantiate.
+     List the templates you can create services from.
 
-    Only active templates are selectable for net-new service creation; draft
-    and deprecated versions are hidden from this list, as are member templates
-    of platform services still awaiting approval (#2569).
+    One row per template: the current ``active`` version of the platform's,
+    of member templates and of your own. Another seller's template is named by
+    reference instead. Member templates of platform services still awaiting
+    approval are left out (#2569).
 
     Args:
         skip (int | Unset):  Default: 0.
         limit (int | Unset):  Default: 100.
         service_type (None | ServiceTypeEnum | Unset): Filter by service type
+        owned (bool | Unset): Only your own templates, every version and status. Default: False.
         authorization (None | str | Unset):
         x_role_id (None | str | Unset):
 
@@ -119,6 +125,7 @@ def sync_detailed(
         skip=skip,
         limit=limit,
         service_type=service_type,
+        owned=owned,
         authorization=authorization,
         x_role_id=x_role_id,
     )
@@ -136,21 +143,24 @@ def sync(
     skip: int | Unset = 0,
     limit: int | Unset = 100,
     service_type: None | ServiceTypeEnum | Unset = UNSET,
+    owned: bool | Unset = False,
     authorization: None | str | Unset = UNSET,
     x_role_id: None | str | Unset = UNSET,
 ) -> HTTPValidationError | ServiceTemplateSummariesPublic | None:
     """List Seller Templates
 
-     List the ``active`` templates a seller can instantiate.
+     List the templates you can create services from.
 
-    Only active templates are selectable for net-new service creation; draft
-    and deprecated versions are hidden from this list, as are member templates
-    of platform services still awaiting approval (#2569).
+    One row per template: the current ``active`` version of the platform's,
+    of member templates and of your own. Another seller's template is named by
+    reference instead. Member templates of platform services still awaiting
+    approval are left out (#2569).
 
     Args:
         skip (int | Unset):  Default: 0.
         limit (int | Unset):  Default: 100.
         service_type (None | ServiceTypeEnum | Unset): Filter by service type
+        owned (bool | Unset): Only your own templates, every version and status. Default: False.
         authorization (None | str | Unset):
         x_role_id (None | str | Unset):
 
@@ -167,6 +177,7 @@ def sync(
         skip=skip,
         limit=limit,
         service_type=service_type,
+        owned=owned,
         authorization=authorization,
         x_role_id=x_role_id,
     ).parsed
@@ -178,21 +189,24 @@ async def asyncio_detailed(
     skip: int | Unset = 0,
     limit: int | Unset = 100,
     service_type: None | ServiceTypeEnum | Unset = UNSET,
+    owned: bool | Unset = False,
     authorization: None | str | Unset = UNSET,
     x_role_id: None | str | Unset = UNSET,
 ) -> Response[HTTPValidationError | ServiceTemplateSummariesPublic]:
     """List Seller Templates
 
-     List the ``active`` templates a seller can instantiate.
+     List the templates you can create services from.
 
-    Only active templates are selectable for net-new service creation; draft
-    and deprecated versions are hidden from this list, as are member templates
-    of platform services still awaiting approval (#2569).
+    One row per template: the current ``active`` version of the platform's,
+    of member templates and of your own. Another seller's template is named by
+    reference instead. Member templates of platform services still awaiting
+    approval are left out (#2569).
 
     Args:
         skip (int | Unset):  Default: 0.
         limit (int | Unset):  Default: 100.
         service_type (None | ServiceTypeEnum | Unset): Filter by service type
+        owned (bool | Unset): Only your own templates, every version and status. Default: False.
         authorization (None | str | Unset):
         x_role_id (None | str | Unset):
 
@@ -208,6 +222,7 @@ async def asyncio_detailed(
         skip=skip,
         limit=limit,
         service_type=service_type,
+        owned=owned,
         authorization=authorization,
         x_role_id=x_role_id,
     )
@@ -223,21 +238,24 @@ async def asyncio(
     skip: int | Unset = 0,
     limit: int | Unset = 100,
     service_type: None | ServiceTypeEnum | Unset = UNSET,
+    owned: bool | Unset = False,
     authorization: None | str | Unset = UNSET,
     x_role_id: None | str | Unset = UNSET,
 ) -> HTTPValidationError | ServiceTemplateSummariesPublic | None:
     """List Seller Templates
 
-     List the ``active`` templates a seller can instantiate.
+     List the templates you can create services from.
 
-    Only active templates are selectable for net-new service creation; draft
-    and deprecated versions are hidden from this list, as are member templates
-    of platform services still awaiting approval (#2569).
+    One row per template: the current ``active`` version of the platform's,
+    of member templates and of your own. Another seller's template is named by
+    reference instead. Member templates of platform services still awaiting
+    approval are left out (#2569).
 
     Args:
         skip (int | Unset):  Default: 0.
         limit (int | Unset):  Default: 100.
         service_type (None | ServiceTypeEnum | Unset): Filter by service type
+        owned (bool | Unset): Only your own templates, every version and status. Default: False.
         authorization (None | str | Unset):
         x_role_id (None | str | Unset):
 
@@ -255,6 +273,7 @@ async def asyncio(
             skip=skip,
             limit=limit,
             service_type=service_type,
+            owned=owned,
             authorization=authorization,
             x_role_id=x_role_id,
         )

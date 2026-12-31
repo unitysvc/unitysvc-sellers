@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from unitysvc_sellers.local_templates import PublishedTemplate
 from unitysvc_sellers.specs import app as specs_app
 from unitysvc_sellers.utils import find_files_by_pattern
 
@@ -105,7 +106,7 @@ def test_expand_system_template_writes_server_preview(
     class _Client:
         services = _Services()
 
-    monkeypatch.setattr(specs, "_resolve_system_template_id", lambda client, ref: "template-id")
+    monkeypatch.setattr(specs.TemplateResolver, "resolve", lambda self, ref: PublishedTemplate("template-id"))
     folder = specs._expand_system_param_file(_Client(), param, output_dir=None, flat=False)
 
     assert folder == tmp_path / "expanded" / "llm-fast" / "crofai" / "deepseek-v3.2"

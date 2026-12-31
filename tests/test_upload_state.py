@@ -182,7 +182,7 @@ class _FakeTasks:
 
 
 class _FakeTemplates:
-    def list(self, limit: int = 500) -> dict[str, Any]:
+    def list(self, skip: int = 0, limit: int = 500) -> dict[str, Any]:
         return {"data": [{"id": "11111111-1111-1111-1111-111111111111", "name": "llm-fast"}]}
 
 

@@ -135,15 +135,16 @@ When a repo hosts many services of one shape (every model of a provider, every n
 
 - The param file's path is the service name; it is JSON only. A service is a param file or a folder, never both.
 - The repo needs a `templates/` folder even when every param file names a system template; commit `templates/.gitkeep`.
-- `template` names a local template when `templates/<template>/` exists; otherwise it is taken as a **system template**, which only the platform can render. A misspelled local name therefore passes `specs validate` and fails at upload with "System template … was not found".
-- Local templates see the parameters plus `service_name` (the path) and `provider_name` (its first segment). Do not put `name`, `service_name` or `provider_name` in `parameters`: they override the values taken from the path.
-- **Jinja that the platform must evaluate goes inside `{% raw %}…{% endraw %}`** in a local template. The template is rendered on your machine first; there `{{ params.* }}` and `{{ enrollment.* }}` are undefined and the render fails, and `{{ service_name }}` is replaced by the path:
+- `template` names a local template when `templates/<template>/` exists; otherwise it is a template on the platform: a **system template**, or another account's as `<account>/<name>[:<template_id>]`. A misspelled local name therefore passes `specs validate` and fails at upload with "System template … was not found".
+- A local template needs `parameter_schema.json` declaring every parameter, each with a `default`. `specs upload` sends the template and each service's parameters, and the platform renders them; commit the `template_id.json` it writes. A template that attaches files (`file_path`) is instead rendered locally and uploaded as expanded JSON.
+- Local templates see the parameters plus `name` and `service_name` (the path) and `provider_name` (its first segment), where the schema declares them. Do not put `name`, `service_name` or `provider_name` in `parameters`: they override the values taken from the path.
+- **Jinja that the platform must evaluate goes inside `{% raw %}…{% endraw %}`** in a local template. The template is rendered before the gateway sees it; at that time `{{ params.* }}` and `{{ enrollment.* }}` are undefined and the render fails, and `{{ service_name }}` is replaced by the path:
 
   ```jinja
   "base_url": "${API_GATEWAY_BASE_URL}/{% raw %}{{ service_name }}{% endraw %}"
   ```
 
-- Rendering is temporary: every `specs` command renders param files, runs, and removes the result. Commit the param file and its `<name>.service.json`, never a rendered folder. `usvc seller specs expand <name>` writes the rendered result to `expanded/` to read; nothing reads it back.
+- Local rendering is temporary: `specs` commands render param files, runs, and removes the result. Commit the param file and its `<name>.service.json`, never a rendered folder. `usvc seller specs expand <name>` writes the rendered result to `expanded/` to read; nothing reads it back.
 - `usvc seller templates list` and `usvc seller templates show <template>` browse the system templates. `usvc seller specs populate` runs a populator script that rewrites param files from a live source.
 
 Details: [write many services](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/many-services/).
