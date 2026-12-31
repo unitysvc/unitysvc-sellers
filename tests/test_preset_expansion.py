@@ -5,7 +5,7 @@ The sentinel walker and its unit tests live in ``unitysvc-core`` —
 `unitysvc_core.utils.load_data_file` expands every ``$<fn>`` sentinel
 after the override merge, driven by the registry in
 ``unitysvc_data.PRESET_FNS``. These tests only cover the seller-side
-integration: that the expanded records survive ``_resolve_file_references``
+integration: that the expanded records survive file-reference resolution
 and that the historical relative-``file_path`` shape still works for
 catalogs that haven't migrated to presets.
 """
@@ -15,19 +15,19 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from unitysvc_sellers.upload import _resolve_file_references
+from tests.file_references import resolve
+from unitysvc_sellers.upload import _build_service_payload
 from unitysvc_sellers.utils import load_data_file
 
 
-def test_preset_expanded_doc_survives_resolve_file_references(tmp_path: Path):
+def test_preset_expanded_doc_survives_preparation(tmp_path: Path):
     """Load a listing with a ``$doc_preset`` sentinel, then resolve file refs.
 
-    Verifies the full pipeline: core's ``load_data_file`` expands the
-    sentinel to a record with an absolute ``file_path`` (pointing
-    inside the installed ``unitysvc-data`` package), then
-    ``_resolve_file_references`` reads+renders the file, inlines its
-    content as ``file_content``, and stores just the basename as the
-    displayable ``file_path``.
+    Verifies the full pipeline: the sentinel expands to a record with an
+    absolute ``file_path`` (pointing inside the installed ``unitysvc-data``
+    package), and preparation reads that file, inlines its content as
+    ``file_content``, and stores just the basename as the displayable
+    ``file_path``.
     """
     listing = tmp_path / "listing.json"
     listing.write_text(
@@ -48,14 +48,10 @@ def test_preset_expanded_doc_survives_resolve_file_references(tmp_path: Path):
     assert Path(record_before["file_path"]).is_absolute()
     assert Path(record_before["file_path"]).is_file()
 
-    resolved = _resolve_file_references(
-        data,
-        tmp_path,
-        listing=data,
-        provider={"name": "acme"},
-        offering={"upstream_access_config": {"default": {"base_url": "https://s3.acme.test"}}},
-        interface={"base_url": "https://s3.acme.test"},
-    )
+    # Preparation expands the sentinel itself, which is what lets it read a file outside the catalog.
+    (tmp_path / "provider.json").write_text(json.dumps({"name": "acme"}))
+    (tmp_path / "offering.json").write_text(json.dumps({"name": "demo"}))
+    _, _, resolved, _ = _build_service_payload(listing)
     record_after = resolved["documents"]["Connectivity"]
 
     # file_content is inlined — the backend never needs to open the file.
@@ -88,7 +84,7 @@ def test_relative_file_path_keeps_backwards_compatible_shape(tmp_path: Path):
     service_dir.mkdir(parents=True)
 
     data = {"file_path": "../../docs/shared.js.j2", "mime_type": "javascript"}
-    resolved = _resolve_file_references(data, service_dir, provider={"name": "acme"})
+    resolved = resolve(data, service_dir, provider={"name": "acme"})
 
     # Relative shape preserved — no change from pre-preset behaviour.
     assert resolved["file_path"] == "../../docs/shared.js"

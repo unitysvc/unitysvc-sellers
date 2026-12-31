@@ -25,6 +25,9 @@ from typing import Any
 
 from jinja2 import Environment as JinjaEnvironment
 from unitysvc_core.models import POOLED_SERVICES_DIRNAME as _CORE_POOLED_SERVICES_DIRNAME
+from unitysvc_core.preparation import (
+    convert_convenience_fields_to_documents as _core_convert_convenience_fields,
+)
 
 # Re-exports from unitysvc_core so seller modules can import everything
 # from a single place. ``load_data_file`` and the file-discovery helpers
@@ -369,97 +372,34 @@ def convert_convenience_fields_to_documents(
     terms_field: str | None = "terms_of_service",
     instance_spec_field: str | None = None,
 ) -> dict[str, Any]:
+    """Core's :func:`~unitysvc_core.preparation.convert_convenience_fields_to_documents`.
+
+    ``base_path`` is unused; it is kept for existing callers.
     """
-    Convert convenience fields (logo, terms_of_service, instance_spec) to Document objects.
+    return _core_convert_convenience_fields(
+        data, logo_field=logo_field, terms_field=terms_field, instance_spec_field=instance_spec_field
+    )
 
-    This utility function converts file paths or URLs in convenience fields
-    to proper Document structures that can be stored in the backend.
 
-    Args:
-        data: Data dictionary containing potential convenience fields
-        base_path: Base path for resolving relative file paths
-        logo_field: Name of the logo field (default: "logo")
-        terms_field: Name of the terms of service field (default: "terms_of_service", None to skip)
-        instance_spec_field: Name of the offering-level instance spec shortcut
-            (``"instance_spec"`` for an offering, None to skip). Expanded by
-            core's ``expand_instance_spec`` into ``documents["Instance spec"]``:
-            a path becomes ``file_path`` (resolved and uploaded like any file),
-            a URL becomes ``external_url`` untouched, because the backend
-            fetches and snapshots it at ingest.
+def repository_root(service_dir: Path, catalog_dir: Path | None = None) -> Path:
+    """The directory a service's file references must stay inside.
 
-    Returns:
-        Updated data dictionary with convenience fields converted to documents dict
-
-    Example:
-        >>> data = {"logo": "assets/logo.png", "documents": {}}
-        >>> result = convert_convenience_fields_to_documents(data, Path("/data/provider"))
-        >>> # Result will have logo removed and added to documents dict
+    The enclosing Git repository; outside one, the folder holding the catalog's
+    ``specs/`` (or ``services/``, ``pooled-services/``) tree; failing both,
+    ``catalog_dir`` when it contains the service, else the service folder.
     """
-    # Initialize documents dict if not present
-    if "documents" not in data or data["documents"] is None:
-        data["documents"] = {}
-
-    # Helper to determine MIME type from file path/URL
-    def get_mime_type(path_or_url: str) -> str:
-        path_lower = path_or_url.lower()
-        if path_lower.endswith((".png", ".jpg", ".jpeg")):
-            return "png" if ".png" in path_lower else "jpeg"
-        elif path_lower.endswith(".svg"):
-            return "svg"
-        elif path_lower.endswith(".pdf"):
-            return "pdf"
-        elif path_lower.endswith(".md"):
-            return "markdown"
-        else:
-            # Default to URL if it looks like a URL, otherwise markdown
-            return "url" if path_or_url.startswith("http") else "markdown"
-
-    # Convert logo field
-    if logo_field in data and data[logo_field]:
-        logo_value = data[logo_field]
-        logo_doc: dict[str, Any] = {
-            "category": "logo",
-            "mime_type": get_mime_type(str(logo_value)),
-            "is_public": True,
-        }
-
-        # Check if it's a URL or file path
-        if str(logo_value).startswith("http"):
-            logo_doc["external_url"] = str(logo_value)
-        else:
-            # It's a file path - will be resolved by resolve_file_references
-            logo_doc["file_path"] = str(logo_value)
-
-        data["documents"]["Company Logo"] = logo_doc
-        # Remove the convenience field
-        del data[logo_field]
-
-    # Convert terms_of_service field if specified
-    if terms_field and terms_field in data and data[terms_field]:
-        terms_value = data[terms_field]
-        terms_doc: dict[str, Any] = {
-            "category": "terms_of_service",
-            "mime_type": get_mime_type(str(terms_value)),
-            "is_public": True,
-        }
-
-        # Check if it's a URL or file path
-        if str(terms_value).startswith("http"):
-            terms_doc["external_url"] = str(terms_value)
-        else:
-            # It's a file path - will be resolved by resolve_file_references
-            terms_doc["file_path"] = str(terms_value)
-
-        data["documents"]["Terms of Service"] = terms_doc
-        # Remove the convenience field
-        del data[terms_field]
-
-    if instance_spec_field and data.get(instance_spec_field):
-        from unitysvc_core.instance_spec import expand_instance_spec
-
-        data = expand_instance_spec(data)
-
-    return data
+    service_dir = Path(os.path.abspath(service_dir))
+    ancestors = [service_dir, *service_dir.parents]
+    for folder in ancestors:
+        if (folder / ".git").exists():
+            return folder
+    for folder in ancestors:
+        if folder.name in ("specs", POOLED_SERVICES_DIRNAME):
+            root = folder.parent
+            return root.parent if root.name == "services" else root
+    if catalog_dir is not None and Path(os.path.abspath(catalog_dir)) in ancestors:
+        return Path(os.path.abspath(catalog_dir))
+    return service_dir
 
 
 # Template variables the renderer owns. Seller-authored context (upstream

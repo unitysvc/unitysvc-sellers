@@ -25,7 +25,7 @@ from unitysvc_core.validator import DataValidator
 from unitysvc_sellers import preset_cache
 from unitysvc_sellers.cli import app
 from unitysvc_sellers.preset_cache import CachedRelease, PresetResolver, refreshing_presets
-from unitysvc_sellers.upload import _resolve_file_references
+from unitysvc_sellers.upload import _build_service_payload
 
 
 @pytest.fixture
@@ -163,7 +163,9 @@ def test_core_loader_validator_bundles_and_upload_keep_generated_files(resolver,
         assert len(bundle) > 1
         assert all(Path(doc["file_path"]).is_file() for doc in bundle.values())
         assert all(doc["meta"]["preset"]["data_version"] == "99.0.0" for doc in bundle.values())
-        resolved = _resolve_file_references(data, tmp_path)
+        (tmp_path / "provider.json").write_text(json.dumps({"name": "acme"}))
+        (tmp_path / "offering.json").write_text(json.dumps({"name": "demo"}))
+        _, _, resolved, _ = _build_service_payload(listing)
         assert resolved["documents"]["Connectivity"]["file_content"] == generated.read_text()
     assert dict(DEFAULT_PRESET_FNS) == registry
     assert listing.read_bytes() == original

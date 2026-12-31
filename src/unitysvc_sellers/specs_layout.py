@@ -190,12 +190,14 @@ def validate_service_folder(validator: DataValidator, root: Path, folder: Path) 
 
     # Last, and only for an otherwise valid folder, so nothing is reported twice.
     if not errors and "listing" in kind_files:
-        errors.extend(f"{kind_files['listing'].relative_to(root)}: {e}" for e in _upload_errors(kind_files["listing"]))
+        errors.extend(
+            f"{kind_files['listing'].relative_to(root)}: {e}" for e in _upload_errors(kind_files["listing"], root)
+        )
 
     return errors
 
 
-def _upload_errors(listing_file: Path) -> list[str]:
+def _upload_errors(listing_file: Path, root: Path) -> list[str]:
     """What upload or the server would reject in the documents upload builds.
 
     The checks above read templates as written. Upload renders the ones that are
@@ -203,7 +205,7 @@ def _upload_errors(listing_file: Path) -> list[str]:
     Nothing is uploaded: the hasher stands in for the client.
     """
     try:
-        _, offering, listing, _ = _build_service_payload(listing_file, client=ContentHasher())
+        _, offering, listing, _ = _build_service_payload(listing_file, client=ContentHasher(), catalog_dir=root)
     except Exception as exc:  # noqa: BLE001 — surface, don't crash the run
         return [str(exc)]
     return validate_required_parameter_usage(listing, offering)
