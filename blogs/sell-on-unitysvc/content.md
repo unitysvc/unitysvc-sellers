@@ -12,7 +12,7 @@ hold complete validated examples, and the reference pages define every field.
 
 | Tutorial | You will | Example |
 |---|---|---|
-| [1. Register as a seller](/blog/sell-register) | apply, and choose between a regular and a developer seller | |
+| [1. Register as a seller](/blog/sell-register) | apply to sell, register as a developer or start earning later | |
 | [2. List a product (ads only)](/blog/sell-list-a-product) | publish a listing that links to your site (T1) | `trash-pickup-web` |
 | [3. Publish a gateway service](/blog/sell-gateway-service) | put your API behind the gateway (T2) | `trash-pickup-api` |
 | [4. Ask customers for parameters](/blog/sell-customer-parameters) | require a setting at enrollment (T3) | `trash-pickup-mine` |

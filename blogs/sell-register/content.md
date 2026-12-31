@@ -1,68 +1,75 @@
-Publishing anything needs a seller account. You don't create a new one: you
-apply from a [unitysvc.com](https://unitysvc.com) customer account, and
-approval turns that account into a seller account. There is no command for it.
+To publish on UnitySVC, choose **Seller** if you want to earn money or
+**Developer** if you want to publish without earning. You can start as a
+developer and apply to earn later.
 
-![Regular sellers are reviewed and earn; developer sellers start at once and earn nothing.](register.svg)
+## Choose an account
 
-## Choose first: do you want to earn?
+1. Sign in to [UnitySVC](https://unitysvc.com) and switch to an active customer
+   account you own.
+2. Check the account name and membership. When you register or your application
+   is approved, the account becomes a seller account for **all its members**.
+   Your services are listed under the account's name.
+3. Open [Settings](/settings) and find **Become a seller**.
 
-The application starts with this question.
+![Become a seller in Settings offers Apply to sell and Register as a developer.](signup.png)
 
-| | Regular seller | Developer seller |
-|---|---|---|
-| Choose | **Sell services and earn money** | **Publish services without earning revenue** |
-| Application | reviewed by UnitySVC | active as soon as you submit |
-| What you may publish | every [service model](https://unitysvc-sellers.readthedocs.io/en/latest/choose/service-models/), some only [with more trust](#trust) | services that are free to customers, and hosted apps at the platform's cost |
-| Price | yours | none, or exactly the platform's cost for a hosted app |
-| Earnings and payouts | yes | none; you cannot connect a payout account |
-| Service review | by your trust tier | tested and reviewed, like a standard seller's |
+If you want to keep a separate customer account, you can create one from
+[Pricing](/pricing). It may require a paid plan.
 
-A developer seller is for publishing software you do not intend to profit from.
-It can publish an [ads-only listing](/blog/sell-list-a-product) or a free
-gateway service. A [hosted app](/blog/sell-hosted-app) is not free to the
-customer: they pay what it costs to run, and you receive none of it. Developer
-sellers cannot create promotions or pooled services. To start selling later,
-ask support to change the seller type.
+## Apply to sell
 
-## Before you apply
+Choose **Apply to sell** to set prices and receive payouts. For example, take
+this path to charge for each [trash pickup API call](/blog/sell-gateway-service).
 
-- You must be the **owner** of an active customer account.
-- Approval converts that account for **all its members**, and the seller is
-  listed under the account's name. Check the name first.
-- To keep a separate customer account, create one from [Pricing](/pricing);
-  it may need a paid plan.
+1. Under **What will you sell?**, select **My own service**, **Another
+   provider's service, resold**, or both. If you resell services, list every
+   provider under **Which providers?**
+2. Under **Describe what you'll list**, explain what the service does, who uses
+   it and who runs it. If you resell a service, explain what allows you to do so.
+3. Optionally add your website, GitHub or LinkedIn profile. Select
+   **Submit Application**.
 
-## Apply
+UnitySVC reviews your application and may email you for supporting documents,
+such as authorization to resell a provider's service. While you wait, open
+**View Application** in Settings to update or withdraw it. You'll receive a
+notification with the decision. If your application is rejected, check the
+reason and choose **Apply again** when you're ready.
 
-1. Sign in and switch to the customer account you want to sell from.
-2. Open [Settings](/settings?apply=seller), find **Become a seller** and choose
-   **Apply**.
-3. Fill in the form:
+## Register as a developer
 
-| Field | Required | What to write |
-|---|---|---|
-| What do you want to do? | yes | see the table above |
-| What will you sell? | to earn money | your own service, another provider's service resold, or both |
-| Which providers? | if reselling | every provider whose service you plan to resell |
-| Describe what you'll list | yes | which services or models, and what makes them different |
-| Website | | your site, GitHub or LinkedIn |
+Choose **Register as a developer** to publish an [ads-only listing](/blog/sell-list-a-product),
+a free gateway service or a [hosted app](/blog/sell-hosted-app) at cost.
+For a hosted app, customers pay the platform's running costs and you receive
+no payout. Developers cannot create promotions or pooled services.
 
-There is no name or email to fill in: the seller takes the account's name and
-email. The reviewer has what you write here, so say what the service does, who
-it is for, who runs it, and, when you resell, what allows you to.
+Read the developer terms, describe what you'll list and optionally add a
+website. Select **Register** to accept the terms. Your account is active
+immediately. You don't need a payout account. Your services still go through
+testing and review.
 
-## Review
+## Upgrade a developer account to start earning
 
-A regular application is pending until UnitySVC approves or rejects it. You are
-notified either way. While it is pending, you can view, update or withdraw it
-in the account's Settings. If it is rejected, the reason is in your
-notifications and you can apply again. You may be emailed for documents, for
-example to show that your business is in good standing or that you may resell a
-provider's service.
+If you already publish as a developer, use your existing seller account.
+
+1. Switch to the seller role and open [seller Settings](/seller/account).
+2. Under **Seller Details**, next to **Type**, choose **Become a seller**.
+   Only an owner can submit the request.
+3. Answer the same questions about what you'll sell and select
+   **Submit for review**.
+
+**Before you submit**, save a copy of your current seller description if you
+want to keep it. Your answers replace it immediately, even if you later
+withdraw the request or UnitySVC rejects it.
+
+Your services keep running under the developer rules during review. You can
+choose **Withdraw request** in seller Settings. UnitySVC notifies the account
+owners of the decision. If approved, you can set up payouts and change prices.
+Your existing prices and trust tier stay the same. If rejected, you can keep
+publishing as a developer and apply again.
 
 ## Trust tiers
 
-A new regular seller is `standard`. UnitySVC raises the tier; ask through your
+A new regular seller starts at the `standard` tier. To request a higher tier, use your
 `helpdesk` [room](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/rooms/).
 
 | Tier | Service review | Also |
