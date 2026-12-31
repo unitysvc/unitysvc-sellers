@@ -103,9 +103,64 @@ So:
 
 For a revision, the file keeps the id of the live service.
 
+The committed ids are those of the production platform. An upload to another
+address (`UNITYSVC_SELLER_API_URL`, for example staging) finds services by name
+and never changes a `service.json` that already has an id.
+
 `usvc seller specs validate --has-service-id` fails when a service has no
 `service.json` with an id, for example before a release that must only update
 existing services.
+
+## Keep the files on the platform: spec ZIPs
+
+A plain upload sends the prepared content, and the platform keeps none of your
+files. A spec ZIP holds one service's files; the platform stores them and gives
+them back.
+
+```bash
+usvc seller specs upload --zip              # send hand-written folders as ZIPs
+usvc seller specs download acme/chat-api    # get the files back
+```
+
+`--zip` is needed during the rollout; it will become the default. Services
+rendered from [templates](many-services.md) are sent as before, with or without
+it.
+
+A ZIP holds the provider, offering and listing files and the files they depend
+on, byte for byte. A shared file from outside the folder (such as
+`../../../docs/tutorial.md`) is copied in under `shared/`, and the references
+to it are rewritten in the copy only; your files are not changed. Unrelated
+files, generators and `service.json` are left out, and a reference to a hidden
+or credential file is refused. The platform limits a ZIP to 20 MB, 200 files,
+10 MB per file and 50 MB unpacked.
+
+```bash
+usvc seller specs pack                      # write packed/<name>.spec.zip
+usvc seller specs validate packed/acme/chat-api.spec.zip
+usvc seller specs unpack packed/acme/chat-api.spec.zip --output-dir /tmp/chat-api
+usvc seller specs upload packed/acme/chat-api.spec.zip
+```
+
+A service can also live in the repository as a ZIP:
+
+| Layout | Identity file |
+|---|---|
+| `specs/<name>/` | `specs/<name>/service.json` |
+| `specs/<name>.spec.zip` | `specs/<name>.service.json` |
+
+`upload` and `validate` find both. Other ZIPs, and anything inside a service's
+folder, are not services. A service written in two layouts stops the upload
+before anything is sent.
+
+The identity file stays outside the ZIP, so one ZIP can be sent to several
+platforms, each with its own file:
+
+```bash
+usvc seller specs upload packed/acme/chat-api.spec.zip --sidecar staging.service.json
+```
+
+`download` works for services uploaded as ZIPs. It writes `<name>.spec.zip` and
+`<name>.service.json` under `specs/`, or where `--output` says.
 
 ## Submit
 
@@ -167,10 +222,12 @@ messages, never a script or its environment.
 ## Upload only what changed
 
 `specs upload` sends every service it finds, even unchanged ones. For a large
-repository, send only what changed. Both options below compare the
-**expanded** content of each service: its three files after templates, presets
-and referenced files are resolved, with each referenced file counted by its
-content. They read no files from the platform.
+repository, send only what changed. Both options below compare each service's
+**authored files**: how it is sent (folder, `--zip`, template) and the paths and
+bytes of its files and of the files they refer to. A change of formatting alone
+counts. `service.json` does not, nor does a ZIP's compression. For services the
+command prepares itself, a preset that expands differently after an upgrade
+counts too. They read no files from the platform.
 
 ### Since the last upload: `--state`
 
@@ -178,8 +235,8 @@ content. They read no files from the platform.
 usvc seller specs upload --submit --state upload-state.json
 ```
 
-The state file records, for each service, the content last sent and whether the
-platform stored it. The next run skips a service whose content is unchanged and
+The state file records, for each service, a fingerprint of what was last sent and whether the
+platform stored it. The next run skips a service whose files are unchanged and
 whose last upload was stored; it sends everything else.
 
 - With no file, everything is sent and the file is created. The file is written
@@ -213,7 +270,7 @@ usvc seller specs upload --submit --since origin/main --wait-for-test 40m --repo
 - The comparison is with the commit where the branch left `origin/main`, so
   later changes on `origin/main` are not sent.
 - Uncommitted changes count.
-- A changed template or shared file sends every service whose content it changes.
+- A changed template or shared file sends every service that uses it.
   A changed `service.json` alone sends nothing.
 - Nothing is remembered between runs. `--since` cannot be used with `--state`.
 - The command needs the git history: in GitHub Actions, check out with

@@ -46,9 +46,26 @@ def upload(
         None,
         help=(
             "Service to upload, by service_name (= listing.name) or services/specs path — "
-            "fnmatch pattern, e.g. 'cohere/*' or a literal name. Omit to upload every "
-            "service in the current directory."
+            "fnmatch pattern, e.g. 'cohere/*' or a literal name. A path to a .spec.zip file "
+            "uploads that ZIP. Omit to upload every service in the current directory."
         ),
+    ),
+    zip_specs: bool = typer.Option(
+        False,
+        "--zip",
+        help=(
+            "Send hand-written service folders as spec ZIPs, so the platform keeps the files and "
+            "'specs download' returns them. Services rendered from templates are sent as before."
+        ),
+    ),
+    sidecar: Path | None = typer.Option(
+        None,
+        "--sidecar",
+        help=(
+            "With a ZIP file argument, read and write this identity file instead of the "
+            "<name>.service.json beside the ZIP: one file per environment."
+        ),
+        show_default=False,
     ),
     api_key: str | None = typer.Option(
         None,
@@ -76,7 +93,7 @@ def upload(
         None,
         "--state",
         help=(
-            "A state file recording, per service, the fingerprint of the expanded content last sent and the "
+            "A state file recording, per service, the fingerprint of the authored files last sent and the "
             "result of its ingest. A service unchanged since its ingest completed is skipped and its record "
             "kept; the file is created if missing and rewritten at the end. Keep it between runs (a CI "
             "artifact, a cache); without it every service is sent."
@@ -88,7 +105,7 @@ def upload(
         "--since",
         metavar="REF",
         help=(
-            "Send only the services whose expanded content changed since the current branch left REF (a "
+            "Send only the services whose authored files changed since the current branch left REF (a "
             "branch, tag or commit, e.g. origin/main): the comparison is with the merge base of REF and "
             "HEAD, so what changed on REF afterwards is not sent. For a pull request's check. Needs a git "
             "repository with that history; cannot be combined with --state."
@@ -158,6 +175,23 @@ def upload(
         raise typer.Exit(code=1)
 
     data_dir = Path.cwd()
+    bundle: Path | None = None
+    if name is not None and name.endswith(".zip"):
+        from .params_render import invocation_cwd
+
+        # The user's own file, not the render copy's: its sidecar is written beside it.
+        bundle = invocation_cwd() / name
+        if not bundle.is_file():
+            bundle = None
+        else:
+            name = None
+    if sidecar is not None:
+        if bundle is None:
+            console.print("[red]✗[/red] --sidecar needs a ZIP file to upload.", style="bold red")
+            raise typer.Exit(code=1)
+        from .params_render import invocation_cwd
+
+        sidecar = invocation_cwd() / sidecar
     if state is not None and not state.is_absolute():
         # ``specs`` runs inside an ephemeral copy of the repo (param files rendered); a relative state path
         # is the user's, not that copy's, which is deleted when the command ends.
@@ -176,7 +210,7 @@ def upload(
         from .since import SinceError, fingerprints_since
 
         try:
-            baseline, commit = fingerprints_since(since, invocation_cwd())
+            baseline, commit = fingerprints_since(since, invocation_cwd(), zip_specs=zip_specs)
         except SinceError as exc:
             console.print(f"[red]✗[/red] {escape(str(exc))}", style="bold red")
             raise typer.Exit(code=1) from exc
@@ -225,6 +259,9 @@ def upload(
                 wait_for_test=wait_seconds,
                 baseline=baseline,
                 baseline_label=baseline_label,
+                zip_specs=zip_specs,
+                bundle=bundle,
+                sidecar=sidecar,
             )
     except APIError as exc:
         console.print(f"[red]✗[/red] API error: {escape(str(exc))}", style="bold red")

@@ -6283,6 +6283,140 @@
         }
       }
     },
+    "/services/upload": {
+      "post": {
+        "tags": [
+          "seller-services"
+        ],
+        "summary": "Upload My Service Specs",
+        "description": "Upload one service as a ZIP of its spec files.\n\nThe ZIP's root holds one each of the provider, offering and listing files,\nplus the files they refer to; a platform service also has\n``member-template/``. The files are kept as sent and can be downloaded\nagain from ``GET /seller/services/{service_id}/download``. ``auto_submit``\ndoes not apply to a platform service.\n\nUnsafe or invalid files are refused here; the response is otherwise ``202``\nwith the ingest ``task_id``.",
+        "operationId": "services_upload_specs",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_services_upload_specs"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUploadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/services/from-template": {
       "post": {
         "tags": [
@@ -6860,6 +6994,92 @@
               }
             },
             "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/services/{service_id}/download": {
+      "get": {
+        "tags": [
+          "seller-services"
+        ],
+        "summary": "Download My Service Specs",
+        "description": "Download the spec files a service was uploaded as, byte for byte.\n\n404 when the service has no stored files: it was uploaded as direct JSON,\nit is managed by a template, or its files are unavailable.",
+        "operationId": "services_download",
+        "parameters": [
+          {
+            "name": "service_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Service Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
           },
           "404": {
             "content": {
@@ -9038,6 +9258,38 @@
         ],
         "title": "Body_services_upload"
       },
+      "Body_services_upload_specs": {
+        "properties": {
+          "specs": {
+            "type": "string",
+            "format": "binary",
+            "title": "Specs",
+            "description": "ZIP of one service's spec files"
+          },
+          "service_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Status",
+            "description": "The service.json contents, as JSON"
+          },
+          "auto_submit": {
+            "type": "boolean",
+            "title": "Auto Submit",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "specs"
+        ],
+        "title": "Body_services_upload_specs"
+      },
       "CatalogServicePerformance": {
         "properties": {
           "window_days": {
@@ -10373,7 +10625,7 @@
             "maxLength": 100,
             "minLength": 1,
             "title": "Name",
-            "description": "Seller-scoped rate-limit bucket name. Channels reference this name via rate_limit_refs / ops_rate_limit_refs; all matching refs for the same seller consume the same live gateway bucket."
+            "description": "Seller-scoped rate-limit bucket name. Channels reference this name via rate_limit_refs; all matching refs for the same seller consume the same live gateway bucket."
           },
           "limit": {
             "type": "integer",
@@ -14155,7 +14407,7 @@
               }
             ],
             "title": "Name",
-            "description": "Name identifier for the service listing (defaults to offering name if not provided)"
+            "description": "Service identifier (service_name); a listing file must give it"
           },
           "display_name": {
             "anyOf": [
@@ -14302,7 +14554,7 @@
             "type": "string",
             "maxLength": 200,
             "title": "Summary",
-            "description": "One-line marketplace summary (max 200 characters) \u2014 shown on collapsed catalog rows and cards. Required everywhere, deliberately: the teaser is part of the offering, not an optional garnish. Renames the vestigial ``tagline`` field (unitysvc/unitysvc#1838)."
+            "description": "One-line marketplace summary (max 200 characters) \u2014 shown on collapsed catalog rows and cards. Required everywhere, deliberately: the teaser is part of the offering, not an optional garnish. Renames the vestigial ``tagline`` field."
           },
           "description": {
             "type": "string",
@@ -14367,7 +14619,7 @@
               }
             ],
             "title": "Exports",
-            "description": "How other services may use this one (what a customer access request can ask for): {\"permissions\": {<name>: [\"<METHOD> /<path>\", ...]}, \"options\": <JSON Schema object of the options a grant may set>, \"options_ui_schema\": <rjsf uiSchema>}. Without permissions, the service exports one, invoke, on every route; with permissions, exactly those (invoke only if declared), so a data service declaring read/write is never reached by invoke or service:*. Omitted: invoke only, no options. See unitysvc_core.grants."
+            "description": "How other services may use this one (what a customer access request can ask for): {\"permissions\": {<name>: [\"<METHOD> /<path>\", ...]}, \"options\": <JSON Schema object of the options a grant may set>, \"options_ui_schema\": <rjsf uiSchema>}. Without permissions, the service exports one, invoke, on every route; with permissions, exactly those (invoke only if declared), so a data service declaring read/write is never reached by invoke or service:*. Omitted: invoke only, no options."
           },
           "documents": {
             "anyOf": [

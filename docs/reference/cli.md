@@ -35,7 +35,7 @@ $ usvc seller [OPTIONS] COMMAND [ARGS]...
 
 ## `usvc seller specs`
 
-Local operations on the flat specs/ layout (validate, format, populate, upload, test, etc.)
+Local operations on the flat specs/ layout (validate, format, pack, upload, test, etc.)
 
 **Usage**:
 
@@ -55,6 +55,9 @@ $ usvc seller specs [OPTIONS] COMMAND [ARGS]...
 * `format`: Format data files (JSON, TOML, MD) to...
 * `populate`: Populate services by executing the repo&#x27;s...
 * `upload`: Upload service specs to UnitySVC.
+* `pack`: Write each service&#x27;s spec ZIP: its entry...
+* `unpack`: Unpack a spec ZIP into a service folder,...
+* `download`: Download the spec ZIP a service was...
 * `list-tests`: List available code examples without...
 * `run-tests`: Run code examples locally with upstream...
 * `show-test`: Show test results for a service&#x27;s code...
@@ -144,6 +147,9 @@ For every service folder (one containing a ``listing.{json,toml}``):
 Pooled services (``pooled-services/&lt;provider&gt;/&lt;name&gt;/``) get the
 offline publish checks of ``validate_pooled_service_folder``.
 
+Each ``&lt;name&gt;.spec.zip`` is checked the same way, and a service written in
+two layouts is an error.
+
 **Usage**:
 
 ```console
@@ -152,7 +158,7 @@ $ usvc seller specs validate [OPTIONS] [specs_dir]
 
 **Arguments**:
 
-* `specs_dir <path>`: Repo root or specs/ directory to validate (default: current directory)
+* `specs_dir <path>`: Repo root, specs/ directory or .spec.zip to validate (default: current directory)
 
 **Options**:
 
@@ -228,19 +234,93 @@ $ usvc seller specs upload [OPTIONS] [name]
 
 **Arguments**:
 
-* `name <str>`: Service to upload, by service_name (= listing.name) or services/specs path — fnmatch pattern, e.g. &#x27;cohere/*&#x27; or a literal name. Omit to upload every service in the current directory.
+* `name <str>`: Service to upload, by service_name (= listing.name) or services/specs path — fnmatch pattern, e.g. &#x27;cohere/*&#x27; or a literal name. A path to a .spec.zip file uploads that ZIP. Omit to upload every service in the current directory.
 
 **Options**:
 
+* `--zip`: Send hand-written service folders as spec ZIPs, so the platform keeps the files and &#x27;specs download&#x27; returns them. Services rendered from templates are sent as before.
+* `--sidecar <path>`: With a ZIP file argument, read and write this identity file instead of the &lt;name&gt;.service.json beside the ZIP: one file per environment.
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
 * `--submit`: Also submit each freshly published service for review (validate → pending → run tests) in the same ingest task. Default: leave services as reviewable drafts to submit later.
-* `--state <path>`: A state file recording, per service, the fingerprint of the expanded content last sent and the result of its ingest. A service unchanged since its ingest completed is skipped and its record kept; the file is created if missing and rewritten at the end. Keep it between runs (a CI artifact, a cache); without it every service is sent.
-* `--since REF`: Send only the services whose expanded content changed since the current branch left REF (a branch, tag or commit, e.g. origin/main): the comparison is with the merge base of REF and HEAD, so what changed on REF afterwards is not sent. For a pull request&#x27;s check. Needs a git repository with that history; cannot be combined with --state.
+* `--state <path>`: A state file recording, per service, the fingerprint of the authored files last sent and the result of its ingest. A service unchanged since its ingest completed is skipped and its record kept; the file is created if missing and rewritten at the end. Keep it between runs (a CI artifact, a cache); without it every service is sent.
+* `--since REF`: Send only the services whose authored files changed since the current branch left REF (a branch, tag or commit, e.g. origin/main): the comparison is with the merge base of REF and HEAD, so what changed on REF afterwards is not sent. For a pull request&#x27;s check. Needs a git repository with that history; cannot be combined with --state.
 * `--force`: With --state, ignore the recorded state and send every service (the file is still rewritten).
 * `--wait-for-test DURATION`: With --submit, after the ingest wait up to DURATION (90, 90s, 40m, 2h) for the platform&#x27;s activation tests on each submitted service, and exit 1 if any is rejected, errors or has no decision in time. A service whose upload queued no tests (unchanged, or a revision merged without them) gets the platform&#x27;s check run on it instead (the container is started and its entries fetched), so every service that was sent has a decision. A service whose tests did not pass is sent again by the next --state run.
 * `--report <path>`: With --wait-for-test, write the platform&#x27;s decision on each service to this file.
 * `--verify-remote / --no-verify-remote`: With --state, list the target&#x27;s services once and send again any the state remembers but the target no longer has (a reset, a deletion). If the listing fails nothing is skipped.  [default: verify-remote]
+* `--help`: Show this message and exit.
+
+### `usvc seller specs pack`
+
+Write each service&#x27;s spec ZIP: its entry files and the files they depend on.
+
+Shared files from outside the service&#x27;s folder are copied into the ZIP, and
+the references to them are rewritten in the copy only. Credentials, unrelated
+files and generators are left out, and so is service.json: the folder is not
+changed. A service rendered from a local template is packed as rendered.
+
+**Usage**:
+
+```console
+$ usvc seller specs pack [OPTIONS] [name]
+```
+
+**Arguments**:
+
+* `name <str>`: Service name (fnmatch pattern, e.g. &#x27;acme/*&#x27;). Omit to pack every service folder.
+
+**Options**:
+
+* `-o, --output-dir <path>`: Where to write &lt;name&gt;.spec.zip (default: &lt;repo&gt;/packed).
+* `--help`: Show this message and exit.
+
+### `usvc seller specs unpack`
+
+Unpack a spec ZIP into a service folder, byte for byte.
+
+The ZIP&#x27;s &lt;name&gt;.service.json, when there is one, is copied to the folder&#x27;s
+service.json. The ZIP is kept: delete it (or unpack elsewhere) before
+uploading, as a service has one layout.
+
+**Usage**:
+
+```console
+$ usvc seller specs unpack [OPTIONS] {archive}
+```
+
+**Arguments**:
+
+* `archive <path>`: The &lt;name&gt;.spec.zip to unpack.  [required]
+
+**Options**:
+
+* `-o, --output-dir <path>`: The service folder to write (default: &lt;name&gt;/ beside the ZIP).
+* `--help`: Show this message and exit.
+
+### `usvc seller specs download`
+
+Download the spec ZIP a service was uploaded as, with its &lt;name&gt;.service.json.
+
+Only services uploaded as spec ZIPs have one: not those uploaded as direct
+JSON, nor those managed by a template.
+
+**Usage**:
+
+```console
+$ usvc seller specs download [OPTIONS] {service}
+```
+
+**Arguments**:
+
+* `service <str>`: Service id (or prefix) or exact service name.  [required]
+
+**Options**:
+
+* `-o, --output <path>`: The ZIP to write (default: &lt;specs&gt;/&lt;name&gt;.spec.zip, else &lt;name&gt;.spec.zip here).
+* `--force`: Overwrite an existing ZIP.
+* `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
+* `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
 * `--help`: Show this message and exit.
 
 ### `usvc seller specs list-tests`

@@ -12,9 +12,15 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from ._http import parse_raw, unwrap
+from ._http import parse_raw, raw_content, unwrap
 from .exceptions import ResponseParseError
-from .services import RunTestsResult, _parse_run_tests_payload, _resolve_channel_type, _service_detail_payload
+from .services import (
+    RunTestsResult,
+    _parse_run_tests_payload,
+    _resolve_channel_type,
+    _service_detail_payload,
+    _spec_upload_arguments,
+)
 
 if TYPE_CHECKING:
     from ._generated.client import AuthenticatedClient
@@ -356,6 +362,29 @@ class AsyncServices:
                 auto_submit=auto_submit,
             )
         )
+
+    async def upload_specs(
+        self,
+        specs: bytes,
+        *,
+        service_status: dict[str, Any] | None = None,
+        auto_submit: bool = False,
+        idempotency_key: str | None = None,
+    ) -> ServiceUploadResponse:
+        """See :meth:`unitysvc_sellers.services.Services.upload_specs`."""
+        from ._generated.api.seller_services import services_upload_specs as op
+        from ._generated.models.service_upload_response import ServiceUploadResponse
+
+        request = op._get_kwargs(**_spec_upload_arguments(specs, service_status, auto_submit, idempotency_key))
+        # Refusals carry a dict ``detail``, which the generated parser cannot read.
+        return parse_raw(await self._client.get_async_httpx_client().request(**request), ServiceUploadResponse)
+
+    async def download(self, service_id: str | UUID) -> bytes:
+        """See :meth:`unitysvc_sellers.services.Services.download`."""
+        from ._generated.api.seller_services import services_download as op
+
+        request = op._get_kwargs(service_id=str(service_id))
+        return raw_content(await self._client.get_async_httpx_client().request(**request))
 
     async def upload_pooled_service(
         self,

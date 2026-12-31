@@ -102,6 +102,21 @@ def parse_raw(response: Any, model: type[T]) -> T:
     raise error_for_status(status, detail=detail, response_body=response.content)
 
 
+def raw_content(response: Any) -> bytes:
+    """The body of a successful binary ``httpx.Response``, or raise."""
+    status = int(response.status_code)
+    if 200 <= status < 300:
+        return bytes(response.content)
+
+    detail: Any
+    try:
+        detail = json.loads(response.content.decode("utf-8")) if response.content else None
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        detail = response.content
+
+    raise error_for_status(status, detail=detail, response_body=response.content)
+
+
 def _non_json_error(response: Any) -> Exception | None:
     """An ``APIError`` for an error reply whose body is not JSON, else None.
 

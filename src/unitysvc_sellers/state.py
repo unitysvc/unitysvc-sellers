@@ -7,11 +7,11 @@ since it was last ingested is not sent again.
 
 What the record holds, and why:
 
-* ``payload_sha256`` is the fingerprint of the **expanded** content the client would send: provider,
-  offering and listing after presets, templates and convenience fields are expanded, with every referenced
-  file replaced by the hash of its content (see :class:`unitysvc_sellers.storage.ContentHasher`). It is
-  computed locally and without a request. It is not the hash of the authored files, which would miss a
-  preset or template change, and it is not what the server stored, which the client cannot see.
+* ``payload_sha256`` is the fingerprint of what the service is **authored** as: how it is sent (direct
+  JSON, spec ZIP, template) and the relative paths and exact bytes of its files, referenced ones included
+  (see :func:`unitysvc_sellers.spec_package.input_digest`). A formatting change counts; a ZIP's container
+  metadata and the identity sidecars do not. What presets expand to is included where the SDK expands them.
+  It is computed locally and without a request.
 * ``ingest`` is the outcome of the ingest task for that payload: ``completed`` (with what the backend did:
   ``created``, ``unchanged``, ``revision_created``, ...) or ``failed``. A payload whose ingest failed was not
   received, so it is never skipped. This is the state of the *upload*, not of the service: the platform
@@ -21,8 +21,7 @@ What the record holds, and why:
   service became ``active`` or ``review``) or not (``rejected``, ``error``, ``timeout``). A service whose
   test did not pass is never skipped, so the next run sends it again. A record without ``test`` was not
   waited for, which is the state of the *upload* only.
-* ``service_id`` is the canonical id the backend answered with. If a sidecar names a different one the
-  service's identity changed, and it is sent again.
+* ``service_id`` is the canonical id the backend answered with.
 
 The record is trusted only against the target it was written for, and only while the service still exists
 there (``upload`` lists the target's services once, unless told not to).
@@ -39,7 +38,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-STATE_VERSION = 1
+STATE_VERSION = 2
 
 # What a record's ``test`` says when the platform accepted the service (it became active or review).
 TEST_PASSED = "passed"
@@ -50,6 +49,7 @@ TEST_SKIPPED = "skipped"
 KIND_SERVICE = "service"
 KIND_SYSTEM = "system"
 KIND_POOLED = "pooled"
+KIND_SPECS = "specs"
 
 _ERROR_LIMIT = 400
 
@@ -197,15 +197,14 @@ class UploadState:
         *,
         kind: str,
         digest: str,
-        sidecar_id: str | None,
         submit: bool,
     ) -> bool:
-        """Whether ``name`` was ingested with exactly this payload and need not be sent again.
+        """Whether ``name`` was ingested with exactly these inputs and need not be sent again.
 
-        All of these must hold: a record of the same kind and fingerprint whose ingest completed; it was
+        All of these must hold: a record of the same kind and fingerprint whose ingest completed, and it was
         submitted if this run submits (a draft left by an earlier run without ``--submit`` is not
-        submitted by skipping it); and the sidecar, when it names an id, names the one the backend answered
-        with.
+        submitted by skipping it). The ids in sidecars are not compared: they are identity, not content, and
+        each target has its own.
         """
         record = self.services.get(name)
         if record is None or record.kind != kind or record.payload_sha256 != digest:
@@ -214,9 +213,7 @@ class UploadState:
             return False
         if submit and not record.submitted:
             return False
-        if record.test is not None and record.test.get("status") != TEST_PASSED:
-            return False
-        return not (sidecar_id and record.service_id and sidecar_id != record.service_id)
+        return record.test is None or record.test.get("status") == TEST_PASSED
 
     # ---- recording ----------------------------------------------------------
 
