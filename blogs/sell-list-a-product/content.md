@@ -1,7 +1,7 @@
 Use this when customers sign up, use your product and pay you on your own site,
 and you want UnitySVC to help them find it. It is the simplest service: three
-files, no key, no test script. A [developer seller](/blog/sell-register) cannot publish
-one.
+files, no key, no test script. A [developer seller](/blog/sell-register) can publish
+one too.
 
 ![A customer finds your listing on UnitySVC, then uses and pays on your site.](flow.svg)
 

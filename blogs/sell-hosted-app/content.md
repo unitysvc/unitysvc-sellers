@@ -104,6 +104,9 @@ usvc seller services submit acme/reminder
 Remember: a container channel cannot share a service with other channels. To
 offer a hosted copy and an API, publish two services.
 
+Once the service is live, changing `compose.yaml` goes through testing and
+review again.
+
 ## More
 
 - [Hosted app recipe](https://unitysvc-sellers.readthedocs.io/en/latest/recipes/hosted-app/).
