@@ -40,9 +40,7 @@ You have a website where residents enter a zip code and see the schedule. UnityS
 
 **See it:** [service page](/services/unitysvc-demo/trash-pickup-web) · [demo website](https://demo.unitysvc.dev/trash-pickup-days)
 
-**To build it:** an [external listing](?topic=external-service) with a link to your site. [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-web) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t1-website)
-
-**Step by step:** [List a product (ads only)](/blog/sell-list-a-product)
+**Build it:** [List a product (ads only)](/blog/sell-list-a-product) · [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-web) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t1-website)
 
 ### T2 Metered gateway
 
@@ -54,16 +52,9 @@ You run an API that takes a zip code and returns the next dates. Other software 
 - **Provide the service:** run your API as it is. Callers use their own UnitySVC key and never see yours.
 - **Charge:** per call, from the caller's wallet. The HOA or city decides whether residents pay anything.
 
-```bash
-curl -H "Authorization: Bearer $UNITYSVC_API_KEY" \
-  "https://api.svcpass.com/demo/trash-pickup-days?zip=78701"
-```
-
 **See it:** [service page](/services/unitysvc-demo/trash-pickup-api)
 
-**To build it:** a [metered service](?topic=metered-service) with your server's address, a [secret](?topic=secret) holding your key, and a price per request. [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-api) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t2-api)
-
-**Step by step:** [Publish an API as a gateway service](/blog/sell-gateway-service)
+**Build it:** [Publish an API as a gateway service](/blog/sell-gateway-service) · [Use secrets](/blog/sell-secrets) · [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-api) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t2-api)
 
 ### T3 Per-customer gateway
 
@@ -75,15 +66,9 @@ The same API, but each customer sets a zip code once and gets an address of its 
 - **Provide the service:** the same server. The gateway remembers each enrollment's zip code and adds it to every call.
 - **Charge:** per call, with each community on its own line.
 
-```bash
-curl -H "Authorization: Bearer $UNITYSVC_API_KEY" "https://api.svcpass.com/e/<CODE>"
-```
-
 **See it:** [service page](/services/unitysvc-demo/trash-pickup-mine)
 
-**To build it:** add a `zip` [enrollment](?topic=enrollment) parameter to T2 and use `{{ params.zip }}` in your server's address. [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-mine) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t3-enrollment)
-
-**Step by step:** [Ask customers for parameters](/blog/sell-customer-parameters)
+**Build it:** [Ask customers for parameters](/blog/sell-customer-parameters) · [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-mine) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t3-enrollment)
 
 ### T4 Hosted app
 
@@ -97,9 +82,7 @@ You package the lookup and the reminders as a container. UnitySVC runs a private
 
 **See it:** [service page](/services/unitysvc-demo/trash-pickup-box)
 
-**To build it:** a [container service](?topic=container-service) with an image, a short Compose file, a size and the [customer grants](?topic=customer-grants) the app uses. [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-box) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t4-container)
-
-**Step by step:** [Deploy a hosted app](/blog/sell-hosted-app)
+**Build it:** [Deploy a hosted app](/blog/sell-hosted-app) · [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-box) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t4-container)
 
 ### T5 App using Me services
 
@@ -113,9 +96,7 @@ You run a worker that watches the schedule and alerts each resident the day befo
 
 **See it:** [service page](/services/unitysvc-demo/trash-pickup-alerts)
 
-**To build it:** a [Me-bound channel](?topic=me-bound-service) that requests `service:notify`. [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-alerts) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t5-alerts)
-
-**Step by step:** [Build an app that charges](/blog/sell-app-that-charges)
+**Build it:** [Build an app that charges](/blog/sell-app-that-charges) · [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-alerts) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t5-alerts)
 
 ### T6 Paid app
 
@@ -129,9 +110,7 @@ The T5 app, now charging a cent for each alert.
 
 **See it:** [service page](/services/unitysvc-demo/trash-pickup-alerts-paid)
 
-**To build it:** add a price and `service:bill`, and send each charge with an idempotency key so a retry cannot charge twice. A charge over the resident's limit is refused. [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-alerts-paid) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t6-paid-alerts)
-
-**Step by step:** [Build an app that charges](/blog/sell-app-that-charges)
+**Build it:** [Build an app that charges](/blog/sell-app-that-charges) · [Bill your customers](/blog/sell-bill-customers) · [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-alerts-paid) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t6-paid-alerts)
 
 ### T7 Human service
 
@@ -145,22 +124,12 @@ Each resident gets a private room to ask about pickup.
 
 **See it:** [service page](/services/unitysvc-demo/trash-pickup-help)
 
-**To build it:** request `resource:room` as well as `service:bill`. [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-help) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t7-help)
-
-**Step by step:** [Sell consulting in a private room](/blog/sell-consulting-room)
+**Build it:** [Sell consulting in a private room](/blog/sell-consulting-room) · [Bill your customers](/blog/sell-bill-customers) · [Spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-help) · [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/t7-help)
 
 ## Combine them, then start
 
-The [seller tutorials](/blog/sell-on-unitysvc) take these one topic at a time, starting with [registering as a seller](/blog/sell-register).
-
 [One listing](/services/unitysvc-demo/trash-pickup-all) can offer the website (T1), the API (T2), free alerts (T5) and the room (T7) together. A hosted container (T4) needs a listing of its own. See the combined [demo website](https://demo.unitysvc.dev/trash-pickup-all), [spec](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/services/specs/unitysvc-demo/trash-pickup-all) and [app](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup/tree/main/apps/trash-pickup-all). T5 to T7, and any listing that uses them, are open only to trusted or partner sellers.
 
-To start, copy the spec folder closest to your app from the [repository](https://github.com/unitysvc-labs/unitysvc-services-trash-pickup), replace the schedule lookup with your own, and check it:
-
-```bash
-usvc seller specs validate services
-```
-
-The [seller documentation](?topic=seller) covers uploading and publishing.
+To start, [register as a seller](/blog/sell-register), then follow the tutorial for your way. The [tutorial list](/blog/sell-on-unitysvc) has them all.
 
 If you have any questions about listing a service or using any UnitySVC feature, join the discussion on our [Discord server](/support#discord). For a private discussion, sign in, or register as a seller, and share your thoughts with us in your account's [help desk room](/support#helpdesk). The [support page](/support) has the details.
