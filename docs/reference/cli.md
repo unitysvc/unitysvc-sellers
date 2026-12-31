@@ -58,6 +58,7 @@ $ usvc seller specs [OPTIONS] COMMAND [ARGS]...
 * `pack`: Write each service&#x27;s spec ZIP: its entry...
 * `unpack`: Unpack a spec ZIP into a service folder,...
 * `download`: Download the spec ZIP a service was...
+* `propose-schema`: Propose parameter_schema.json for local...
 * `list-tests`: List available code examples without...
 * `run-tests`: Run code examples locally with upstream...
 * `show-test`: Show test results for a service&#x27;s code...
@@ -321,6 +322,34 @@ $ usvc seller specs download [OPTIONS] {service}
 * `--force`: Overwrite an existing ZIP.
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
+* `--help`: Show this message and exit.
+
+### `usvc seller specs propose-schema`
+
+Propose parameter_schema.json for local templates, for review (one-time migration).
+
+Reads every param file and override of each template. A property already in
+a schema file is kept, so reruns are safe. Parameters that need a decision
+are listed, followed by what the shared template rules would still refuse.
+
+A param file&#x27;s path provides ``name`` and ``service_name``
+(``&lt;provider&gt;/&lt;name&gt;``) and ``provider_name``; they reach the template only
+when the schema declares them.
+
+**Usage**:
+
+```console
+$ usvc seller specs propose-schema [OPTIONS] [data_dir]
+```
+
+**Arguments**:
+
+* `data_dir <path>`: Repository root (default: current directory)
+
+**Options**:
+
+* `-o, --output-dir <path>`: Write the proposals under this directory, mirroring the template paths, and leave the repository alone
+* `--dry-run`: Report only; write nothing
 * `--help`: Show this message and exit.
 
 ### `usvc seller specs list-tests`

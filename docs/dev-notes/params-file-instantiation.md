@@ -186,6 +186,27 @@ service name (omit = all), exactly as today's `specs upload [NAME]`. Identity
 round-trips through the `<name>.service.json` sidecar just as a folder
 round-trips through its `service.json`.
 
+### Migrating to an explicit `parameter_schema.json`
+
+The shared template rules (`unitysvc_core.local_template`) require each local
+template to commit a `parameter_schema.json` declaring every parameter with a
+default. Upload never infers one. To write the first version:
+
+```bash
+usvc seller specs propose-schema               # into the template directories
+usvc seller specs propose-schema -o /tmp/out   # elsewhere; the repository is untouched
+```
+
+It reads every param file and override of each template, keeps properties that
+a schema file already has, lists what needs a decision (ambiguous types,
+missing defaults, sensitive fields) and prints what the shared rules still
+refuse. Credential-like values never become defaults. Review the result,
+in particular every default that differs from what omitting the parameter did.
+
+Under the shared rules the path-derived names (`name`, `service_name`,
+`provider_name`) reach the render context **only when the schema declares
+them**, and a value in the param file wins.
+
 ### resp `offering.json.j2` (representative)
 
 ```jinja
