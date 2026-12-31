@@ -191,3 +191,21 @@ def test_name_that_would_be_sanitised_is_rejected_here_too(tmp_path: Path) -> No
             templates_dir=tmp_path / "templates",
             output_dir=tmp_path / "specs",
         )
+
+
+def test_templates_may_use_the_merge_filter(tmp_path: Path) -> None:
+    """``merge`` is part of the platform's template language, not of Jinja."""
+    tpl = _setup_templates(tmp_path)
+    (tpl / "offering.json.j2").write_text(
+        '{"name": "{{ offering_name }}", "details": {{ (details or {}) | merge({"b": 2, "c": 2}) | tojson }}}'
+    )
+
+    stats = populate_from_iterator(
+        iter([_model("acme/foo") | {"details": {"a": 1, "b": 1}}]),
+        templates_dir=tpl,
+        output_dir=tmp_path / "specs",
+    )
+
+    assert stats["errors"] == 0
+    offering = json.loads((tmp_path / "specs/acme/foo/offering.json").read_text())
+    assert offering["details"] == {"a": 1, "b": 2, "c": 2}
