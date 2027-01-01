@@ -1,7 +1,7 @@
 """specs command group - local operations on the flat specs/ layout."""
 
 import json
-import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ from . import list as list_cmd
 from .client import Client
 from .commands._helpers import api_key_option, base_url_option
 from .expand_inplace import expand_in_place
+from .expand_output import ExpandError, write_expansion
 from .local_templates import TemplateResolver, declared_parameters
 from .params_render import (
     ParamRenderError,
@@ -59,6 +60,7 @@ def _expand_system_param_file(
     *,
     output_dir: Path | None,
     flat: bool,
+    force: bool = False,
 ) -> Path:
     """Write a server-rendered system template into the inspection tree.
 
@@ -70,11 +72,12 @@ def _expand_system_param_file(
     service_name = service_name_for_param(param_file)
     expanded_root = Path(output_dir) if output_dir is not None else _system_expand_root(param_file)
     folder = expanded_root if flat else expanded_root / service_name
-    if not flat and folder.exists():
-        shutil.rmtree(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    for kind, body in rendered.items():
-        (folder / f"{kind}.json").write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
+    if output_dir is None and expanded_root.is_symlink():
+        raise ParamRenderError(f"{expanded_root} is a symlink; nothing was written.")
+    with tempfile.TemporaryDirectory() as tmp:
+        for kind, body in rendered.items():
+            (Path(tmp) / f"{kind}.json").write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
+        write_expansion(Path(tmp), folder, expanded_root, force=force)
     return folder
 
 
@@ -314,6 +317,14 @@ def expand_service(
             "edited by hand from then on. Not with --output-dir or --flat."
         ),
     ),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help=(
+            "Overwrite what is in the way: files that differ and, with --inplace, other layouts of the "
+            "service under specs/. Never writes through a symlink."
+        ),
+    ),
     data_dir: Path | None = typer.Option(
         None,
         "--data-dir",
@@ -336,15 +347,19 @@ def expand_service(
     and is left as-authored rather than failing), and every ``.j2`` is rendered in
     local/gateway test modes. The folder is yours to read, diff, or delete — it is
     **never** validated or uploaded, and discovery ignores it, so it may go stale
-    until you re-run ``expand``. Use ``--output-dir`` to expand elsewhere, or
+    until you re-run ``expand --force``. Use ``--output-dir`` to expand elsewhere, or
     ``--flat`` to drop the ``<NAME>/`` subfolder.
 
     With ``--inplace`` the param file of a local or system template becomes the
     hand-written folder ``specs/<NAME>/``: provider, offering, listing and the
     files they name, with ``<NAME>.service.json`` moved to its ``service.json``
     and ``<NAME>.override.json`` merged in. The param file is removed. Nothing
-    changes when the service does not render or validate, or the folder exists.
+    changes when the service does not render or validate.
     Document presets stay as ``$doc_preset`` / ``$file_preset`` references.
+
+    Nothing existing is overwritten without ``--force``: the command lists what
+    it would replace and stops. A file that already holds what would be written
+    (ignoring ``time_created``) is left as it is, as are files it does not write.
     """
     if inplace and (output_dir is not None or flat):
         console.print("[red]✗[/red] --inplace cannot be combined with --output-dir or --flat.")
@@ -365,12 +380,15 @@ def expand_service(
     is_folder_service = service_dir.is_dir() and any(
         (service_dir / f"listing{suffix}").is_file() for suffix in (".json", ".toml")
     )
+    if ".." in Path(name).parts or Path(name).is_absolute():
+        console.print(f"[red]✗[/red] Not a service name: {name}")
+        raise typer.Exit(1)
     try:
         if inplace:
             if not (param_file.is_file() and is_param_file(param_file)):
                 console.print(f"[red]✗[/red] --inplace needs a param file; there is none for {name} under {specs_root}")
                 raise typer.Exit(1)
-            _expand_inplace_command(param_file, api_key=api_key, base_url=base_url)
+            _expand_inplace_command(param_file, api_key=api_key, base_url=base_url, force=force)
             return
         if param_file.is_file() and is_param_file(param_file):
             data = load_param_data(param_file)
@@ -381,11 +399,13 @@ def expand_service(
                     )
                     raise typer.Exit(1)
                 with Client(api_key=api_key, base_url=base_url) as client:
-                    folder = _expand_system_param_file(client, param_file, output_dir=output_dir, flat=flat)
+                    folder = _expand_system_param_file(
+                        client, param_file, output_dir=output_dir, flat=flat, force=force
+                    )
             else:
-                folder = expand_param_file(param_file, output_dir=output_dir, flat=flat)
+                folder = expand_param_file(param_file, output_dir=output_dir, flat=flat, force=force)
         elif is_folder_service:
-            folder = expand_service_folder(service_dir, output_dir=output_dir, flat=flat)
+            folder = expand_service_folder(service_dir, output_dir=output_dir, flat=flat, force=force)
         elif param_file.is_file():
             console.print(
                 f"[red]✗[/red] {param_file.name} is not a param file (a {{template?, parameters}} spec), "
@@ -398,6 +418,9 @@ def expand_service(
     except ParamRenderError as exc:
         console.print(f"[red]✗[/red] Param render error: {exc}")
         raise typer.Exit(1) from exc
+    except ExpandError as exc:
+        console.print(f"✗ {exc}", style="red", markup=False, soft_wrap=True)
+        raise typer.Exit(1) from exc
     console.print(f"[green]✓[/green] Expanded to {folder}")
     if output_dir is None:
         console.print("[dim]Inspection only — not part of the catalog; re-run 'expand' to refresh.[/dim]")
@@ -409,7 +432,7 @@ def expand_service(
         )
 
 
-def _expand_inplace_command(param_file: Path, *, api_key: str | None, base_url: str) -> None:
+def _expand_inplace_command(param_file: Path, *, api_key: str | None, base_url: str, force: bool) -> None:
     def preview(path: Path) -> dict[str, dict[str, Any]]:
         if not api_key:
             console.print("[red]✗[/red] System-template expansion requires --api-key or UNITYSVC_SELLER_API_KEY.")
@@ -417,7 +440,7 @@ def _expand_inplace_command(param_file: Path, *, api_key: str | None, base_url: 
         with Client(api_key=api_key, base_url=base_url) as client:
             return _preview_system_param_file(client, path)
 
-    result = expand_in_place(param_file, preview=preview)
+    result = expand_in_place(param_file, preview=preview, force=force)
     console.print(f"✓ {param_file.name} is now {result.folder}", style="green", markup=False)
     if result.renamed_to:
         console.print(f"The folder is named after the service: {result.renamed_to}", markup=False)

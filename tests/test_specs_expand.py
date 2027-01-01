@@ -213,20 +213,20 @@ def test_expand_command_flat_option(tmp_path: Path) -> None:
 
 
 def test_expand_param_file_is_idempotent(tmp_path: Path) -> None:
-    """Re-running refreshes the folder in place (overwrites a stale render)."""
+    """Re-running over an identical render needs no ``--force`` and removes nothing."""
     from unitysvc_sellers.params_render import expand_param_file
 
     root = _make_repo(tmp_path)
     param_file = root / "specs" / "unitysvc" / "resp200.json"
 
     folder = expand_param_file(param_file)
-    (folder / "stale.txt").write_text("left over from a previous expand\n")
+    (folder / "notes.txt").write_text("mine\n")
 
     again = expand_param_file(param_file)
 
     assert again == folder
     assert (folder / "listing.json").is_file()
-    assert not (folder / "stale.txt").exists()
+    assert (folder / "notes.txt").read_text() == "mine\n"
 
 
 def test_expand_resolves_presets_by_default(tmp_path: Path) -> None:

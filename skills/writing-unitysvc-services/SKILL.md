@@ -144,7 +144,7 @@ When a repo hosts many services of one shape (every model of a provider, every n
   "base_url": "${API_GATEWAY_BASE_URL}/{% raw %}{{ service_name }}{% endraw %}"
   ```
 
-- Local rendering is temporary: `specs` commands render param files, runs, and removes the result. Commit the param file and its `<name>.service.json`, never a rendered folder. `usvc seller specs expand <name>` writes the rendered result to `expanded/` to read; nothing reads it back. To maintain one service by hand instead, `specs expand <name> --inplace` replaces its param file with the folder `specs/<name>/`, keeping its `service_id`.
+- Local rendering is temporary: `specs` commands render param files, runs, and removes the result. Commit the param file and its `<name>.service.json`, never a rendered folder. `usvc seller specs expand <name>` writes the rendered result to `expanded/` to read; nothing reads it back. To maintain one service by hand instead, `specs expand <name> --inplace` replaces its param file with the folder `specs/<name>/`, keeping its `service_id`. `expand` overwrites nothing that differs without `--force`.
 - `usvc seller templates list` and `usvc seller templates show <template>` browse the system templates. `usvc seller specs populate` runs a populator script that rewrites param files from a live source.
 
 Details: [write many services](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/many-services/).

@@ -4,7 +4,7 @@
 the files they name), ``<name>.service.json`` becomes its ``service.json``, and
 the param file and its override are removed. The folder is built and validated
 elsewhere first, so a service that does not render leaves the repository as it
-was.
+was. Writing it follows :mod:`unitysvc_sellers.expand_output`.
 """
 
 from __future__ import annotations
@@ -20,17 +20,26 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import unitysvc_core
+from jinja2 import Environment, TemplateSyntaxError, meta
 from unitysvc_core.local_template import PARAMETER_SCHEMA_FILE, load_local_template, local_parameters
 from unitysvc_core.preparation import markdown_local_refs, rewrite_markdown_refs
-from unitysvc_core.template_render import render_service_data, synthetic_seller_context, validate_parameters
+from unitysvc_core.template_render import (
+    TemplateSpec,
+    merge_mappings,
+    render_service_data,
+    synthetic_seller_context,
+    validate_parameters,
+)
 from unitysvc_core.validator import DataValidator
 
+from .expand_output import ExpandError, Plan, apply, plan_writes, refuse_symlinks, rendered_files
 from .local_templates import declared_parameters
 from .params_render import (
     ParamRenderError,
+    is_param_file,
     load_param_data,
     local_template_dir,
     override_file_for,
@@ -38,12 +47,23 @@ from .params_render import (
     sidecar_for_param,
     specs_root_for_param,
 )
+from .spec_package import sidecar_for_zip
 from .specs_layout import validate_service_folder
-from .template_files import _ParameterFiles, check_rendered, prepare_parameters, prepare_template
+from .template_files import BODY_FILES, _Files, _ParameterFiles, check_rendered, prepare_parameters, prepare_template
 from .template_populate import populate_from_iterator
-from .utils import dump_canonical_json, inside_service, member_services_index, repository_root
+from .upload import _build_service_payload, catalog_layouts
+from .utils import (
+    MEMBER_SERVICES_DIRNAMES,
+    POOLED_SERVICES_DIRNAME,
+    dump_canonical_json,
+    inside_service,
+    member_services_index,
+    repository_root,
+)
 
 _KINDS = ("provider", "offering", "listing")
+# Stands for a named file while a template is rendered, so that who named it is not lost.
+_TOKEN = "usvc-file:"
 # Names a referenced file may not take in the new folder.
 _RESERVED_NAMES = {f"{kind}{suffix}" for kind in _KINDS for suffix in (".json", ".toml")} | {"service.json"}
 # Shorthands a spec file may give a local path to.
@@ -62,16 +82,20 @@ class InplaceResult:
     warnings: list[str] = field(default_factory=list)
 
 
-def expand_in_place(param_file: Path, *, preview: Callable[[Path], Documents] | None = None) -> InplaceResult:
+def expand_in_place(
+    param_file: Path, *, preview: Callable[[Path], Documents] | None = None, force: bool = False
+) -> InplaceResult:
     """Replace *param_file* with the service folder it renders to.
 
     Args:
         param_file: ``specs/<name>.json``.
         preview: Renders a param file of a platform template; needed when the
             template is not a local directory.
+        force: Replace files and other layouts of the service that are in the
+            way. Files already holding what would be written need no force.
 
     Raises:
-        ParamRenderError: the service cannot be expanded. Nothing was changed.
+        ParamRenderError, ExpandError: the service cannot be expanded. Nothing was changed.
     """
     param_file = Path(os.path.abspath(param_file))
     if member_services_index(param_file.parts) is not None:
@@ -82,7 +106,11 @@ def expand_in_place(param_file: Path, *, preview: Callable[[Path], Documents] | 
     specs_root = specs_root_for_param(param_file)
     name = service_name_for_param(param_file)
     service_dir = specs_root / name
-    _refuse_existing(specs_root, name, param_file)
+    sidecar = sidecar_for_param(param_file)
+    own_files = [param_file, override_file_for(param_file), sidecar]
+    for path in own_files:
+        refuse_symlinks(specs_root, path)
+    _check_target(specs_root, service_dir, param_file)
 
     data = load_param_data(param_file)
     parameters = data.get("parameters") or {}
@@ -106,48 +134,126 @@ def expand_in_place(param_file: Path, *, preview: Callable[[Path], Documents] | 
     if service_name != name:
         if any(part in ("", "..") or part.startswith(".") for part in service_name.split("/")):
             raise ParamRenderError(f"the template gives an unusable service name: {service_name!r}")
-        _refuse_existing(specs_root, service_name, param_file)
     target = specs_root / service_name
+    _check_target(specs_root, target, param_file)
+    others = _other_layouts(specs_root, {name, service_name}, param_file, target)
 
+    warnings: list[str] = []
     with tempfile.TemporaryDirectory(prefix="usvc-inplace-") as tmp:
         root = Path(tmp).resolve() / "specs"
-        built = root / service_name
+        built = Path(tmp).resolve() / "rendered"
         built.mkdir(parents=True)
-        files = _Files(built, repository_root(service_dir), locate)
+        files = _Copier(built, repository_root(service_dir), locate)
         created = datetime.now(UTC).isoformat().replace("+00:00", "Z")
         for kind, document in documents.items():
             # Spec files require it; the platform's own payloads may leave it out.
             document["time_created"] = document.get("time_created") or created
             (built / f"{kind}.json").write_text(dump_canonical_json(files.localize(document)), encoding="utf-8")
-        sidecar = sidecar_for_param(param_file)
         if sidecar.is_file():
             shutil.copyfile(sidecar, built / "service.json")
 
+        plan = plan_writes(built, target, specs_root)
+        plan.conflicts += [p for p in others if p not in plan.conflicts]
+        plan.check(force=force)
+
+        # What the folder will be: its other files stay.
+        folder = root / service_name
+        if target.is_dir():
+            shutil.copytree(target, folder, symlinks=True)
+        _overlay(plan, target, folder)
         schema_dir = Path(unitysvc_core.__file__).parent / "schema"
-        errors = validate_service_folder(DataValidator(root, schema_dir), root, built)
+        errors = validate_service_folder(DataValidator(root, schema_dir), root, folder)
         if errors:
             raise ParamRenderError("the expanded service is not valid:\n  " + "\n  ".join(errors))
+        warnings += _extra_file_warnings(root, folder, set(rendered_files(built)))
 
-        _replace(specs_root, built, target, [param_file, override_file_for(param_file), sidecar])
+        apply(plan, specs_root, remove=own_files)
 
-    result = InplaceResult(target, renamed_to=service_name if service_name != name else None)
     if _has_populator(specs_root.parent):
-        result.warnings.append(
+        warnings.append(
             "This repository has a services_populator: 'specs populate' would write the param file again "
             "and remove this folder, or mark the service deprecated. Leave this service out of the populator."
         )
-    return result
+    return InplaceResult(target, renamed_to=service_name if service_name != name else None, warnings=warnings)
 
 
-def _refuse_existing(specs_root: Path, name: str, param_file: Path) -> None:
-    folder = specs_root / name
-    if folder.exists() or folder.is_symlink():
-        raise ParamRenderError(f"{folder} already exists; it is not overwritten.")
-    other = specs_root / f"{name}.json"
-    if other != param_file and other.exists():
-        raise ParamRenderError(f"{other} already defines the service '{name}'.")
+def _overlay(plan: Plan, target: Path, folder: Path) -> None:
+    """Make the copy *folder* of *target* what *target* will be."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for source, dest in plan.writes:
+        copy = folder / dest.relative_to(target)
+        for parent in copy.parents:
+            if parent.is_relative_to(folder) and parent.is_file():
+                parent.unlink()
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.unlink(missing_ok=True)  # never write through a link
+        shutil.copyfile(source, copy)
+
+
+def _extra_file_warnings(root: Path, folder: Path, written: set[str]) -> list[str]:
+    """A warning when files already in the folder change what the service uploads."""
+    extras = [rel for rel in rendered_files(folder) if rel not in written]
+    if not extras:
+        return []
+    alone = root.parent / "alone" / "specs" / folder.relative_to(root)
+    for rel in written:
+        (alone / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(folder / rel, alone / rel)
+
+    def payload(service: Path, catalog: Path) -> Any:
+        return _build_service_payload(service / "listing.json", catalog_dir=catalog)
+
+    if payload(folder, root) == payload(alone, root.parent / "alone" / "specs"):
+        return []
+    return [f"Files that were already in the folder change what is uploaded: {', '.join(extras)}"]
+
+
+def _check_target(specs_root: Path, folder: Path, param_file: Path) -> None:
+    """Refuse a folder that cannot hold the service, whatever ``force`` says."""
+    refuse_symlinks(specs_root, folder)
+    if folder.is_symlink():
+        raise ExpandError(f"{folder} is a symlink; nothing was changed.")
     if inside_service(folder, specs_root):
         raise ParamRenderError(f"{folder} would be inside another service's folder.")
+    if param_file.is_relative_to(folder):
+        raise ParamRenderError(f"{folder} holds the param file itself.")
+    if folder.is_dir():
+        # The folder becomes a service, which would hide anything defined below it.
+        listed = (folder / "listing.json").is_file() or (folder / "listing.toml").is_file()
+        below = [p for p in folder.rglob("*.json") if is_param_file(p)]
+        below += [] if listed else [*folder.rglob("listing.json"), *folder.rglob("listing.toml")]
+        if below:
+            raise ParamRenderError(f"{folder} holds other services ({below[0]}); nothing was changed.")
+
+
+def _other_layouts(specs_root: Path, names: set[str], param_file: Path, target: Path) -> list[Path]:
+    """What else in the catalog defines this service: to be removed with ``force``.
+
+    Only something under ``specs/`` can be removed.
+    """
+    repo_root = specs_root.parent.parent if specs_root.parent.name == "services" else specs_root.parent
+    trees = [specs_root]
+    for base in (repo_root, repo_root / "services"):
+        trees += [
+            base / tree for tree in (*MEMBER_SERVICES_DIRNAMES, POOLED_SERVICES_DIRNAME) if (base / tree).is_dir()
+        ]
+    layouts = [found for tree in trees for found in catalog_layouts(tree)]
+    own_sidecar = sidecar_for_param(param_file)
+
+    others: list[Path] = []
+    for name, layout, path in layouts:
+        if name not in names or path in (param_file, target):
+            continue
+        if not path.is_relative_to(specs_root) or param_file.is_relative_to(path) or target.is_relative_to(path):
+            raise ParamRenderError(f"the service '{name}' is already written as a {layout}: {path}")
+        refuse_symlinks(specs_root, path)
+        found = [path]
+        if layout == "param file":
+            found += [override_file_for(path), sidecar_for_param(path)]
+        elif layout == "ZIP":
+            found.append(sidecar_for_zip(path))
+        others += [p for p in found if (p.exists() or p.is_symlink()) and p not in (others + [param_file, own_sidecar])]
+    return others
 
 
 # ---------------------------------------------------------------------------
@@ -155,15 +261,77 @@ def _refuse_existing(specs_root: Path, name: str, param_file: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _file_paths(node: Any) -> set[str]:
-    if isinstance(node, list):
-        return set().union(*(_file_paths(item) for item in node))
-    if not isinstance(node, dict):
-        return set()
-    found = set().union(*(_file_paths(value) for value in node.values()))
-    if isinstance(node.get("file_path"), str):
-        found.add(node["file_path"])
-    return found
+def _reads_seller(sources: list[str], loader_root: Path) -> bool:
+    """Whether any of these Jinja sources, or a file one includes, reads ``seller``."""
+    env = Environment()
+    env.filters["merge"] = merge_mappings
+    seen: set[str] = set()
+    while sources:
+        try:
+            tree = env.parse(sources.pop())
+        except TemplateSyntaxError:
+            continue  # rendering reports it
+        if "seller" in meta.find_undeclared_variables(tree):
+            return True
+        for name in meta.find_referenced_templates(tree):
+            if name is None:
+                return True  # a computed include could be anything
+            if name not in seen and (loader_root / name).is_file():
+                seen.add(name)
+                sources.append((loader_root / name).read_text(encoding="utf-8"))
+    return False
+
+
+def _strings(node: Any) -> list[str]:
+    if isinstance(node, str):
+        return [node]
+    if isinstance(node, dict):
+        node = list(node.values())
+    return [s for item in node for s in _strings(item)] if isinstance(node, list) else []
+
+
+def _refuse_seller(name: str, sources: list[str], template_dir: Path) -> None:
+    if _reads_seller(sources, template_dir):
+        raise ParamRenderError(
+            f"{name}: the template reads seller.*, which only the platform can fill in. "
+            "Replace it in the template with a parameter and try again."
+        )
+
+
+class _Marked:
+    """Turns each file a template or a parameter names into a token that remembers which of the two it was."""
+
+    def __init__(self, template_dir: Path, specs_root: Path, name: str) -> None:
+        self.named: list[tuple[Path, str]] = []  # (source, preferred path in the folder)
+        marked = self
+
+        class Own(_Files):
+            def url(self, ref: str) -> str:
+                return marked.token(self._locate(ref), Path(ref).as_posix())
+
+        class Given(_ParameterFiles):
+            def url(self, ref: str) -> str:
+                return marked.token(self._locate(ref), Path(ref).name)
+
+        self.own = Own(template_dir)
+        self.given = Given(template_dir, specs_root, name)
+
+    def token(self, source: Path, wanted: str) -> str:
+        self.named.append((source, wanted))
+        return f"{_TOKEN}{len(self.named) - 1}"
+
+    def restore(self, node: Any) -> Any:
+        """``node`` with each token back as a ``file_path``."""
+        if isinstance(node, list):
+            return [self.restore(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        result = {}
+        for key, value in node.items():
+            if key == "external_url" and isinstance(value, str) and value.startswith(_TOKEN):
+                key = "file_path"
+            result[key] = self.restore(value)
+        return result
 
 
 def _beside_service(specs_root: Path, service_dir: Path) -> Locate:
@@ -188,46 +356,61 @@ def _render_local(
         return _render_lenient(template_dir, specs_root, name, parameters)
     try:
         template = load_local_template(template_dir)
-        values = local_parameters(template, name, declared_parameters(template.parameter_schema, name, parameters))
+        schema = template.parameter_schema or {}
+        values = local_parameters(template, name, declared_parameters(schema, name, parameters))
         if invalid := validate_parameters(template, values):
             raise ParamRenderError(f"{name}: {'; '.join(invalid)}")
+        # The folder keeps what is rendered here, so nothing may depend on who the seller is.
+        # A default only counts when the param file leaves it in use.
+        used_defaults = [prop.get("default") for key, prop in schema.get("properties", {}).items() if key not in values]
+        bodies = [(template_dir / file).read_text(encoding="utf-8") for file in BODY_FILES.values()]
+        _refuse_seller(name, bodies + _strings(used_defaults), template_dir)
         # The platform's rules, on the bodies as they are uploaded.
-        shared = prepare_template(template_dir, template.parameter_schema or {})
+        shared = prepare_template(template_dir, schema)
         prepared = prepare_parameters(
             shared, template_dir, specs_root=specs_root, service_name=name, parameters=parameters
         )
         check_rendered(prepared, local_parameters(template, name, prepared.parameters))
-        # The folder keeps what is rendered here, so nothing may depend on who the seller is.
-        now = datetime.now(UTC)
-        seller = synthetic_seller_context()
-        other = {key: None if value is None else f"other-{value}" for key, value in seller.items()}
-        other["secondary_contact_email"] = "other@example.com"
-        rendered = render_service_data(template, values, seller, now=now)
-        if rendered != render_service_data(template, values, other, now=now):
-            raise ParamRenderError(
-                f"{name}: the template uses seller.*, which only the platform can fill in. "
-                "Give those values as parameters in the param file and try again."
-            )
+
+        marked = _Marked(template_dir, specs_root, name)
+        named = prepare_template(template_dir, schema, files=marked.own)
+        given = prepare_parameters(
+            named,
+            template_dir,
+            specs_root=specs_root,
+            service_name=name,
+            parameters=parameters,
+            files=marked.given,
+        )
+        rendered = render_service_data(
+            TemplateSpec(parameter_schema=named.parameter_schema, **cast("dict[str, Any]", named.bodies)),
+            local_parameters(template, name, declared_parameters(schema, name, given.parameters)),
+            synthetic_seller_context(),
+        )
     except ValueError as exc:
         if isinstance(exc, ParamRenderError):
             raise
         raise ParamRenderError(f"{name}: {exc}") from exc
 
-    own = _file_paths(parameters)
-    service_files = _ParameterFiles(template_dir, specs_root, name)
-
     def locate(ref: str) -> tuple[Path, str]:
-        if ref in shared.paths and ref not in own:
-            return template_dir / ref, Path(ref).as_posix()
-        return service_files._locate(ref), Path(ref).name
+        if ref.startswith(_TOKEN):
+            return marked.named[int(ref.removeprefix(_TOKEN))]
+        # A preset's override, which no rewriting reaches.
+        return marked.given._locate(ref), Path(ref).name
 
-    return {kind: rendered[f"{kind}_data"] for kind in _KINDS}, locate
+    return {kind: marked.restore(rendered[f"{kind}_data"]) for kind in _KINDS}, locate
 
 
 def _render_lenient(
     template_dir: Path, specs_root: Path, name: str, parameters: dict[str, Any]
 ) -> tuple[Documents, Locate]:
     """A local template without a ``parameter_schema.json``, rendered as the other ``specs`` commands do."""
+    bodies = [
+        (template_dir / file).read_text(encoding="utf-8")
+        for file in BODY_FILES.values()
+        if (template_dir / file).is_file()
+    ]
+    _refuse_seller(name, bodies, template_dir)
     context = {"name": name, "provider_name": name.split("/")[0], **parameters, "service_name": name}
     output = io.StringIO()
     with tempfile.TemporaryDirectory(prefix="usvc-render-") as tmp:
@@ -244,10 +427,11 @@ def _render_lenient(
     beside = _beside_service(specs_root, specs_root / name)
 
     def locate(ref: str) -> tuple[Path, str]:
-        source, dest = beside(ref)
-        if not source.is_file() and (template_dir / ref).is_file():
+        # The template's own file comes before one in a folder that is already there.
+        shared = "/" in ref and (specs_root.parent / "docs" / Path(ref).name).is_file()
+        if not shared and not os.path.isabs(ref) and (template_dir / ref).is_file():
             return template_dir / ref, Path(ref).as_posix()
-        return source, dest
+        return beside(ref)
 
     return documents, locate
 
@@ -257,7 +441,7 @@ def _render_lenient(
 # ---------------------------------------------------------------------------
 
 
-class _Files:
+class _Copier:
     """Copies the files a service names into its folder and points the references at the copies."""
 
     def __init__(self, folder: Path, boundary: Path, locate: Locate) -> None:
@@ -334,41 +518,6 @@ class _Files:
                 moved[link] = written
         if moved:
             (self.folder / dest).write_text(rewrite_markdown_refs(text, moved), encoding="utf-8")
-
-
-# ---------------------------------------------------------------------------
-# Writing the result
-# ---------------------------------------------------------------------------
-
-
-def _replace(specs_root: Path, built: Path, target: Path, replaced: list[Path]) -> None:
-    """Move *built* to *target* and remove *replaced*; on any failure, restore what was there."""
-    new_parents = [p for p in target.parents if p.is_relative_to(specs_root) and not p.exists()]
-    # Hidden, so discovery never sees a half-copied folder.
-    staging = Path(tempfile.mkdtemp(prefix=".expand-", dir=specs_root))
-    removed: dict[Path, bytes] = {}
-    moved = False
-    try:
-        shutil.copytree(built, staging / "folder")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        os.rename(staging / "folder", target)
-        moved = True
-        for path in replaced:
-            if path.is_file():
-                content = path.read_bytes()
-                path.unlink()
-                removed[path] = content
-    except BaseException:
-        for path, content in removed.items():
-            path.write_bytes(content)
-        if moved:
-            shutil.rmtree(target, ignore_errors=True)
-        for parent in new_parents:
-            with contextlib.suppress(OSError):
-                parent.rmdir()
-        raise
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
 
 
 def _has_populator(repo_root: Path) -> bool:

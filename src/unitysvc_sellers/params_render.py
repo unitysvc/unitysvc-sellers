@@ -44,6 +44,7 @@ from unitysvc_core.local_template import (
 from unitysvc_core.template_render import FormRenderError, render_service_data, synthetic_seller_context
 from unitysvc_core.utils import deep_merge_dicts
 
+from .expand_output import free_name, write_expansion
 from .local_templates import TEMPLATE_ID_FILE
 from .pooled_services import MEMBER_TEMPLATE_DIRNAME, find_pooled_service_folders, pooled_service_sidecar
 from .spec_package import SPEC_ZIP_SUFFIX, sidecar_for_zip
@@ -227,20 +228,30 @@ def _template_files(tdir: Path) -> list[Path]:
     ]
 
 
-def _populate(tdir: Path, contexts: list[dict[str, Any]], into_root: Path, *, specs_root: Path) -> None:
+def _populate(
+    tdir: Path, contexts: list[dict[str, Any]], into_root: Path, *, specs_root: Path, shipped: Path | None = None
+) -> None:
     """Write the service folder of each context under *into_root*.
 
     A template with a ``parameter_schema.json`` is rendered as the platform
     renders it, with schema defaults and ``seller.*``, keeping its local file
     references. Any other is expanded locally. A service that does not render
     gets no folder, and a warning says why. *specs_root* is where the services
-    are authored, which their file references start from.
+    are authored, which their file references start from. With ``shipped``, a
+    ``docs/`` file does not take the name of a different file there.
     """
+    docs = specs_root.parent / "docs"
     if not (tdir / PARAMETER_SCHEMA_FILE).is_file():
         with contextlib.redirect_stdout(io.StringIO()):
-            populate_from_iterator(iter(contexts), templates_dir=tdir, output_dir=into_root, deprecate_missing=False)
+            populate_from_iterator(
+                iter(contexts),
+                templates_dir=tdir,
+                output_dir=into_root,
+                deprecate_missing=False,
+                docs_dir=docs if docs.is_dir() else None,
+                shipped=shipped,
+            )
         return
-    docs = specs_root.parent / "docs"
     try:
         template = load_local_template(tdir)
         shared = prepare_template(tdir, template.parameter_schema or {})
@@ -278,7 +289,7 @@ def _populate(tdir: Path, contexts: list[dict[str, Any]], into_root: Path, *, sp
             param_docs = {
                 k: v for k, v in listing_docs.items() if isinstance(v, dict) and v.get("file_path") not in shared.paths
             }
-            _localize_docs({"documents": param_docs}, folder, docs if docs.is_dir() else None)
+            _localize_docs({"documents": param_docs}, folder, docs if docs.is_dir() else None, shipped)
         for kind, document in data.items():
             _smart_write_json(folder / f"{kind.removesuffix('_data')}.json", document)
 
@@ -812,8 +823,9 @@ def _localize_file_paths(obj: Any, folder: Path) -> bool:
     if isinstance(obj, dict):
         fp = obj.get("file_path")
         if isinstance(fp, str) and Path(fp).is_absolute() and Path(fp).is_file():
-            shutil.copyfile(fp, folder / Path(fp).name)
-            obj["file_path"] = Path(fp).name
+            name = free_name(folder, Path(fp))
+            shutil.copyfile(fp, folder / name)
+            obj["file_path"] = name
             changed = True
         for value in obj.values():
             changed = _localize_file_paths(value, folder) or changed
@@ -823,31 +835,28 @@ def _localize_file_paths(obj: Any, folder: Path) -> bool:
     return changed
 
 
-def _localize_relative_file_paths(obj: Any, folder: Path, source_base: Path, claimed: dict[str, Path]) -> bool:
+def _localize_relative_file_paths(obj: Any, folder: Path, source_base: Path) -> bool:
     """Copy any *relative* ``file_path`` (resolved against *source_base*) into
-    *folder* and rewrite it to the local basename. Returns True if a reference was
-    rewritten. ``claimed`` maps basename → source so same-basename clashes are
-    reported (last-wins). Absolute paths and ``$preset`` sentinels are left alone
-    (handled by :func:`_materialize_presets`)."""
+    *folder* and rewrite it to the local basename, or a numbered one where
+    another file has that name. Returns True if a reference was rewritten.
+    Absolute paths and ``$preset`` sentinels are left alone (handled by
+    :func:`_materialize_presets`)."""
     changed = False
     if isinstance(obj, dict):
         fp = obj.get("file_path")
         if isinstance(fp, str) and fp and not Path(fp).is_absolute():
             src = source_base / fp
             if src.is_file():
-                prior = claimed.get(src.name)
-                if prior is not None and prior != src:
-                    print(f"  ⚠ expand: two docs both map to '{src.name}' ({prior} vs {src}); keeping the latter")
-                claimed[src.name] = src
-                shutil.copyfile(src, folder / src.name)
-                if fp != src.name:
-                    obj["file_path"] = src.name
+                name = free_name(folder, src)
+                shutil.copyfile(src, folder / name)
+                if fp != name:
+                    obj["file_path"] = name
                     changed = True
         for value in obj.values():
-            changed = _localize_relative_file_paths(value, folder, source_base, claimed) or changed
+            changed = _localize_relative_file_paths(value, folder, source_base) or changed
     elif isinstance(obj, list):
         for value in obj:
-            changed = _localize_relative_file_paths(value, folder, source_base, claimed) or changed
+            changed = _localize_relative_file_paths(value, folder, source_base) or changed
     return changed
 
 
@@ -857,7 +866,6 @@ def _inline_local_docs(folder: Path, source_base: Path) -> None:
     the local basename — so the expanded folder is self-contained for files that
     exist locally, regardless of where they were authored. Resolves relative
     paths against *source_base* (the service's real/canonical location)."""
-    claimed: dict[str, Path] = {}
     for kind in ("provider", "offering", "listing"):
         path = folder / f"{kind}.json"
         if not path.is_file():
@@ -865,7 +873,7 @@ def _inline_local_docs(folder: Path, source_base: Path) -> None:
         data = _load_json(path)
         if not isinstance(data, dict):
             continue
-        if _localize_relative_file_paths(data, folder, source_base, claimed):
+        if _localize_relative_file_paths(data, folder, source_base):
             path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
@@ -986,7 +994,10 @@ def _render_test_variants(folder: Path) -> None:
             if mode == "local":
                 # Local run-tests reads secrets from env vars; don't leak ${ customer_secrets.X }.
                 content = _localize_secret_refs(content)
-            (folder / _variant_name(rendered_name, mode)).write_text(content)
+            variant = folder / _variant_name(rendered_name, mode)
+            if variant.is_file() and variant.read_text() != content:
+                variant = folder / _variant_name(rendered_name, f"rendered.{mode}")
+            variant.write_text(content)
 
 
 def _postprocess(leaf: Path, *, source_base: Path) -> None:
@@ -1005,7 +1016,7 @@ def _render_one(ctx: dict[str, Any], tdir: Path, into_root: Path, *, source_base
     populate the templates, bundle the template's extra files, then post-process.
     Shared by the nested and ``--flat`` expand paths.
     """
-    _populate(tdir, [ctx], into_root, specs_root=specs_root)
+    _populate(tdir, [ctx], into_root, specs_root=specs_root, shipped=tdir)
     leaf = into_root / ctx["name"]
     if not leaf.is_dir():
         raise ParamRenderError(f"{ctx['service_name']} did not render")
@@ -1023,14 +1034,15 @@ def expand_param_file(
     *,
     output_dir: Path | None = None,
     flat: bool = False,
+    force: bool = False,
 ) -> Path:
     """Render one param file into the informal ``expanded/`` inspection tree.
 
     ``specs/<name>.json`` → ``expanded/<name>/`` (provider + offering + listing +
     bundled template files), beside ``specs/`` at the repo root. Unlike the
     ephemeral render in :func:`materialized_param_specs`, this folder is a
-    **static, user-owned artifact**: it is refreshed in place on each call and
-    then left on disk for inspection. It never carries a ``service.json`` —
+    **static, user-owned artifact**: a later call only replaces files there that
+    differ with ``force``, and it is left on disk for inspection. It never carries a ``service.json`` —
     backend identity stays with the param file's ``<name>.service.json`` sidecar
     — and every formal command ignores the default ``expanded/`` tree (see
     :data:`unitysvc_sellers.utils.EXPANDED_DIRNAME`), so a stale render (e.g.
@@ -1046,8 +1058,8 @@ def expand_param_file(
     full ``<service_name>`` path is created beneath it, so expanding several
     services into one directory never collides. With ``flat``, the spec files are
     written **directly** into the directory (no ``<service_name>/``) for
-    predictable paths — which only holds one service at a time, so it overwrites
-    its own spec files but leaves any other files in the directory untouched.
+    predictable paths — which only holds one service at a time. Files it does not
+    write are left alone, with or without ``force``.
 
     Returns the rendered folder path (the ``<service_name>/`` leaf, or the
     directory itself when ``flat``).
@@ -1068,23 +1080,11 @@ def expand_param_file(
     # (its canonical location), matching how the upload pipeline renders them.
     source_base = specs_root / service_name
 
-    if flat:
-        # Render into a throwaway tree, then copy just this service's files in —
-        # so a shared output dir keeps its other contents (can't blanket-rmtree).
-        with tempfile.TemporaryDirectory() as tmp:
-            leaf = _render_one(ctx, tdir, Path(tmp), source_base=source_base, specs_root=specs_root)
-            expanded_root.mkdir(parents=True, exist_ok=True)
-            for f in leaf.iterdir():
-                if f.is_file():
-                    shutil.copyfile(f, expanded_root / f.name)
-        return expanded_root
-
-    folder = expanded_root / service_name
-    # Refresh in place: drop any previous render so a removed/renamed file in the
-    # template doesn't linger.
-    if folder.exists():
-        shutil.rmtree(folder)
-    _render_one(ctx, tdir, expanded_root, source_base=source_base, specs_root=specs_root)
+    folder = expanded_root if flat else expanded_root / service_name
+    _check_default_root(expanded_root, output_dir)
+    with tempfile.TemporaryDirectory() as tmp:
+        leaf = _render_one(ctx, tdir, Path(tmp), source_base=source_base, specs_root=specs_root)
+        write_expansion(leaf, folder, expanded_root, force=force)
     return folder
 
 
@@ -1093,6 +1093,7 @@ def expand_service_folder(
     *,
     output_dir: Path | None = None,
     flat: bool = False,
+    force: bool = False,
 ) -> Path:
     """Expand a hand-authored ``specs/<name>/`` service folder for inspection.
 
@@ -1101,29 +1102,28 @@ def expand_service_folder(
     informal ``expanded/`` tree and applies the same post-processing as
     :func:`expand_param_file` (inline shared docs, resolve presets best-effort,
     render test variants). The ``service.json`` identity record is never copied.
-    ``output_dir`` / ``flat`` behave as there. Returns the expanded folder path.
+    ``output_dir`` / ``flat`` / ``force`` behave as there. Returns the expanded folder path.
     """
     specs_root = _specs_root_for(service_dir)
     service_name = service_dir.relative_to(specs_root).as_posix()
     expanded_root = Path(output_dir) if output_dir is not None else specs_root.parent / EXPANDED_DIRNAME
     folder = expanded_root if flat else expanded_root / service_name
 
-    # Non-flat: clean refresh of this service's folder. Flat: merge into the dir
-    # without disturbing files that belong to other services / the user.
-    if not flat and folder.exists():
-        shutil.rmtree(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    for item in service_dir.iterdir():
-        if item.name == "service.json":  # identity stays in the formal tree, never the inspection copy
-            continue
-        if item.is_dir():
-            shutil.copytree(item, folder / item.name, dirs_exist_ok=True)
-        else:
-            shutil.copyfile(item, folder / item.name)
-
-    # Relative doc refs resolve against the service's real directory.
-    _postprocess(folder, source_base=service_dir)
+    _check_default_root(expanded_root, output_dir)
+    with tempfile.TemporaryDirectory() as tmp:
+        built = Path(tmp) / "service"
+        # Identity stays in the formal tree, never the inspection copy.
+        shutil.copytree(service_dir, built, ignore=lambda d, names: ["service.json"] if Path(d) == service_dir else [])
+        # Relative doc refs resolve against the service's real directory.
+        _postprocess(built, source_base=service_dir)
+        write_expansion(built, folder, expanded_root, force=force)
     return folder
+
+
+def _check_default_root(expanded_root: Path, output_dir: Path | None) -> None:
+    """The default ``expanded/`` tree must be in the repository; ``--output-dir`` is the user's choice."""
+    if output_dir is None and expanded_root.is_symlink():
+        raise ParamRenderError(f"{expanded_root} is a symlink; nothing was written.")
 
 
 # Keys that ``materialized_param_specs`` injects from the param file's path, so

@@ -185,9 +185,14 @@ class _ParameterFiles(_Files):
         return self.template_dir / ref
 
 
-def prepare_template(template_dir: Path, parameter_schema: dict[str, Any]) -> PreparedTemplate:
-    """Prepare shared bodies and schema defaults without any service context."""
-    files = _Files(template_dir)
+def prepare_template(
+    template_dir: Path, parameter_schema: dict[str, Any], *, files: _Files | None = None
+) -> PreparedTemplate:
+    """Prepare shared bodies and schema defaults without any service context.
+
+    ``files`` replaces what a named file is turned into.
+    """
+    files = files or _Files(template_dir)
     bodies = {}
     for key, name in BODY_FILES.items():
         path = template_dir / name
@@ -213,10 +218,16 @@ def prepare_template(template_dir: Path, parameter_schema: dict[str, Any]) -> Pr
 
 
 def prepare_parameters(
-    template: PreparedTemplate, template_dir: Path, *, specs_root: Path, service_name: str, parameters: dict[str, Any]
+    template: PreparedTemplate,
+    template_dir: Path,
+    *,
+    specs_root: Path,
+    service_name: str,
+    parameters: dict[str, Any],
+    files: _Files | None = None,
 ) -> PreparedTemplate:
     """Add one service's files without mutating the shared template."""
-    files = _ParameterFiles(template_dir, specs_root, service_name)
+    files = files or _ParameterFiles(template_dir, specs_root, service_name)
     values = files.value(parameters)
     return replace(
         template,

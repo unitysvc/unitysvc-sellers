@@ -302,6 +302,12 @@ stale:
 usvc seller specs expand acme/notes-app
 ```
 
+`expand` overwrites nothing without `--force`: it lists what it would replace
+and stops. A file that already holds what would be written
+(ignoring `time_created`) is left as it is, and files that `expand` does not
+write are never removed. So after a template change, use `--force`, and delete
+the folder first if you want no leftovers.
+
 `specs format` formats the param files, not what they render to.
 
 ## Leave a template
@@ -322,13 +328,28 @@ as references. The param file and the override are removed. If the template
 gives the service a name other than the param file's path, the folder takes the
 service's name.
 
-Nothing is changed when the service does not render or validate, or when the
-folder already exists. Refused:
+Nothing is changed when the service does not render or validate.
+
+Anything in the way stops the command, which lists it:
+
+- a file in `specs/acme/notes-app/` that differs from what would be written,
+  including `service.json` (a file that is already the same is left as it is);
+- the same service written another way under `specs/`: a `.spec.zip`, another
+  folder or another param file.
+
+`--force` overwrites those files and removes those other layouts. Removing the
+param file and override and moving `service.json` need no `--force`. Other files
+in an existing folder stay; you are warned if they change what is uploaded.
+
+Refused, also with `--force`:
 
 - a member of a pooled service, which must come from the pooled service's
   template;
-- a local template that reads `seller.*`, which only the platform can fill in:
-  give those values as parameters first.
+- the same service written under `member-services/` or `pooled-services/`;
+- a path through a symlink, and a folder that holds other services;
+- a local template that reads `seller.*` (in a body, an included file or a
+  schema default the param file does not override), which only the platform can
+  fill in: replace it with a parameter first.
 
 A system template is rendered by the platform, so it needs an API key. If a
 [populator](#populators) writes the param file, leave this service out of it,
