@@ -183,9 +183,8 @@ A service that was uploaded with its files can no longer be moved to a
 usvc seller specs upload --no-source
 ```
 
-Service folders are sent as prepared JSON, so no spec files are stored and the
-dashboard's Edit stays disabled. This is **not a lock**: Upload ZIP in the
-dashboard, or a later upload without `--no-source`, still replaces the service.
+Service folders are uploaded without their files, so these services **cannot be
+revised online**. You can still revise them by uploading again.
 
 - It does not remove files that are already stored while a service's content is
   unchanged; the platform drops them only when a revision with new content

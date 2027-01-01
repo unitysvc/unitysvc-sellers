@@ -261,7 +261,7 @@ $ usvc seller specs upload [OPTIONS] [name]
 
 **Options**:
 
-* `--no-source`: Send service folders as direct JSON, so no spec files are stored and dashboard Edit stays disabled. Not a lock: Upload ZIP in the dashboard, or a later upload without this flag, still replaces the service. Files already stored stay until the service&#x27;s content changes. Param files are not affected (template and parameters stay editable online); .spec.zip files are refused.
+* `--no-source`: Upload service folders without their files. These services cannot be revised online.
 * `--sidecar <path>`: With a ZIP file argument, read and write this identity file instead of the &lt;name&gt;.service.json beside the ZIP: one file per environment.
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]

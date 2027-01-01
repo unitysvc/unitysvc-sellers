@@ -53,12 +53,7 @@ def upload(
     no_source: bool = typer.Option(
         False,
         "--no-source",
-        help=(
-            "Send service folders as direct JSON, so no spec files are stored and dashboard Edit stays "
-            "disabled. Not a lock: Upload ZIP in the dashboard, or a later upload without this flag, still "
-            "replaces the service. Files already stored stay until the service's content changes. Param "
-            "files are not affected (template and parameters stay editable online); .spec.zip files are refused."
-        ),
+        help="Upload service folders without their files. These services cannot be revised online.",
     ),
     sidecar: Path | None = typer.Option(
         None,
