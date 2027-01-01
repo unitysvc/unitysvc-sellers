@@ -162,8 +162,12 @@ platforms, each with its own file:
 usvc seller specs upload packed/acme/chat-api.spec.zip --sidecar staging.service.json
 ```
 
-`download` works for services uploaded as ZIPs. It writes `<name>.spec.zip` and
-`<name>.service.json` under `specs/`, or where `--output` says.
+`services download-specs` works for services uploaded as ZIPs. It writes
+`<name>.spec.zip` and `<name>.service.json` under the current directory, or where
+`--output` says. With `--unpack` it writes the service folder and its identity
+file instead: `<name>/`, or `pooled-services/<name>/` for a
+[pooled service](publish-platform-services.md). It changes nothing if a file
+there differs, unless you pass `--force`.
 
 ### The first upload after upgrading
 

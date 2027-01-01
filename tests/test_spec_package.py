@@ -644,7 +644,7 @@ class TestCli:
         assert (folder / "notes.txt").read_text() == "mine"
 
     @pytest.mark.parametrize("other", ["chat.json", "chat.spec.zip", "link"])
-    def test_download_unpack_writes_nothing_over_another_layout_or_through_a_link(
+    def test_download_unpack_refuses_another_layout_and_never_writes_through_a_link(
         self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, other: str
     ) -> None:
         folder = _write_service(repo)
@@ -663,8 +663,127 @@ class TestCli:
         args = ["services", "download-specs", "acme/chat", "--unpack", "--force", "--api-key", "k"]
         result = CliRunner().invoke(app, args)
 
-        assert result.exit_code == 1, result.output
-        assert not outside.exists() and not (folder / "provider.json").exists()
+        if other == "link":
+            assert result.exit_code == 0 and not (folder / "listing.json").is_symlink(), result.output
+        else:
+            assert result.exit_code == 1 and not (folder / "provider.toml").exists(), result.output
+        assert not outside.exists()
+
+    def _unpack(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, bytes], *extra: str, name: str = "acme/chat"
+    ) -> Any:
+        _DownloadClient.content = write_spec_zip(files)
+        monkeypatch.setattr(package_commands, "Client", _DownloadClient)
+        args = ["services", "download-specs", name, "--unpack", "--api-key", "k", "--base-url", PRODUCTION, *extra]
+        return CliRunner().invoke(app, args)
+
+    def _downloaded(self, repo: Path) -> dict[str, bytes]:
+        folder = _write_service(repo)
+        files = pack_service(folder)
+        shutil.rmtree(folder)
+        return files
+
+    @pytest.mark.parametrize("link", ["folder", "parent", "shared"])
+    def test_unpack_refuses_a_linked_directory(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, link: str
+    ) -> None:
+        files = self._downloaded(repo)
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        monkeypatch.chdir(repo / "specs")
+        target = {"folder": Path("acme/chat"), "parent": Path("acme"), "shared": Path("acme/chat/shared")}[link]
+        if link == "parent":
+            shutil.rmtree(target, ignore_errors=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.symlink_to(outside, target_is_directory=True)
+
+        result = self._unpack(repo, monkeypatch, files, "--force")
+
+        assert result.exit_code == 1 and "symlink" in result.output, result.output
+        assert list(outside.iterdir()) == []
+
+    @pytest.mark.parametrize("existing", ['{"service_id": "mine"}', "not json"])
+    def test_unpack_keeps_an_identity_file_unless_forced(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch, existing: str
+    ) -> None:
+        files = self._downloaded(repo)
+        folder = repo / "specs" / "acme" / "chat"
+        folder.mkdir(parents=True)
+        (folder / "service.json").write_text(existing)
+        monkeypatch.chdir(repo / "specs")
+
+        refused = self._unpack(repo, monkeypatch, files)
+        assert refused.exit_code == 1 and "service.json" in refused.output, refused.output
+        assert _snapshot(folder) == {"service.json": existing.encode()}
+        assert self._unpack(repo, monkeypatch, files, "--force").exit_code == 0
+        assert json.loads((folder / "service.json").read_text()) == {"service_id": "id-1"}
+
+    def test_unpack_keeps_the_production_id_when_downloading_from_staging(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        files = self._downloaded(repo)
+        folder = repo / "specs" / "acme" / "chat"
+        folder.mkdir(parents=True)
+        (folder / "service.json").write_text('{"service_id": "mine"}')
+        monkeypatch.chdir(repo / "specs")
+
+        result = self._unpack(repo, monkeypatch, files, "--base-url", STAGING)
+
+        assert result.exit_code == 0, result.output
+        assert json.loads((folder / "service.json").read_text()) == {"service_id": "mine"}
+
+    def test_unpack_writes_all_or_nothing(self, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        files = self._downloaded(repo)
+        folder = repo / "specs" / "acme" / "chat"
+        folder.mkdir(parents=True)
+        (folder / "shared").write_text("a file where a directory is needed")
+        monkeypatch.chdir(repo / "specs")
+
+        refused = self._unpack(repo, monkeypatch, files)
+        assert refused.exit_code == 1 and "shared" in refused.output, refused.output
+        assert list(_snapshot(folder)) == ["shared"]
+
+        def fail(*_: Any) -> None:
+            raise OSError("disk full")
+
+        monkeypatch.setattr("unitysvc_sellers.expand_output.shutil.copy", fail)
+        failed = self._unpack(repo, monkeypatch, files, "--force")
+        assert failed.exit_code == 1 and "disk full" in failed.output, failed.output
+        assert _snapshot(folder) == {"shared": b"a file where a directory is needed"}
+
+    def test_unpack_to_a_named_folder_checks_the_layouts_beside_it(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        files = self._downloaded(repo)
+        (repo / "specs" / "acme").mkdir(parents=True, exist_ok=True)
+        (repo / "specs" / "acme" / "chat.json").write_text("{}")
+        monkeypatch.chdir(repo / "specs")
+
+        result = self._unpack(repo, monkeypatch, files, "-o", "acme/chat")
+
+        assert result.exit_code == 1 and "already" in result.output, result.output
+        assert not (repo / "specs" / "acme" / "chat").exists()
+
+    def test_a_pooled_service_unpacks_where_upload_finds_it(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source = _pooled_service(tmp_path / "source")
+        files = pack_service(source, pooled=True)
+        monkeypatch.chdir(repo)
+
+        elsewhere = self._unpack(repo, monkeypatch, files, "-o", "somewhere", name="labs/llm-fast")
+        assert elsewhere.exit_code == 1 and "pooled-services" in elsewhere.output, elsewhere.output
+
+        result = self._unpack(repo, monkeypatch, files, name="labs/llm-fast")
+        assert result.exit_code == 0, result.output
+        folder = repo / "pooled-services" / "labs" / "llm-fast"
+        assert json.loads((folder / "llm-fast.service.json").read_text()) == {"service_id": "id-1"}
+        assert not (folder / "service.json").exists()
+
+        platform = _Platform()
+        _upload(platform, repo, name="labs/llm-fast")
+        ((_, sent, status),) = platform.zips
+        assert "member-template/template.json" in sent and status and status["service_id"] == "id-1"
 
     def test_validate_checks_folders_and_zips(self, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         folder = _write_service(repo)
