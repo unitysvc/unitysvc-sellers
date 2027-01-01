@@ -360,6 +360,7 @@ def test_validate_command_accepts_param_repo(tmp_path: Path, monkeypatch: pytest
 
 def test_validate_requires_a_parameter_schema(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = _make_repo(tmp_path)
+    (_make_platform_ready(root) / "parameter_schema.json").unlink()
     result = _run_validate(root, monkeypatch)
     assert result.exit_code == 1, result.output
     assert "templates/resp: missing parameter_schema.json" in result.output
@@ -376,19 +377,33 @@ def test_validate_rejects_what_the_platform_would(tmp_path: Path, monkeypatch: p
     assert "specs/unitysvc/resp200.json" in result.output
 
 
-def test_validate_rejects_an_attached_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    root = _make_repo(tmp_path)
-    tdir = _make_platform_ready(root)
-    (tdir / "listing.json.j2").write_text(LISTING_J2)
+def test_validate_accepts_attached_files_as_direct_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``specs upload`` sends such a service as direct JSON, so no platform template rule applies."""
+    root = _make_repo(tmp_path, params={"resp200": {"status": 200, "label": "OK"}})
+    (root / "templates" / "resp" / "listing.json.j2").write_text(LISTING_J2)
+    result = _run_validate(root, monkeypatch)
+    assert result.exit_code == 0, result.output
+    assert "templates/resp: attaches local files" in result.output
+    assert "uploaded as direct JSON" in result.output
+
+
+def test_validate_rejects_a_missing_attached_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _make_repo(tmp_path, params={"resp200": {"status": 200, "label": "OK"}})
+    (root / "templates" / "resp" / "listing.json.j2").write_text(
+        LISTING_J2.replace("connectivity.sh.j2", "absent.sh.j2")
+    )
     result = _run_validate(root, monkeypatch)
     assert result.exit_code == 1, result.output
-    assert "templates cannot attach files" in result.output
+    assert "absent.sh.j2" in result.output
 
 
 def test_validate_checks_templates_from_the_specs_directory_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _make_repo(tmp_path)
+    (_make_platform_ready(root) / "parameter_schema.json").unlink()
     result = _run_validate(root, monkeypatch, str(root / "specs"))
     assert result.exit_code == 1, result.output
     assert "missing parameter_schema.json" in result.output

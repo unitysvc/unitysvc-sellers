@@ -126,8 +126,11 @@ templates/notes/
   services have no provider file and fail validation.
 - `offering.json.j2` and `listing.json.j2` must render to JSON.
 - `parameter_schema.json` is required. See [template rules](#template-rules).
-- A template attaches no files: take documents from `$doc_preset` /
-  `$file_preset`, or give an `external_url`.
+- A template on the platform attaches no files: take documents from
+  `$doc_preset` / `$file_preset`, or give an `external_url`. A local template
+  that does attach files is not refused. Its services are uploaded as direct
+  JSON, with no link to the template, so the rules above do not apply to it.
+  `specs validate` warns, and checks the expanded specs and their files.
 
 The templates see the param file's `parameters`, plus `service_name` (the path,
 `acme/notes-app`) and `provider_name` (its first segment, `acme`). Set the listing

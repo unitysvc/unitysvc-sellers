@@ -37,6 +37,7 @@ from typing import Any
 import typer
 import unitysvc_core
 from rich.console import Console
+from rich.markup import escape
 from unitysvc_core.parameter_usage import validate_required_parameter_usage
 from unitysvc_core.validator import DataValidator
 
@@ -278,8 +279,10 @@ def validate(
 
     Local templates (``templates/``) are also rendered as the platform renders
     them: the template language, a ``parameter_schema.json`` with a default for
-    every parameter, a render with defaults only and one per param file, no
-    attached files, and one ``service_type`` per template.
+    every parameter, a render with defaults only and one per param file, and one
+    ``service_type`` per template. A template that attaches files is uploaded as
+    direct JSON instead, so only its expanded specs and their files are checked,
+    with a warning.
     """
     start = (specs_dir or Path.cwd()).resolve()
     if not start.exists():
@@ -303,7 +306,9 @@ def validate(
         console.print("[green]✓ The ZIP is valid![/green]")
         return
 
-    template_errors = check_local_templates(start)
+    template_errors, template_warnings = check_local_templates(start)
+    for warning in template_warnings:
+        console.print(f"[yellow]![/yellow] {escape(warning)}")
     system_params = discover_system_param_files(start)
     folders = find_service_folders(root)
     platform_folders = find_pooled_service_folders(start)

@@ -39,6 +39,7 @@ from unitysvc_core.utils import deep_merge_dicts
 
 from .pooled_services import MEMBER_TEMPLATE_DIRNAME, find_pooled_service_folders, pooled_service_sidecar
 from .spec_package import SPEC_ZIP_SUFFIX, sidecar_for_zip
+from .template_files import template_attaches_files
 from .template_populate import _deprecate_service, _sanitize_dirname, populate_from_iterator
 from .utils import (
     EXPANDED_DIRNAME,
@@ -264,12 +265,16 @@ def _template_dirs_of(start: Path) -> list[Path]:
     return found
 
 
-def check_local_templates(start: Path) -> list[str]:
+def check_local_templates(start: Path) -> tuple[list[str], list[str]]:
     """Check the local templates under *start*, and every param file using them,
     against the platform's template rules (unitysvc#3377).
 
     The expanded folders ``specs`` commands work on are rendered leniently;
-    this is the check that the platform would render the same templates.
+    this is the check that the platform would render the same templates. A
+    template that attaches files never reaches the platform as a template, so
+    only its expanded specs are validated, and a warning says so.
+
+    Returns ``(errors, warnings)``.
     """
     start = source_path(start.resolve())
     groups: dict[Path, dict[str, tuple[str, dict[str, Any]]]] = {d.resolve(): {} for d in _template_dirs_of(start)}
@@ -289,10 +294,17 @@ def check_local_templates(start: Path) -> list[str]:
         except (OSError, ValueError) as exc:
             errors.append(f"{label}: {exc}")
 
+    warnings: list[str] = []
     for template_dir, services in sorted(groups.items()):
         shown = os.path.relpath(template_dir, start)
+        if template_attaches_files(template_dir):
+            warnings.append(
+                f"{shown}: attaches local files, so its services are uploaded as direct JSON, "
+                "with no link to the template"
+            )
+            continue
         errors.extend(f"{shown}: {e}" for e in validate_local_template(template_dir, services))
-    return errors
+    return errors, warnings
 
 
 def _service_name_for(param_file: Path) -> str:
