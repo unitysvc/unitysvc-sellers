@@ -15,13 +15,17 @@ service, named by the (namespaced) service name::
     promotions/       ← all *.json/*.toml files here are promotions
     groups/           ← all *.json/*.toml files here are service groups
 
-For each listing file the uploader pairs it with the offering and provider
-in the *same folder*, turns them into the payload with
-:mod:`unitysvc_core.preparation` (presets, convenience fields and file
-references; only files inside the catalog's repository are read), and POSTs
-the bundle to ``/v1/seller/services``. The backend's returned ``service_id`` is written
-to that folder's ``service.json`` so subsequent uploads update the same
-service in place.
+Each service folder (pooled ones too) is packed into a spec ZIP
+(:mod:`unitysvc_sellers.spec_package`; only files inside the catalog's
+repository are read) and POSTed to ``/v1/seller/services/upload``; the platform
+prepares it and keeps the files. A ``<name>.spec.zip`` is sent as it is, and a
+param file as its template and parameters. The backend's returned
+``service_id`` is written to the service's identity file (``service.json``) so
+subsequent uploads update the same service in place.
+
+With ``no_source``, folders are instead prepared here with
+:mod:`unitysvc_core.preparation` and sent as direct JSON (``/v1/seller/services``,
+``/v1/seller/platform-services``), so no spec files are stored.
 
 Promotions and service groups are uploaded via PUT (idempotent upsert
 keyed on the ``name`` field).  They are discovered by scanning the
@@ -32,10 +36,6 @@ promotion or service group, respectively.
 This module deliberately ships a minimal subset of the original
 ``unitysvc-services`` upload pipeline:
 
-* No attachment-bytes upload — all file references must be reachable as
-  public URLs (``external_url``) or rendered into the document body
-  before upload. The standalone ``/upload-attachment`` endpoint that the
-  old CLI used has been removed in the seller-api hygiene branch.
 * No draft-status skipping — the backend now applies its own
   publish-readiness checks.
 * No concurrency / retry — calls are sequential. Add a wrapper if you
@@ -449,7 +449,7 @@ def _remote_service_names(client: Client) -> set[str] | None:
         return None
 
 
-# How a service is sent; part of its fingerprint.
+# How a service is sent; part of its fingerprint. ``sdk`` and ``pooled`` are direct JSON.
 _METHOD_SDK = "sdk"
 _METHOD_SPECS = "specs"
 _METHOD_LOCAL_TEMPLATE = "local_template"
@@ -585,6 +585,13 @@ def _bundle_job(path: Path, data_dir: Path, sidecar: Path | None = None) -> _Zip
         files = read_spec_zip(path.read_bytes())
         name, pooled = bundle_service_name(files) or name, is_pooled_bundle(files)
     return _ZipJob(name, path, sidecar or sidecar_for_zip(path), pooled=pooled)
+
+
+def _no_source_zip_error(paths: list[Path]) -> ValueError:
+    return ValueError(
+        "Nothing was uploaded: --no-source cannot send a spec ZIP, which the platform always stores: "
+        + ", ".join(str(p) for p in paths)
+    )
 
 
 def catalog_layouts(data_dir: Path) -> list[tuple[str, str, Path]]:
@@ -762,20 +769,20 @@ def _retest_services(
             on_progress("test", "error" if outcome.failed else "ok", name, outcome.detail or outcome.status)
 
 
-def catalog_fingerprints(data_dir: Path, *, zip_specs: bool = False) -> dict[str, tuple[str, str]]:
+def catalog_fingerprints(data_dir: Path, *, no_source: bool = False) -> dict[str, tuple[str, str]]:
     """``service name -> (kind, fingerprint)`` of every service under ``data_dir``, with no request.
 
     The fingerprints are the ones ``upload_directory`` compares, so two copies of a catalog can be compared
     service by service. A service whose content cannot be read is left out, and so reads as changed.
-    ``zip_specs`` is that of ``upload_directory``.
+    ``no_source`` is that of ``upload_directory``.
     """
     inputs = _TemplateInputs()
     fingerprints: dict[str, tuple[str, str]] = {}
     for folder in find_pooled_service_folders(data_dir):
         with contextlib.suppress(Exception):
-            method = _METHOD_SPECS if zip_specs else _METHOD_POOLED
+            method = _METHOD_POOLED if no_source else _METHOD_SPECS
             _, digest = _folder_digest(folder, data_dir, method=method, pooled=True)
-            fingerprints[_pooled_service_name(folder)] = (KIND_SPECS if zip_specs else KIND_POOLED, digest)
+            fingerprints[_pooled_service_name(folder)] = (KIND_POOLED if no_source else KIND_SPECS, digest)
     for param_file in discover_system_param_files(data_dir):
         with contextlib.suppress(Exception):
             fingerprints[service_name_for_param(param_file)] = (KIND_SYSTEM, _param_digest(param_file))
@@ -786,7 +793,7 @@ def catalog_fingerprints(data_dir: Path, *, zip_specs: bool = False) -> dict[str
     for listing_file, _, _ in find_files_by_pattern(data_dir, "listing_v1"):
         with contextlib.suppress(Exception):
             folder = listing_file.parent
-            as_zip = zip_specs and rendered_inputs(folder) is None
+            as_zip = not no_source and rendered_inputs(folder) is None
             service_name, digest = _folder_digest(
                 folder,
                 data_dir,
@@ -816,11 +823,15 @@ def upload_directory(
     wait_for_test: float | None = None,
     baseline: Mapping[str, tuple[str, str]] | None = None,
     baseline_label: str = "the baseline",
-    zip_specs: bool = False,
+    no_source: bool = False,
     bundle: Path | None = None,
     sidecar: Path | None = None,
 ) -> UploadResult:
     """Upload service bundles under ``data_dir``.
+
+    Service folders (pooled ones too) and ``<name>.spec.zip`` files are sent as spec ZIPs; a folder
+    that cannot be packed, or is over the platform's ZIP limits, is a failed service and nothing of it
+    is sent. Param files are sent as their template and parameters.
 
     Services go through an **asynchronous** ingest pipeline: the
     backend ``POST /services`` returns ``202 Accepted`` with a
@@ -864,9 +875,10 @@ def upload_directory(
             same there is skipped. Nothing is read from or written to a file, and it cannot be combined
             with ``state_path``.
         baseline_label: What ``baseline`` is, for the message of a skipped service.
-        zip_specs: Send hand-written service folders (pooled ones too) as spec ZIPs, so the platform keeps
-            their files. ``<name>.spec.zip`` files are always sent that way, and folders rendered from a
-            local template and system-template param files never are.
+        no_source: Send hand-written service folders (pooled ones too) as direct JSON instead of spec ZIPs,
+            so the platform stores no spec files for them. It is not a lock: a later ZIP upload replaces
+            the service, and the platform keeps files it already has while the content is unchanged. Param
+            files are unaffected (a note says so); a ``.spec.zip`` is refused.
         bundle: Send only this spec ZIP.
         sidecar: With ``bundle``, the identity sidecar to read and write in place of the one beside the ZIP,
             so that one ZIP can be sent to several targets.
@@ -875,7 +887,8 @@ def upload_directory(
         :class:`UploadResult` with per-service tallies and any errors.
 
     Raises:
-        ValueError: a service is written in two layouts (nothing is sent), or ``name`` matches none.
+        ValueError: a service is written in two layouts, or ``no_source`` meets a spec ZIP (nothing is
+            sent in either case), or ``name`` matches none.
     """
     result = UploadResult()
     if sidecar is not None and bundle is None:
@@ -949,6 +962,8 @@ def upload_directory(
     if bundle is not None:
         if not bundle.is_file():
             raise ValueError(f"No such ZIP file: {bundle}")
+        if no_source:
+            raise _no_source_zip_error([bundle])
         zip_jobs = [_bundle_job(Path(os.path.abspath(bundle)), data_dir, sidecar)]
         listing_files: list[Path] = []
         param_files: list[Path] = []
@@ -984,7 +999,9 @@ def upload_directory(
             listing_files = sorted(p for p, _, _ in all_listings)
             param_files = sorted(all_params)
             platform_folders = sorted(all_platform_folders)
-        if zip_specs:
+        if no_source and zip_jobs:
+            raise _no_source_zip_error([job.path for job in zip_jobs])
+        if not no_source:
             # A folder rendered from a local template is not hand-written: it stays direct JSON.
             packed_listings = [p for p in listing_files if rendered_inputs(p.parent) is None]
             listing_files = [p for p in listing_files if p not in packed_listings]
@@ -1003,6 +1020,21 @@ def upload_directory(
                     )
                 )
             platform_folders = []
+    if no_source and param_files:
+        param_names = ", ".join(sorted(service_name_for_param(p) for p in param_files))
+        result.notes.append(
+            f"--no-source does not apply to param files, which are sent as template and parameters and stay "
+            f"editable online: {param_names}"
+        )
+    if no_source and state is not None:
+        sending = {_pooled_service_name(f) for f in platform_folders}
+        sending |= {str(load_data_file(p)[0].get("name")) for p in listing_files}
+        kept = sorted(n for n in sending if n in state.services and state.services[n].kind == KIND_SPECS)
+        if kept:
+            result.notes.append(
+                "These were uploaded with their files before. The platform keeps those files until a "
+                f"service's content changes: {', '.join(kept)}"
+            )
     result.services.total = len(listing_files) + len(param_files) + len(platform_folders) + len(zip_jobs)
     run_names.update(service_name_for_param(p) for p in param_files)
     run_names.update(job.name for job in zip_jobs)

@@ -15,8 +15,10 @@ from typing import Any
 
 import pytest
 
+from unitysvc_sellers.spec_package import read_spec_zip
 from unitysvc_sellers.state import (
     KIND_SERVICE,
+    KIND_SPECS,
     STATE_VERSION,
     ServiceRecord,
     UploadState,
@@ -79,8 +81,17 @@ class _FakeServices:
     def __init__(self, owner: _FakeClient) -> None:
         self._owner = owner
 
+    def upload_specs(
+        self, specs: bytes, *, service_status: dict[str, Any] | None, auto_submit: bool
+    ) -> SimpleNamespace:
+        name = json.loads(read_spec_zip(specs)["listing.json"])["name"]
+        return self._queue(name, auto_submit)
+
     def upload(self, payload: dict[str, Any], auto_submit: bool = False) -> SimpleNamespace:
-        name = payload["data"]["listing_data"]["name"]
+        self._owner.direct.append(payload["data"]["listing_data"]["name"])
+        return self._queue(payload["data"]["listing_data"]["name"], auto_submit)
+
+    def _queue(self, name: str, auto_submit: bool) -> SimpleNamespace:
         self._owner.uploads.append((name, auto_submit))
         task_id = f"task-{len(self._owner.uploads)}"
         self._owner.tasks_by_id[task_id] = name
@@ -187,12 +198,13 @@ class _FakeTemplates:
 
 
 class _FakeClient:
-    """Just what ``upload_directory`` uses: ``services.upload``, ``services.iter_all``, ``tasks.wait``."""
+    """Just what ``upload_directory`` uses: ``services``, ``tasks.wait``, ``templates``."""
 
     def __init__(self) -> None:
         self._base_url = TARGET
         self._client = object()
         self.uploads: list[tuple[str, bool]] = []
+        self.direct: list[str] = []  # those of them sent as direct JSON
         self.tasks_by_id: dict[str, str] = {}
         self.remote_names: set[str] = set()
         self.failing: set[str] = set()
@@ -416,7 +428,7 @@ class TestUploadWithState:
         assert result.services.success == 3 and result.services.skipped == 0
         document = json.loads(state_file.read_text())
         record = document["services"]["acme/a"]
-        assert record["kind"] == KIND_SERVICE and len(record["payload_sha256"]) == 64
+        assert record["kind"] == KIND_SPECS and len(record["payload_sha256"]) == 64
         assert record["ingest"]["status"] == "completed" and record["ingest"]["outcome"] == "created"
         assert record["service_id"] == "id-acme/a"
         assert document["summary"] == {"total": 3, "sent": 3, "skipped": 0, "failed": 0}

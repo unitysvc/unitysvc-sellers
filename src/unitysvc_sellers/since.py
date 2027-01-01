@@ -56,7 +56,7 @@ def merge_base(ref: str, directory: Path) -> tuple[Path, str]:
     return root, commit
 
 
-def fingerprints_since(ref: str, directory: Path, *, zip_specs: bool = False) -> tuple[dict[str, tuple[str, str]], str]:
+def fingerprints_since(ref: str, directory: Path, *, no_source: bool = False) -> tuple[dict[str, tuple[str, str]], str]:
     """Fingerprints of the catalog under ``directory`` as it was where ``HEAD`` left ``ref``, and that commit.
 
     ``directory`` is the folder the command was started in (the catalog root, inside a git repository).
@@ -83,7 +83,7 @@ def fingerprints_since(ref: str, directory: Path, *, zip_specs: bool = False) ->
         os.chdir(base_dir)
         try:
             with params_render.materialized_param_specs(Path.cwd(), for_upload=True):
-                fingerprints = catalog_fingerprints(Path.cwd(), zip_specs=zip_specs)
+                fingerprints = catalog_fingerprints(Path.cwd(), no_source=no_source)
         except params_render.ParamRenderError as exc:
             raise SinceError(f"--since: the catalog at {commit[:9]} cannot be rendered: {exc}") from exc
         return fingerprints, commit
