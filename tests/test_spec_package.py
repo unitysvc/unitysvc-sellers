@@ -474,6 +474,25 @@ class TestFingerprint:
         assert len(platform.direct) == 2
         assert "keeps those files" in result.notes[0] and "acme/chat" in result.notes[0]
 
+    @pytest.mark.parametrize("ingest", ["not sent", "skipped"])
+    def test_nothing_is_said_to_be_stored_unless_the_zip_was_ingested(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ingest: str
+    ) -> None:
+        _write_service(repo)
+        platform, state = _Platform(), tmp_path / "state.json"
+        with monkeypatch.context() as patch:
+            if ingest == "not sent":
+                patch.setattr("unitysvc_sellers.spec_package.MAX_ENTRIES", 3)
+            else:
+                platform.extra_result = {"status": "skipped"}
+            upload_directory(platform, repo, state_path=state)  # type: ignore[arg-type]
+        platform.extra_result = {}
+
+        result = _upload(platform, repo, state_path=state, no_source=True)
+
+        assert len(platform.direct) == 1
+        assert result.notes == []
+
     def test_recompressing_a_zip_does_not_count(self, repo: Path, tmp_path: Path) -> None:
         files = pack_service(_write_service(repo))
         shutil.rmtree(repo / "specs" / "acme" / "chat")

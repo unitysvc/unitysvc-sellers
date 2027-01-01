@@ -1029,7 +1029,15 @@ def upload_directory(
     if no_source and state is not None:
         sending = {_pooled_service_name(f) for f in platform_folders}
         sending |= {str(load_data_file(p)[0].get("name")) for p in listing_files}
-        kept = sorted(n for n in sending if n in state.services and state.services[n].kind == KIND_SPECS)
+        # Only an ingest that kept something stored files: not a failed one, nor one that skipped or deleted.
+        kept = sorted(
+            n
+            for n in sending
+            if (previous := state.services.get(n)) is not None
+            and previous.kind == KIND_SPECS
+            and previous.ingest.get("status") == "completed"
+            and previous.ingest.get("outcome") not in ("skipped", "deleted")
+        )
         if kept:
             result.notes.append(
                 "These were uploaded with their files before. The platform keeps those files until a "
