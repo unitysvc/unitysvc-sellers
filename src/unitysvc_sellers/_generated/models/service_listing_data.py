@@ -46,7 +46,7 @@ class ServiceListingData:
     """
 
     name: None | str | Unset = UNSET
-    """ Name identifier for the service listing (defaults to offering name if not provided) """
+    """ Service identifier (service_name); a listing file must give it """
     display_name: None | str | Unset = UNSET
     """ Human-readable listing name (e.g., 'Premium GPT-4 Access', 'Enterprise AI Services') """
     status: ListingStatusEnum | Unset = UNSET

@@ -293,23 +293,20 @@ class TestStateFile:
         state = UploadState(target=TARGET, services={"s": self._record()})
 
         def current(**kw: Any) -> bool:
-            args: dict[str, Any] = {"kind": KIND_SERVICE, "digest": "d1", "sidecar_id": None, "submit": False}
+            args: dict[str, Any] = {"kind": KIND_SERVICE, "digest": "d1", "submit": False}
             args.update(kw)
             return state.is_current("s", **args)
 
         assert current()
         assert not current(digest="d2"), "the content changed"
         assert not current(kind="system"), "another kind of upload"
-        assert not state.is_current("unknown", kind=KIND_SERVICE, digest="d1", sidecar_id=None, submit=False)
+        assert not state.is_current("unknown", kind=KIND_SERVICE, digest="d1", submit=False)
         assert not current(submit=True), "left as a draft by a run that did not submit"
-        assert current(sidecar_id="id-1"), "the sidecar agrees"
-        assert not current(sidecar_id="id-other"), "the sidecar names another service"
-        assert current(sidecar_id=None), "no sidecar (a CI run) is not a difference"
 
     def test_a_failed_ingest_is_never_current(self) -> None:
         state = UploadState(target=TARGET)
         state.record_failed("s", kind=KIND_SERVICE, digest="d1", submitted=False, error="boom " * 200)
-        assert not state.is_current("s", kind=KIND_SERVICE, digest="d1", sidecar_id=None, submit=False)
+        assert not state.is_current("s", kind=KIND_SERVICE, digest="d1", submit=False)
         assert len(state.services["s"].ingest["error"]) <= 400
 
     def test_a_failure_keeps_the_known_service_id(self) -> None:
@@ -377,18 +374,11 @@ class TestFingerprint:
         (service_dir / "service.json").write_text(json.dumps({"service_id": "id-1"}))
         assert _service_digest(listing)[1] == first, "the sidecar is identity, not content"
 
-        # Rendering a param file stamps ``time_created`` with the current time when the template has none, so
-        # it differs on every render: it must not count as a change.
-        offering = json.loads((service_dir / "offering.json").read_text())
-        offering["time_created"] = "2026-11-21T15:36:07Z"
-        (service_dir / "offering.json").write_text(json.dumps(offering))
-        listing_doc = json.loads(listing.read_text())
-        listing_doc["time_created"] = "2026-11-21T15:36:10Z"
-        listing.write_text(json.dumps(listing_doc))
-        assert _service_digest(listing)[1] == first, "time_created is not content"
-        offering["time_created"] = "2030-01-01T00:00:00Z"
-        (service_dir / "offering.json").write_text(json.dumps(offering))
-        assert _service_digest(listing)[1] == first
+        # A formatting-only change of an authored file counts, though the prepared JSON is the same.
+        listing.write_text(json.dumps(json.loads(listing.read_text()), indent=4))
+        reformatted = _service_digest(listing)[1]
+        assert reformatted != first
+        first = reformatted
 
         (service_dir / "guide.md").write_text("# two\n")
         second = _service_digest(listing)[1]
@@ -528,7 +518,7 @@ class TestUploadWithState:
         result = _run(client, catalog, state_file, auto_submit=True)
         assert client.uploads == [] and result.services.skipped == 3, "submitted once, then unchanged"
 
-    def test_a_sidecar_naming_another_service_is_sent_again(self, catalog: Path, tmp_path: Path) -> None:
+    def test_a_changed_sidecar_id_is_not_a_change(self, catalog: Path, tmp_path: Path) -> None:
         client, state_file = _FakeClient(), tmp_path / "up.json"
         _run(client, catalog, state_file)
         client.uploads.clear()
@@ -536,7 +526,7 @@ class TestUploadWithState:
 
         _run(client, catalog, state_file)
 
-        assert client.sent == ["acme/a"]
+        assert client.uploads == [], "generated ids are identity, not content"
 
     def test_a_selector_keeps_the_other_records_and_a_full_run_drops_gone_services(
         self, catalog: Path, tmp_path: Path

@@ -22,6 +22,7 @@ import json
 import os
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from jinja2 import Environment as JinjaEnvironment
 from unitysvc_core.models import POOLED_SERVICES_DIRNAME as _CORE_POOLED_SERVICES_DIRNAME
@@ -74,6 +75,28 @@ MEMBER_SERVICES_DIRNAMES = (MEMBER_SERVICES_DIRNAME, LEGACY_MEMBER_SERVICES_DIRN
 POOLED_SERVICES_DIRNAME = _CORE_POOLED_SERVICES_DIRNAME
 
 
+# Where ``specs pack`` writes ZIPs; never part of the catalog.
+PACKED_DIRNAME = "packed"
+
+# The hosts of the production seller API, whose ids the committed sidecars hold.
+_PRODUCTION_HOSTS = ("seller.unitysvc.com", "api.unitysvc.com")
+
+
+def is_production(base_url: str | None) -> bool:
+    """Whether ``base_url`` is the production platform (also when it is not known)."""
+    return not base_url or urlparse(base_url).hostname in _PRODUCTION_HOSTS
+
+
+def inside_service(path: Path, root: Path) -> bool:
+    """Whether ``path`` lies in a service's folder, at or below ``root``. Discovery stops there."""
+    for folder in path.parents:
+        if not folder.is_relative_to(root):
+            return False
+        if (folder / "listing.json").is_file() or (folder / "listing.toml").is_file():
+            return True
+    return False
+
+
 def member_services_index(parts: tuple[str, ...]) -> int | None:
     """Index of the member-services directory in a path's ``parts``, or None."""
     for i, part in enumerate(parts):
@@ -112,7 +135,10 @@ def find_files_by_pattern(
         except ValueError:
             kept.append((path, fmt, data))
             continue
-        if rel.parts and rel.parts[0] == EXPANDED_DIRNAME:
+        if rel.parts and rel.parts[0] in (EXPANDED_DIRNAME, PACKED_DIRNAME):
+            continue
+        # A listing below a service's own folder is one of its files, not a service.
+        if schema == "listing_v1" and inside_service(path.parent, root):
             continue
         if POOLED_SERVICES_DIRNAME in rel.parts:
             continue
@@ -265,7 +291,16 @@ def write_service_data(service_dir: Path, record: dict[str, Any]) -> None:
     so re-uploads keep prior provenance. ``None`` values in ``record`` are
     dropped so the file stays lean.
     """
-    service_file = service_dir / "service.json"
+    write_sidecar(service_dir / "service.json", record)
+
+
+def write_sidecar(service_file: Path, record: dict[str, Any], *, authoritative: bool = True) -> None:
+    """Merge ``record`` into an identity sidecar (see :func:`write_service_data`).
+
+    Production owns the committed ids: a record from another target
+    (``authoritative=False``) never changes a sidecar that already names a
+    service.
+    """
     data: dict[str, Any] = {}
     if service_file.is_file():
         try:
@@ -274,6 +309,8 @@ def write_service_data(service_dir: Path, record: dict[str, Any]) -> None:
                 data = loaded
         except Exception:
             data = {}
+    if not authoritative and data.get("service_id"):
+        return
     data.update({k: v for k, v in record.items() if v is not None})
     service_file.write_text(dump_canonical_json(data))
 

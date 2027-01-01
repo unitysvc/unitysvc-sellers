@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from ._http import parse_raw, unwrap
+from ._http import parse_raw, raw_content, unwrap
 from .exceptions import ResponseParseError
 
 if TYPE_CHECKING:
@@ -426,6 +426,28 @@ class ServiceList:
         return self._parent.services.list(**kwargs)
 
 
+def _spec_upload_arguments(
+    specs: bytes, service_status: dict[str, Any] | None, auto_submit: bool, idempotency_key: str | None
+) -> dict[str, Any]:
+    """The arguments of the generated ``POST /services/upload`` request."""
+    from io import BytesIO
+
+    from ._generated.models.body_services_upload_specs import BodyServicesUploadSpecs
+    from ._generated.types import File
+
+    body = BodyServicesUploadSpecs(
+        specs=File(payload=BytesIO(specs), file_name="service.spec.zip", mime_type="application/zip"),
+        auto_submit=auto_submit,
+    )
+    # Left unset rather than None, which would be sent as the text "None".
+    if service_status:
+        body.service_status = json.dumps(service_status, default=str)
+    arguments: dict[str, Any] = {"body": body}
+    if idempotency_key is not None:
+        arguments["idempotency_key"] = idempotency_key
+    return arguments
+
+
 class Services:
     """Operations on the seller's service catalog (``/v1/seller/services``).
 
@@ -698,6 +720,44 @@ class Services:
                 auto_submit=auto_submit,
             )
         )
+
+    def upload_specs(
+        self,
+        specs: bytes,
+        *,
+        service_status: dict[str, Any] | None = None,
+        auto_submit: bool = False,
+        idempotency_key: str | None = None,
+    ) -> ServiceUploadResponse:
+        """Upload one service as a ZIP of its spec files, which the platform keeps.
+
+        ``specs`` is the archive: the provider, offering and listing files at its
+        root plus the files they refer to (see
+        :func:`unitysvc_sellers.spec_package.pack_service`). ``service_status`` is
+        the content of the service's ``service.json``, sent beside the archive.
+        Returns the queued ingest task. The platform checks the files' content in
+        that task: invalid files end it as ``failed``, with the problems in its
+        ``error``, and nothing is saved. A completed task's result carries
+        ``service_id`` and, when the service was saved but later work failed,
+        ``post_commit_errors``.
+        """
+        from ._generated.api.seller_services import services_upload_specs as op
+        from ._generated.models.service_upload_response import ServiceUploadResponse
+
+        request = op._get_kwargs(**_spec_upload_arguments(specs, service_status, auto_submit, idempotency_key))
+        # Refusals carry a dict ``detail``, which the generated parser cannot read.
+        return parse_raw(self._client.get_httpx_client().request(**request), ServiceUploadResponse)
+
+    def download(self, service_id: str | UUID) -> bytes:
+        """The spec ZIP a service was uploaded as.
+
+        Raises :class:`~unitysvc_sellers.exceptions.NotFoundError` when the service
+        has no stored files (uploaded as direct JSON, or managed by a template).
+        """
+        from ._generated.api.seller_services import services_download as op
+
+        request = op._get_kwargs(service_id=str(service_id))
+        return raw_content(self._client.get_httpx_client().request(**request))
 
     def upload_pooled_service(
         self,

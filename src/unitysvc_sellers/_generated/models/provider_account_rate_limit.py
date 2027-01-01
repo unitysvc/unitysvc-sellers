@@ -39,8 +39,8 @@ class ProviderAccountRateLimit:
     """
 
     name: str
-    """ Seller-scoped rate-limit bucket name. Channels reference this name via rate_limit_refs /
-    ops_rate_limit_refs; all matching refs for the same seller consume the same live gateway bucket. """
+    """ Seller-scoped rate-limit bucket name. Channels reference this name via rate_limit_refs; all matching refs
+    for the same seller consume the same live gateway bucket. """
     limit: int
     """ Maximum allowed — in flight for `concurrent`, per window otherwise """
     unit: ProviderAccountRateLimitUnit

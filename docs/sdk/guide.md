@@ -145,6 +145,13 @@ The keyword arguments of `client.upload`:
 | `wait_for_test` | `None` | seconds to wait for test verdicts, in `result.tests`; needs `auto_submit` |
 | `baseline` | `None` | fingerprints of another copy of the catalog; unchanged services are skipped; not with `state` |
 | `baseline_label` | `"the baseline"` | what `baseline` is, for skip messages |
+| `zip_specs` | `False` | send hand-written folders as [spec ZIPs](../tasks/publish.md#keep-the-files-on-the-platform-spec-zips) |
+| `bundle` | `None` | send only this `.spec.zip` |
+| `sidecar` | `None` | with `bundle`, the identity file to use in place of the one beside the ZIP |
+
+`client.services.upload_specs(zip_bytes, service_status=...)` sends one ZIP and
+returns its task; `client.services.download(service_id)` returns a service's ZIP
+as bytes. `AsyncClient.services` has both.
 
 `kind` is `"service"`, `"test"`, `"promotion"` or `"group"`; `status` is
 `"queued"`, `"ok"`, `"error"` or `"skipped"`. `upload_groups` and

@@ -11,7 +11,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 
 from . import _cli_upload as upload_cmd
-from . import example, format_data, populate, specs_layout
+from . import example, format_data, package_commands, populate, specs_layout
 from . import list as list_cmd
 from .client import Client
 from .commands._helpers import api_key_option, base_url_option
@@ -39,7 +39,7 @@ from .utils import (
     read_service_id,
 )
 
-app = typer.Typer(help="Local operations on the flat specs/ layout (validate, format, populate, upload, test, etc.)")
+app = typer.Typer(help="Local operations on the flat specs/ layout (validate, format, pack, upload, test, etc.)")
 console = Console()
 
 
@@ -114,7 +114,7 @@ def _expand_params(ctx: typer.Context) -> None:
     # ``format``/``populate`` operate on the committed files themselves; ``expand``
     # writes the informal expanded/ tree from the param file directly — none of
     # them want the ephemeral whole-repo render.
-    if not sub or sub in {"format", "populate", "expand"}:
+    if not sub or sub in {"format", "populate", "expand", "unpack", "download"}:
         return
     try:
         ctx.with_resource(materialized_param_specs(Path.cwd()))
@@ -381,6 +381,9 @@ app.command("validate")(specs_layout.validate)
 app.command("format")(format_data.format_data)
 app.command("populate")(populate.populate)
 app.command("upload")(upload_cmd.upload)
+app.command("pack")(package_commands.pack)
+app.command("unpack")(package_commands.unpack)
+app.command("download")(package_commands.download)
 
 # Test commands - hyphenated for clarity (verb-noun)
 app.command("list-tests")(example.list_code_examples)

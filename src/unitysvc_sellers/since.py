@@ -7,8 +7,8 @@ form. Git can say it. The catalog as of the **merge base** of ``REF`` and ``HEAD
 the same way as the working tree, and fingerprinted (:func:`unitysvc_sellers.upload.catalog_fingerprints`);
 the upload then skips every service whose fingerprint is the same there.
 
-The comparison is of expanded content, not of file paths, so a changed template, preset reference or
-shared file counts for exactly the services it changes.
+The comparison is of each service's authored files (their relative paths and bytes), so a changed
+template or shared file counts for exactly the services it changes.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def merge_base(ref: str, directory: Path) -> tuple[Path, str]:
     return root, commit
 
 
-def fingerprints_since(ref: str, directory: Path) -> tuple[dict[str, tuple[str, str]], str]:
+def fingerprints_since(ref: str, directory: Path, *, zip_specs: bool = False) -> tuple[dict[str, tuple[str, str]], str]:
     """Fingerprints of the catalog under ``directory`` as it was where ``HEAD`` left ``ref``, and that commit.
 
     ``directory`` is the folder the command was started in (the catalog root, inside a git repository).
@@ -83,7 +83,7 @@ def fingerprints_since(ref: str, directory: Path) -> tuple[dict[str, tuple[str, 
         os.chdir(base_dir)
         try:
             with params_render.materialized_param_specs(Path.cwd()):
-                fingerprints = catalog_fingerprints(Path.cwd())
+                fingerprints = catalog_fingerprints(Path.cwd(), zip_specs=zip_specs)
         except params_render.ParamRenderError as exc:
             raise SinceError(f"--since: the catalog at {commit[:9]} cannot be rendered: {exc}") from exc
         return fingerprints, commit

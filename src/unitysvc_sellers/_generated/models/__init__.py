@@ -11,6 +11,7 @@ from .blog_posts_public import BlogPostsPublic
 from .blog_status_enum import BlogStatusEnum
 from .body_seller_upload_file import BodySellerUploadFile
 from .body_services_upload import BodyServicesUpload
+from .body_services_upload_specs import BodyServicesUploadSpecs
 from .catalog_service_performance import CatalogServicePerformance
 from .currency_enum import CurrencyEnum
 from .cursor_page_price_rule_public import CursorPagePriceRulePublic
@@ -261,6 +262,7 @@ __all__ = (
     "BlogStatusEnum",
     "BodySellerUploadFile",
     "BodyServicesUpload",
+    "BodyServicesUploadSpecs",
     "CatalogServicePerformance",
     "CurrencyEnum",
     "CursorPagePriceRulePublic",

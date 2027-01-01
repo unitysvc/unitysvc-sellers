@@ -46,9 +46,12 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import json
 import os
-from collections.abc import Mapping
+import posixpath
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -56,35 +59,57 @@ from unitysvc_core.preparation import Attachment, DiskReader, prepare_service
 
 from .exceptions import APIError, SellerSDKError
 from .params_render import (
+    discover_param_files,
     discover_system_param_files,
     load_param_data,
+    override_file_for,
     read_service_id_for_param,
+    rendered_inputs,
     service_name_for_param,
     write_service_id_for_param,
 )
 from .pooled_services import (
     build_pooled_service_payload,
     find_pooled_service_folders,
+    pooled_service_sidecar,
+    read_pooled_service_id,
     write_member_template_id,
     write_pooled_service_id,
+)
+from .spec_package import (
+    SPEC_ZIP_SUFFIX,
+    bundle_service_name,
+    check_root_entries,
+    discover_spec_zips,
+    find_layout_conflicts,
+    input_digest,
+    is_pooled_bundle,
+    pack_service,
+    read_service_inputs,
+    read_spec_zip,
+    resolved_presets,
+    sidecar_for_zip,
+    write_spec_zip,
+    zip_service_name,
 )
 from .state import (
     KIND_POOLED,
     KIND_SERVICE,
+    KIND_SPECS,
     KIND_SYSTEM,
     TEST_PASSED,
     TEST_SKIPPED,
     UploadState,
-    canonical_digest,
 )
 from .utils import (
     MEMBER_SERVICES_DIRNAMES,
     find_files_by_pattern,
+    is_production,
     load_data_file,
     read_service_data,
     repository_root,
     service_name_matches,
-    write_service_data,
+    write_sidecar,
 )
 
 if TYPE_CHECKING:
@@ -153,26 +178,46 @@ class UploadResult:
 # ---------------------------------------------------------------------------
 
 
-def _sync_sidecar(service_dir: Path, service_record: dict[str, Any]) -> None:
-    """Write the canonical service_id into ``<service_dir>/service.json`` after a
-    completed ingest.
+# Keys of an ingest result that say what the run did, not which service it is.
+_OUTPUT_ONLY_KEYS = frozenset({"test_task_id", "post_commit_errors", "instance_spec_warnings"})
+
+
+def _sync_identity(sidecar: Path, service_record: dict[str, Any], *, authoritative: bool = True) -> None:
+    """Write the canonical service_id into ``sidecar`` after a completed ingest.
 
     For a REVISION the canonical id is ``revision_of`` (the original active
     service), NOT the revision's own ``service_id`` — so the next upload targets
     the same service. When the local sidecar had diverged (a different/stale id),
     the backend resolves by ``(seller, name)`` and returns that ``revision_of``,
     so writing it here self-heals the sidecar. For a non-revision ingest the full
-    returned record is persisted as before. An empty record is a no-op.
+    returned record is persisted as before. An empty record is a no-op. A target
+    other than production (``authoritative=False``) never replaces the ids of a
+    sidecar that has one.
     """
+    service_record = {k: v for k, v in service_record.items() if k not in _OUTPUT_ONLY_KEYS}
     if not service_record:
         return
-    # ``test_task_id`` is output only (the task of the tests this upload queued); a sidecar is identity.
-    service_record = {k: v for k, v in service_record.items() if k != "test_task_id"}
     revision_of = service_record.get("revision_of")
     if revision_of:
-        write_service_data(service_dir, {"service_id": str(revision_of)})
-    else:
-        write_service_data(service_dir, service_record)
+        service_record = {"service_id": str(revision_of)}
+    write_sidecar(sidecar, service_record, authoritative=authoritative)
+
+
+def _sync_sidecar(service_dir: Path, service_record: dict[str, Any], *, authoritative: bool = True) -> None:
+    """:func:`_sync_identity` for a service folder's ``service.json``."""
+    _sync_identity(service_dir / "service.json", service_record, authoritative=authoritative)
+
+
+def _sync_pooled(folder: Path, record: dict[str, Any], *, authoritative: bool) -> None:
+    """Write a pooled service's id and its member template's back into its folder.
+
+    As for any sidecar, only production replaces an id that is already there.
+    """
+    if record.get("service_id") and (authoritative or not read_pooled_service_id(folder)):
+        write_pooled_service_id(folder, str(record["service_id"]))
+    template_sidecar = folder / "member-template" / "template_id.json"
+    if record.get("member_template_id") and (authoritative or not template_sidecar.is_file()):
+        write_member_template_id(folder, str(record["member_template_id"]))
 
 
 def _format_polling_error(exc: APIError) -> str:
@@ -376,36 +421,126 @@ def _remote_service_names(client: Client) -> set[str] | None:
         return None
 
 
-def _service_digest(listing_file: Path, catalog_dir: Path | None = None) -> tuple[str, str]:
-    """``(service name, fingerprint)`` of what ``listing_file``'s service would send, with no request.
+# How a service is sent; part of its fingerprint.
+_METHOD_SDK = "sdk"
+_METHOD_SPECS = "specs"
+_METHOD_LOCAL_TEMPLATE = "local_template"
+_METHOD_SYSTEM_TEMPLATE = "system_template"
+_METHOD_POOLED = "pooled"
 
-    The payload is built exactly as for an upload, with a :class:`~unitysvc_sellers.storage.ContentHasher`
-    in place of the client, so every referenced file contributes the hash of its content and nothing is
-    uploaded. The fingerprint is over the EXPANDED provider, offering and listing (presets, templates and
-    convenience fields resolved); the sidecar (``service.json``) is identity, not content, and is not in it.
 
-    ``time_created`` is left out of the three documents. Rendering a param file fills it in with the current
-    time when the template sets none, so it differs on every render while nothing else has changed; the
-    repo's own change check (``template_populate._smart_write_json``) ignores it for the same reason. Counting
-    it would make every such service look changed on every run.
+def _folder_digest(
+    folder: Path,
+    catalog_dir: Path | None = None,
+    *,
+    method: str = _METHOD_SDK,
+    listing_file: str | None = None,
+    pooled: bool = False,
+) -> tuple[str, str]:
+    """``(service name, fingerprint)`` of a service folder, with no request.
+
+    The fingerprint is over the files as authored: the entry files, what they refer to, and the member
+    template of a pooled service, by their paths relative to the folder and their bytes. A folder rendered
+    from a local template is authored as the param and template files, not as what was rendered.
     """
-    from .storage import ContentHasher
+    inputs = read_service_inputs(folder, catalog_dir=catalog_dir, listing_file=listing_file, pooled=pooled)
+    base = inputs.service_dir or "."
+    files = {posixpath.relpath(path, base): content for path, content in inputs.files.items()}
+    # The server expands the presets of a ZIP; otherwise what they expand to here is what gets sent.
+    presets = None if method == _METHOD_SPECS else resolved_presets(files)
+    template = rendered_inputs(folder)
+    if template is not None:
+        method = _METHOD_LOCAL_TEMPLATE
+        files = {path: content for path, content in files.items() if path.startswith("../")}
+        here = folder.resolve()
+        files.update({Path(os.path.relpath(path, here)).as_posix(): content for path, content in template.items()})
+    return inputs.name, input_digest(method, files, presets=presets)
 
-    provider_data, offering_data, listing_data, _ = _build_service_payload(
-        listing_file, client=ContentHasher(), catalog_dir=catalog_dir
-    )
-    name = str(listing_data.get("name") or listing_file.name)
 
-    def _content(data: dict[str, Any]) -> dict[str, Any]:
-        return {key: value for key, value in data.items() if key != "time_created"}
+def _service_digest(listing_file: Path, catalog_dir: Path | None = None) -> tuple[str, str]:
+    """:func:`_folder_digest` of an ordinary service sent as direct JSON."""
+    return _folder_digest(listing_file.parent, catalog_dir, listing_file=listing_file.name)
 
-    return name, canonical_digest(
-        {
-            "provider": _content(provider_data),
-            "offering": _content(offering_data),
-            "listing": _content(listing_data),
-        }
-    )
+
+def _param_digest(param_file: Path) -> str:
+    """The fingerprint of a system-template param file and its override."""
+    files = {param_file.name: param_file.read_bytes()}
+    override = override_file_for(param_file)
+    if override.is_file():
+        files[override.name] = override.read_bytes()
+    return input_digest(_METHOD_SYSTEM_TEMPLATE, files)
+
+
+@dataclass
+class _ZipJob:
+    """A service to be sent as a spec ZIP: a ``.spec.zip``, or a folder to pack."""
+
+    name: str
+    path: Path
+    sidecar: Path
+    #: None for a ZIP file.
+    folder: Path | None = None
+    pooled: bool = False
+
+    def digest(self, catalog_dir: Path) -> str:
+        if self.folder is None:
+            return input_digest(_METHOD_SPECS, read_spec_zip(self.path.read_bytes()))
+        return _folder_digest(self.folder, catalog_dir, method=_METHOD_SPECS, pooled=self.pooled)[1]
+
+    def content(self, catalog_dir: Path) -> bytes:
+        """The ZIP to send; a ZIP file is sent as it is."""
+        if self.folder is None:
+            content = self.path.read_bytes()
+            check_root_entries(read_spec_zip(content))  # refuse what the platform would before sending it
+            return content
+        return write_spec_zip(pack_service(self.folder, catalog_dir=catalog_dir, pooled=self.pooled))
+
+    def status(self) -> dict[str, Any] | None:
+        """The sidecar, sent beside the ZIP."""
+        if not self.sidecar.is_file():
+            return None
+        data = json.loads(self.sidecar.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError(f"{self.sidecar}: expected a JSON object")
+        return data
+
+    def sync(self, record: dict[str, Any], *, authoritative: bool) -> None:
+        if not self.pooled:
+            _sync_identity(self.sidecar, record, authoritative=authoritative)
+        elif self.folder is not None:
+            _sync_pooled(self.folder, record, authoritative=authoritative)
+        elif record.get("service_id"):
+            write_sidecar(self.sidecar, {"service_id": str(record["service_id"])}, authoritative=authoritative)
+
+
+def _bundle_job(path: Path, data_dir: Path, sidecar: Path | None = None) -> _ZipJob:
+    """The job of a ``.spec.zip`` file. An unreadable one keeps its path name and fails when sent."""
+    name, pooled = zip_service_name(path, data_dir), False
+    with contextlib.suppress(Exception):
+        files = read_spec_zip(path.read_bytes())
+        name, pooled = bundle_service_name(files) or name, is_pooled_bundle(files)
+    return _ZipJob(name, path, sidecar or sidecar_for_zip(path), pooled=pooled)
+
+
+def catalog_layout_conflicts(data_dir: Path) -> list[str]:
+    """Errors for services of the catalog written in more than one way (folder, param file, ZIP)."""
+
+    def _path_name(path: Path) -> str | None:
+        base = next((p for p in path.parents if p.name == "specs"), None)
+        return path.relative_to(base).as_posix() if base else None
+
+    layouts: list[tuple[str, str, Path]] = []
+    for listing_file, _, data in find_files_by_pattern(data_dir, "listing_v1"):
+        folder = listing_file.parent
+        layouts += [(str(n), "folder", folder) for n in {data.get("name"), _path_name(folder)} if n]
+    for folder in find_pooled_service_folders(data_dir):
+        layouts.append((_pooled_service_name(folder), "pooled folder", folder))
+    for param_file in discover_param_files(data_dir):
+        layouts.append((service_name_for_param(param_file), "param file", param_file))
+    for archive in discover_spec_zips(data_dir):
+        names = {zip_service_name(archive, data_dir), _bundle_job(archive, data_dir).name}
+        layouts += [(name, "ZIP", archive) for name in names]
+    return find_layout_conflicts(layouts)
 
 
 def _ingest_outcome(status_dict: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
@@ -557,28 +692,37 @@ def _retest_services(
             on_progress("test", "error" if outcome.failed else "ok", name, outcome.detail or outcome.status)
 
 
-def catalog_fingerprints(data_dir: Path) -> dict[str, tuple[str, str]]:
+def catalog_fingerprints(data_dir: Path, *, zip_specs: bool = False) -> dict[str, tuple[str, str]]:
     """``service name -> (kind, fingerprint)`` of every service under ``data_dir``, with no request.
 
     The fingerprints are the ones ``upload_directory`` compares, so two copies of a catalog can be compared
-    service by service. A service whose content cannot be built is left out, and so reads as changed.
+    service by service. A service whose content cannot be read is left out, and so reads as changed.
+    ``zip_specs`` is that of ``upload_directory``.
     """
-    from .storage import ContentHasher
-
     fingerprints: dict[str, tuple[str, str]] = {}
     for folder in find_pooled_service_folders(data_dir):
         with contextlib.suppress(Exception):
-            payload = build_pooled_service_payload(folder, client=ContentHasher(), catalog_dir=data_dir)
-            fingerprints[_pooled_service_name(folder)] = (KIND_POOLED, canonical_digest(payload))
+            method = _METHOD_SPECS if zip_specs else _METHOD_POOLED
+            _, digest = _folder_digest(folder, data_dir, method=method, pooled=True)
+            fingerprints[_pooled_service_name(folder)] = (KIND_SPECS if zip_specs else KIND_POOLED, digest)
     for param_file in discover_system_param_files(data_dir):
         with contextlib.suppress(Exception):
-            data = load_param_data(param_file)
-            content = {"template": data.get("template"), "parameters": data.get("parameters") or {}}
-            fingerprints[service_name_for_param(param_file)] = (KIND_SYSTEM, canonical_digest(content))
+            fingerprints[service_name_for_param(param_file)] = (KIND_SYSTEM, _param_digest(param_file))
     for listing_file, _, _ in find_files_by_pattern(data_dir, "listing_v1"):
         with contextlib.suppress(Exception):
-            service_name, digest = _service_digest(listing_file, data_dir)
-            fingerprints[service_name] = (KIND_SERVICE, digest)
+            folder = listing_file.parent
+            as_zip = zip_specs and rendered_inputs(folder) is None
+            service_name, digest = _folder_digest(
+                folder,
+                data_dir,
+                method=_METHOD_SPECS if as_zip else _METHOD_SDK,
+                listing_file=listing_file.name,
+            )
+            fingerprints[service_name] = (KIND_SPECS if as_zip else KIND_SERVICE, digest)
+    for archive in discover_spec_zips(data_dir):
+        with contextlib.suppress(Exception):
+            job = _bundle_job(archive, data_dir)
+            fingerprints[job.name] = (KIND_SPECS, job.digest(data_dir))
     return fingerprints
 
 
@@ -597,6 +741,9 @@ def upload_directory(
     wait_for_test: float | None = None,
     baseline: Mapping[str, tuple[str, str]] | None = None,
     baseline_label: str = "the baseline",
+    zip_specs: bool = False,
+    bundle: Path | None = None,
+    sidecar: Path | None = None,
 ) -> UploadResult:
     """Upload service bundles under ``data_dir``.
 
@@ -642,11 +789,24 @@ def upload_directory(
             same there is skipped. Nothing is read from or written to a file, and it cannot be combined
             with ``state_path``.
         baseline_label: What ``baseline`` is, for the message of a skipped service.
+        zip_specs: Send hand-written service folders (pooled ones too) as spec ZIPs, so the platform keeps
+            their files. ``<name>.spec.zip`` files are always sent that way, and folders rendered from a
+            local template and system-template param files never are.
+        bundle: Send only this spec ZIP.
+        sidecar: With ``bundle``, the identity sidecar to read and write in place of the one beside the ZIP,
+            so that one ZIP can be sent to several targets.
 
     Returns:
         :class:`UploadResult` with per-service tallies and any errors.
+
+    Raises:
+        ValueError: a service is written in two layouts (nothing is sent), or ``name`` matches none.
     """
     result = UploadResult()
+    if sidecar is not None and bundle is None:
+        raise ValueError("sidecar needs bundle: it belongs to one ZIP.")
+    # Only production writes over the ids a sidecar already holds; a sidecar named by the caller is its own.
+    authoritative = sidecar is not None or is_production(getattr(client, "_base_url", None))
     if wait_for_test is not None and not auto_submit:
         raise ValueError("wait_for_test needs auto_submit: only a submitted service has tests to wait for.")
     if baseline is not None and state_path is not None:
@@ -676,7 +836,7 @@ def upload_directory(
                     "Could not list the target's services to check the state file against; every service is sent."
                 )
 
-    def _unchanged(svc_name: str, kind: str, digest: str, sidecar_id: str | None) -> bool:
+    def _unchanged(svc_name: str, kind: str, digest: str) -> bool:
         """Whether ``svc_name`` need not be sent (and, if so, count and report the skip)."""
         if baseline is not None:
             if baseline.get(svc_name) != (kind, digest):
@@ -691,61 +851,131 @@ def upload_directory(
             return False
         if remote_names is not None and svc_name not in remote_names:
             return False
-        if not state.is_current(svc_name, kind=kind, digest=digest, sidecar_id=sidecar_id, submit=auto_submit):
+        if not state.is_current(svc_name, kind=kind, digest=digest, submit=auto_submit):
             return False
         result.services.skipped += 1
         if on_progress is not None:
             on_progress("service", "skipped", svc_name, "unchanged since the last upload")
         return True
 
-    # Map task_id -> (listing_file, listing_data) so we can populate
-    # per-service results after polling the batch-status endpoint and
-    # write service.json back into the right service folder.
-    pending_tasks: dict[str, tuple[Path, dict[str, Any]]] = {}
+    # Map task_id -> (file, service name, sidecar writer, whether it may get the platform's check) so we can
+    # populate per-service results after polling the batch-status endpoint and write the id back.
+    pending_tasks: dict[str, tuple[Path, str, Callable[[dict[str, Any]], None], bool]] = {}
     pending_system_tasks: dict[str, tuple[Path, str]] = {}
     pending_platform_tasks: dict[str, tuple[Path, str]] = {}
 
     # ----- Services ---------------------------------------------------
-    all_listings = find_files_by_pattern(data_dir, "listing_v1")
-    all_system_params = discover_system_param_files(data_dir)
-    all_platform_folders = {
-        folder: _pooled_service_name(folder) for folder in find_pooled_service_folders(data_dir)
-    }
-    if name is not None:
-        name = _normalize_service_selector(name)
-        # --name uploads every service whose service_name (= listing.name,
-        # #1138) matches the fnmatch pattern: a literal name uploads one
-        # service, ``cohere/*`` uploads the set.
-        matched = [p for p, _, d in all_listings if service_name_matches(d.get("name"), name)]
-        matched_system = [p for p in all_system_params if service_name_matches(service_name_for_param(p), name)]
-        matched_platform = [f for f, n in all_platform_folders.items() if service_name_matches(n, name)]
-        if not matched and not matched_system and not matched_platform:
-            raise ValueError(f"No service with service_name (listing.name) matching '{name}' found under {data_dir}.")
-        listing_files = sorted(matched)
-        system_param_files = sorted(matched_system)
-        platform_folders = sorted(matched_platform)
+    zip_jobs: list[_ZipJob] = []
+    if bundle is not None:
+        if not bundle.is_file():
+            raise ValueError(f"No such ZIP file: {bundle}")
+        zip_jobs = [_bundle_job(Path(os.path.abspath(bundle)), data_dir, sidecar)]
+        listing_files: list[Path] = []
+        system_param_files: list[Path] = []
+        platform_folders: list[Path] = []
     else:
-        listing_files = sorted(p for p, _, _ in all_listings)
-        system_param_files = sorted(all_system_params)
-        platform_folders = sorted(all_platform_folders)
-    result.services.total = len(listing_files) + len(system_param_files) + len(platform_folders)
+        conflicts = catalog_layout_conflicts(data_dir)
+        if conflicts:
+            raise ValueError("Nothing was uploaded: " + "; ".join(conflicts))
+        all_listings = find_files_by_pattern(data_dir, "listing_v1")
+        all_system_params = discover_system_param_files(data_dir)
+        all_platform_folders = {
+            folder: _pooled_service_name(folder) for folder in find_pooled_service_folders(data_dir)
+        }
+        zip_jobs = [_bundle_job(p, data_dir) for p in discover_spec_zips(data_dir)]
+        if name is not None:
+            name = _normalize_service_selector(name).removesuffix(SPEC_ZIP_SUFFIX)
+            # --name uploads every service whose service_name (= listing.name,
+            # #1138) matches the fnmatch pattern: a literal name uploads one
+            # service, ``cohere/*`` uploads the set.
+            matched = [p for p, _, d in all_listings if service_name_matches(d.get("name"), name)]
+            matched_system = [p for p in all_system_params if service_name_matches(service_name_for_param(p), name)]
+            matched_platform = [f for f, n in all_platform_folders.items() if service_name_matches(n, name)]
+            zip_jobs = [j for j in zip_jobs if service_name_matches(j.name, name)]
+            if not matched and not matched_system and not matched_platform and not zip_jobs:
+                raise ValueError(
+                    f"No service with service_name (listing.name) matching '{name}' found under {data_dir}."
+                )
+            listing_files = sorted(matched)
+            system_param_files = sorted(matched_system)
+            platform_folders = sorted(matched_platform)
+        else:
+            listing_files = sorted(p for p, _, _ in all_listings)
+            system_param_files = sorted(all_system_params)
+            platform_folders = sorted(all_platform_folders)
+        if zip_specs:
+            # A folder rendered from a local template is not hand-written: it stays direct JSON.
+            packed_listings = [p for p in listing_files if rendered_inputs(p.parent) is None]
+            listing_files = [p for p in listing_files if p not in packed_listings]
+            for listing_file in packed_listings:
+                folder = listing_file.parent
+                svc_name = str(load_data_file(listing_file)[0].get("name") or folder.name)
+                zip_jobs.append(_ZipJob(svc_name, listing_file, folder / "service.json", folder=folder))
+            for folder in platform_folders:
+                zip_jobs.append(
+                    _ZipJob(
+                        all_platform_folders[folder],
+                        folder,
+                        pooled_service_sidecar(folder),
+                        folder=folder,
+                        pooled=True,
+                    )
+                )
+            platform_folders = []
+    result.services.total = len(listing_files) + len(system_param_files) + len(platform_folders) + len(zip_jobs)
+
+    def _failed(path: Path, svc_name: str, kind: str, digest: str | None, error: str, message: str) -> None:
+        result.services.failed += 1
+        result.services.errors.append({"file": str(path), "error": error})
+        if on_progress is not None:
+            on_progress("service", "error", svc_name, message)
+        if state is not None and digest is not None:
+            state.record_failed(svc_name, kind=kind, digest=digest, submitted=auto_submit, error=error)
+
+    for job in zip_jobs:
+        digest: str | None = None
+        if fingerprinting:
+            local_names.add(job.name)
+            try:
+                digest = job.digest(data_dir)
+            except Exception:
+                digest = None  # reading the files again below reports why
+            if digest is not None and _unchanged(job.name, KIND_SPECS, digest):
+                continue
+        try:
+            resp = client.services.upload_specs(
+                job.content(data_dir), service_status=job.status(), auto_submit=auto_submit
+            )
+        except APIError as exc:
+            _failed(job.path, job.name, KIND_SPECS, digest, f"{exc.status_code}: {exc}", str(exc))
+            continue
+        except Exception as exc:
+            _failed(job.path, job.name, KIND_SPECS, digest, str(exc), str(exc))
+            continue
+        queued = str(resp.task_id)
+        pending_tasks[queued] = (
+            job.path,
+            job.name,
+            partial(job.sync, authoritative=authoritative),
+            not job.pooled,
+        )
+        if state is not None and digest is not None:
+            pending_state[queued] = (job.name, KIND_SPECS, digest)
+        if on_progress is not None:
+            on_progress("service", "queued", job.name, f"task_id={queued}")
 
     # Pooled services (#2569): each folder is published with its member
     # template through its own endpoint, never as an ordinary service.
     for folder in platform_folders:
         service_name = all_platform_folders[folder]
-        digest: str | None = None
+        digest = None
         if fingerprinting:
             local_names.add(service_name)
             try:
-                from .storage import ContentHasher
-
-                digest = canonical_digest(
-                    build_pooled_service_payload(folder, client=ContentHasher(), catalog_dir=data_dir)
-                )
+                digest = _folder_digest(folder, data_dir, method=_METHOD_POOLED, pooled=True)[1]
             except Exception:
                 digest = None  # the real build below reports why
-            if digest is not None and _unchanged(service_name, KIND_POOLED, digest, None):
+            if digest is not None and _unchanged(service_name, KIND_POOLED, digest):
                 continue
         try:
             platform_payload = build_pooled_service_payload(folder, client=client, catalog_dir=data_dir)
@@ -789,15 +1019,10 @@ def upload_directory(
         if fingerprinting:
             local_names.add(service_name)
             try:
-                param_data = load_param_data(param_file)
-                digest = canonical_digest(
-                    {"template": param_data.get("template"), "parameters": param_data.get("parameters") or {}}
-                )
+                digest = _param_digest(param_file)
             except Exception:
                 digest = None  # the real call below reports why
-            if digest is not None and _unchanged(
-                service_name, KIND_SYSTEM, digest, read_service_id_for_param(param_file)
-            ):
+            if digest is not None and _unchanged(service_name, KIND_SYSTEM, digest):
                 continue
         try:
             task_id, service_name = _instantiate_system_param_file(
@@ -861,11 +1086,8 @@ def upload_directory(
                 # The real build below reports why; the catalog's names are not all known, so the
                 # records of services that disappeared are kept this run.
                 names_known = False
-            if digest is not None and state_name is not None:
-                sidecar = read_service_data(listing_file.parent) or {}
-                sidecar_id = sidecar.get("service_id")
-                if _unchanged(state_name, KIND_SERVICE, digest, str(sidecar_id) if sidecar_id else None):
-                    continue
+            if digest is not None and state_name is not None and _unchanged(state_name, KIND_SERVICE, digest):
+                continue
         try:
             provider_data, offering_data, listing_data, service_data = _build_service_payload(
                 listing_file, client=client, catalog_dir=data_dir
@@ -912,7 +1134,11 @@ def upload_directory(
                 on_progress("service", "ok", service_name)
             service_id = getattr(resp, "service_id", None) or getattr(resp, "id", None)
             if service_id:
-                write_service_data(listing_file.parent, {"service_id": str(service_id)})
+                write_sidecar(
+                    listing_file.parent / "service.json",
+                    {"service_id": str(service_id)},
+                    authoritative=authoritative,
+                )
             if state is not None and digest is not None and state_name is not None:
                 state.record_completed(
                     state_name,
@@ -924,7 +1150,12 @@ def upload_directory(
                 )
             continue
 
-        pending_tasks[str(task_id)] = (listing_file, listing_data)
+        pending_tasks[str(task_id)] = (
+            listing_file,
+            service_name,
+            partial(_sync_sidecar, listing_file.parent, authoritative=authoritative),
+            True,
+        )
         if state is not None and digest is not None and state_name is not None:
             pending_state[str(task_id)] = (state_name, KIND_SERVICE, digest)
         if on_progress is not None:
@@ -947,11 +1178,11 @@ def upload_directory(
             )
         except APIError as exc:
             diagnostic = _format_polling_error(exc)
-            for task_id, (listing_file, listing_data) in pending_tasks.items():
+            for task_id, (path, name_val, _, _) in pending_tasks.items():
                 result.services.failed += 1
-                result.services.errors.append({"file": str(listing_file), "task_id": task_id, "error": diagnostic})
+                result.services.errors.append({"file": str(path), "task_id": task_id, "error": diagnostic})
                 if on_progress is not None:
-                    on_progress("service", "error", listing_data.get("name", listing_file.name), diagnostic)
+                    on_progress("service", "error", name_val, diagnostic)
             for task_id, (param_file, service_name) in [
                 *pending_system_tasks.items(),
                 *pending_platform_tasks.items(),
@@ -968,12 +1199,11 @@ def upload_directory(
             pending_system_tasks.clear()
             pending_platform_tasks.clear()
         else:
-            for task_id, (listing_file, listing_data) in pending_tasks.items():
+            for task_id, (path, name_val, sync, testable) in pending_tasks.items():
                 status_dict = terminal_states.get(task_id) or {
                     "status": "unknown",
                     "message": "task status not returned",
                 }
-                name_val = listing_data.get("name", listing_file.name)
                 status_value = status_dict.get("status")
 
                 if status_value == "completed":
@@ -982,7 +1212,7 @@ def upload_directory(
                     service_record: dict[str, Any] = task_result if isinstance(task_result, dict) else {}
                     service_id = service_record.get("service_id")
                     revision_of = service_record.get("revision_of")
-                    if wait_for_test is not None:
+                    if wait_for_test is not None and testable:
                         if service_record.get("test_task_id"):
                             test_waits[str(service_record["test_task_id"])] = str(name_val)
                         elif service_record.get("status") not in ("deleted", "skipped"):
@@ -993,9 +1223,15 @@ def upload_directory(
                         detail = f"revision_created, service_id={revision_of} (revision={service_id})"
                     else:
                         detail = f"service_id={service_id}" if service_id else f"task_id={task_id}"
+                    # The service is saved; only what follows the save failed, and the platform retries it.
+                    if service_record.get("post_commit_errors"):
+                        errors = "; ".join(map(str, service_record["post_commit_errors"]))
+                        note = f"saved, but follow-up work failed and is being retried: {errors}"
+                        result.notes.append(f"{name_val}: {note}")
+                        detail = f"{detail}; {note}"
                     if on_progress is not None:
                         on_progress("service", "ok", name_val, detail)
-                    _sync_sidecar(listing_file.parent, service_record)
+                    sync(service_record)
                 else:
                     result.services.failed += 1
                     error_msg = (
@@ -1003,9 +1239,7 @@ def upload_directory(
                         or status_dict.get("message")
                         or f"task ended in state {status_value!r}"
                     )
-                    result.services.errors.append(
-                        {"file": str(listing_file), "task_id": task_id, "error": str(error_msg)}
-                    )
+                    result.services.errors.append({"file": str(path), "task_id": task_id, "error": str(error_msg)})
                     if on_progress is not None:
                         on_progress("service", "error", name_val, str(error_msg))
 
@@ -1024,7 +1258,7 @@ def upload_directory(
                             test_waits[str(system_record["test_task_id"])] = service_name
                         elif service_id:
                             retests[service_name] = str(service_id)
-                    if service_id:
+                    if service_id and (authoritative or not read_service_id_for_param(param_file)):
                         write_service_id_for_param(param_file, service_id)
                     detail = f"service_id={service_id}" if service_id else f"task_id={task_id}"
                     if on_progress is not None:
@@ -1053,11 +1287,7 @@ def upload_directory(
                     record = status_dict.get("result") or {}
                     record = record if isinstance(record, dict) else {}
                     service_id = record.get("service_id")
-                    template_id = record.get("member_template_id")
-                    if service_id:
-                        write_pooled_service_id(folder, str(service_id))
-                    if template_id:
-                        write_member_template_id(folder, str(template_id))
+                    _sync_pooled(folder, record, authoritative=authoritative)
                     detail = (
                         f"{record.get('status', 'done')}, service_id={service_id}, "
                         f"member template {record.get('member_template', 'done')}"
@@ -1131,7 +1361,7 @@ def upload_directory(
     if state is not None and state_path is not None:
         # A selector uploads a subset: the records of the rest stay. A full run also forgets services that
         # left the catalog (unless some spec could not be read, so not every name is known).
-        if name is None and names_known:
+        if name is None and bundle is None and names_known:
             state.prune(local_names)
         counts = result.services
         state.summary = {

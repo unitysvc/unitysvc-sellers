@@ -36,6 +36,8 @@ from typing import Any
 
 from unitysvc_core.utils import deep_merge_dicts
 
+from .pooled_services import MEMBER_TEMPLATE_DIRNAME, find_pooled_service_folders, pooled_service_sidecar
+from .spec_package import SPEC_ZIP_SUFFIX, sidecar_for_zip
 from .template_populate import _deprecate_service, _sanitize_dirname, populate_from_iterator
 from .utils import (
     EXPANDED_DIRNAME,
@@ -43,6 +45,7 @@ from .utils import (
     MEMBER_SERVICES_DIRNAME,
     MEMBER_SERVICES_DIRNAMES,
     dump_canonical_json,
+    inside_service,
     is_hidden_path,
     load_data_file,
     member_services_index,
@@ -132,7 +135,34 @@ def load_param_data(param_file: Path) -> dict[str, Any]:
 
 def discover_param_files(root: Path) -> list[Path]:
     """All param files under ``root`` (recursively), sorted."""
-    return sorted(p for p in root.rglob("*.json") if is_param_file(p) and not is_hidden_path(p, root))
+    return sorted(
+        p
+        for p in root.rglob("*.json")
+        if is_param_file(p) and not is_hidden_path(p, root) and not inside_service(p, root)
+    )
+
+
+# Folder rendered from a local template (in the render's temp copy) -> the files it was authored as.
+_RENDERED_INPUTS: dict[Path, dict[Path, bytes]] = {}
+
+
+def rendered_inputs(folder: Path) -> dict[Path, bytes] | None:
+    """The param and template files a rendered folder came from; None for a hand-written folder."""
+    return _RENDERED_INPUTS.get(folder.resolve())
+
+
+def _template_files(tdir: Path) -> list[Path]:
+    """A template's own files, without the sub-folders that are other templates and without identity."""
+    others = [p.parent for p in tdir.rglob("listing.json.j2") if p.parent != tdir]
+    return [
+        p
+        for p in sorted(tdir.rglob("*"))
+        if p.is_file()
+        and p.name != "template_id.json"
+        and "__pycache__" not in p.parts
+        and not is_hidden_path(p, tdir)
+        and not any(p.is_relative_to(other) for other in others)
+    ]
 
 
 def _repo_root_for(param_file: Path) -> Path:
@@ -365,6 +395,8 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
     tmp = Path(tempfile.mkdtemp(prefix="usvc-specs-"))
     rendered: list[tuple[Path, Path]] = []  # (folder in copy, REAL sidecar)
     sidecar_pairs: list[tuple[Path, Path]] = []  # (sidecar in copy, REAL sidecar)
+    unchanged: dict[Path, bytes] = {}  # sidecar in copy -> its content before the run
+    pooled_pairs: list[tuple[Path, Path]] = []  # (pooled-service identity file in copy, REAL file)
 
     try:
         # A faithful mirror so every template, relative doc ref, and shared file
@@ -453,6 +485,12 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
                 real_sidecar = repo_root / sidecar_in_copy.relative_to(tmp)
                 rendered.append((folder, real_sidecar))
                 sidecar_pairs.append((folder / "service.json", real_sidecar))
+                # What the folder was authored as, for its fingerprint.
+                _RENDERED_INPUTS[folder.resolve()] = {
+                    p.resolve(): p.read_bytes()
+                    for p in (*_template_files(tdir), pf, override_file_for(pf))
+                    if p.is_file()
+                }
                 # Drop the param file in the copy so the walk sees exactly one
                 # form (the rendered folder) per service.
                 pf.unlink()
@@ -474,6 +512,25 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
             sidecar_in_copy = folder / "service.json"
             sidecar_pairs.append((sidecar_in_copy, repo_root / sidecar_in_copy.relative_to(tmp)))
 
+        # A ZIP's sidecar sits beside it. One the run did not change in the copy is left alone: an upload of
+        # a ZIP named on the command line writes the real file itself.
+        for archive in sorted(tmp.rglob(f"*{SPEC_ZIP_SUFFIX}")):
+            sidecar_in_copy = sidecar_for_zip(archive)
+            sidecar_pairs.append((sidecar_in_copy, repo_root / sidecar_in_copy.relative_to(tmp)))
+            if sidecar_in_copy.is_file():
+                unchanged[sidecar_in_copy] = sidecar_in_copy.read_bytes()
+
+        # A pooled service's id and its member template's are whole files of their own, merged by the
+        # upload itself, so one the run changed is copied back as it is.
+        for folder in find_pooled_service_folders(tmp):
+            for sidecar_in_copy in (
+                pooled_service_sidecar(folder),
+                folder / MEMBER_TEMPLATE_DIRNAME / "template_id.json",
+            ):
+                pooled_pairs.append((sidecar_in_copy, repo_root / sidecar_in_copy.relative_to(tmp)))
+                if sidecar_in_copy.is_file():
+                    unchanged[sidecar_in_copy] = sidecar_in_copy.read_bytes()
+
         # Point the whole cwd-rooted pipeline at the isolated copy, keeping
         # the real invocation dir reachable for user-facing artifact writes.
         global _invocation_cwd
@@ -483,11 +540,13 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
 
     finally:
         _invocation_cwd = None
+        for folder, _ in rendered:
+            _RENDERED_INPUTS.pop(folder.resolve(), None)
         os.chdir(original_cwd)
         for source_sidecar, real_sidecar in sidecar_pairs:
             # Round-trip the backend-assigned service_id and the local
             # connectivity outcome recorded by `specs run-tests`.
-            if source_sidecar.is_file():
+            if source_sidecar.is_file() and source_sidecar.read_bytes() != unchanged.get(source_sidecar):
                 try:
                     rendered_data = json.loads(source_sidecar.read_text())
                 except Exception:
@@ -497,6 +556,9 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
                 carry = {k: rendered_data[k] for k in ("service_id", "upstream_test_status") if rendered_data.get(k)}
                 if carry and _read_sidecar_fields(real_sidecar, carry) != carry:
                     _merge_into_sidecar(real_sidecar, carry)
+        for source_sidecar, real_sidecar in pooled_pairs:
+            if source_sidecar.is_file() and source_sidecar.read_bytes() != unchanged.get(source_sidecar):
+                real_sidecar.write_bytes(source_sidecar.read_bytes())
         shutil.rmtree(tmp, ignore_errors=True)
 
 

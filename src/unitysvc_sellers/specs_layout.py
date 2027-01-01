@@ -30,6 +30,7 @@ Key differences from the legacy ``data/`` layout, all enforced here:
 
 from __future__ import annotations
 
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -47,9 +48,17 @@ from .pooled_services import (
     validate_pooled_service_folder,
 )
 from .price_headline import check_channel_price_headline
+from .spec_package import (
+    discover_spec_zips,
+    is_pooled_bundle,
+    prepare_bundle,
+    read_spec_zip,
+    sidecar_for_zip,
+    zip_service_name,
+)
 from .storage import ContentHasher
-from .upload import _build_service_payload
-from .utils import POOLED_SERVICES_DIRNAME, is_hidden_path
+from .upload import _build_service_payload, catalog_layout_conflicts
+from .utils import POOLED_SERVICES_DIRNAME, inside_service, is_hidden_path
 
 app = typer.Typer(help="Local operations on the flat specs/ layout")
 console = Console()
@@ -99,7 +108,8 @@ def find_service_folders(root: Path) -> list[Path]:
             # Pooled services publish through their own endpoint (#2569).
             if POOLED_SERVICES_DIRNAME in listing.relative_to(root).parts:
                 continue
-            folders.add(listing.parent)
+            if not inside_service(listing.parent, root):
+                folders.add(listing.parent)
     return sorted(folders)
 
 
@@ -211,11 +221,39 @@ def _upload_errors(listing_file: Path, root: Path) -> list[str]:
     return validate_required_parameter_usage(listing, offering)
 
 
+def validate_spec_zip(validator: DataValidator, archive: Path, name: str | None = None) -> list[str]:
+    """Validate a ``.spec.zip`` as the platform and as a folder are; return error strings.
+
+    ``name`` is the service name its place in the catalog stands for, when it has one.
+    """
+    try:
+        files = read_spec_zip(archive.read_bytes())
+        prepared = prepare_bundle(files)
+    except (ValueError, OSError) as exc:
+        return [f"{archive}: {exc}"]
+    errors = [f"{archive}: {kind}: {error}" for kind, found in prepared.errors.items() for error in found]
+    listing_name = str(prepared.listing.get("name") or "")
+    if name is not None and listing_name != name:
+        errors.append(f"{archive}: listing name {listing_name!r} does not match the ZIP's path {name!r}")
+    if errors or is_pooled_bundle(files):
+        return errors
+    # The checks a folder gets beyond the platform's, on the archive's own files.
+    if any(part in ("", ".", "..") for part in listing_name.split("/")):
+        return [f"{archive}: invalid service name {listing_name!r}"]
+    with tempfile.TemporaryDirectory(prefix="usvc-zip-") as tmp:
+        root = Path(tmp).resolve() / "specs"
+        folder = root / listing_name
+        for path, content in files.items():
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / path).write_bytes(content)
+        return [f"{archive}: {error}" for error in validate_service_folder(validator, root, folder)]
+
+
 @app.command()
 def validate(
     specs_dir: Path | None = typer.Argument(
         None,
-        help="Repo root or specs/ directory to validate (default: current directory)",
+        help="Repo root, specs/ directory or .spec.zip to validate (default: current directory)",
     ),
     has_service_id: bool = typer.Option(
         False,
@@ -234,29 +272,52 @@ def validate(
 
     Pooled services (``pooled-services/<provider>/<name>/``) get the
     offline publish checks of ``validate_pooled_service_folder``.
+
+    Each ``<name>.spec.zip`` is checked the same way, and a service written in
+    two layouts is an error.
     """
     start = (specs_dir or Path.cwd()).resolve()
     if not start.exists():
         console.print(f"[red]✗[/red] Path not found: {start}")
         raise typer.Exit(1)
 
-    root = resolve_specs_root(start)
+    root = start if start.is_file() else resolve_specs_root(start)
     console.print(f"[cyan]Validating specs in:[/cyan] {root}")
     console.print()
 
     schema_dir = Path(unitysvc_core.__file__).parent / "schema"
     validator = DataValidator(root, schema_dir)
 
+    if start.is_file():
+        errors = validate_spec_zip(DataValidator(start.parent, schema_dir), start)
+        if errors:
+            console.print(f"[red]✗ Validation failed with {len(errors)} error(s):[/red]")
+            for i, error in enumerate(errors, 1):
+                console.print(f"{i}. {error}", markup=False)
+            raise typer.Exit(1)
+        console.print("[green]✓ The ZIP is valid![/green]")
+        return
+
     system_params = discover_system_param_files(start)
     folders = find_service_folders(root)
     platform_folders = find_pooled_service_folders(start)
-    if not folders and not system_params and not platform_folders:
+    archives = discover_spec_zips(start)
+    if not folders and not system_params and not platform_folders and not archives:
         console.print(
             f"[red]✗[/red] No service folders, system-template param files or pooled services found under {start}"
         )
         raise typer.Exit(1)
 
-    validation_errors: list[str] = []
+    validation_errors: list[str] = catalog_layout_conflicts(start)
+    for archive in archives:
+        validation_errors.extend(validate_spec_zip(validator, archive, zip_service_name(archive, start)))
+        if has_service_id:
+            sidecar = sidecar_for_zip(archive)
+            data, _ = validator.load_data_file(sidecar) if sidecar.is_file() else (None, [])
+            if not isinstance(data, dict) or not data.get("service_id"):
+                validation_errors.append(
+                    f"{archive}: missing service_id in {sidecar.name} (run 'usvc seller specs upload' first)"
+                )
     for folder in folders:
         validation_errors.extend(validate_service_folder(validator, root, folder))
 
@@ -296,7 +357,9 @@ def validate(
             console.print(f"[red]{i}.[/red] {error}")
         raise typer.Exit(1)
 
-    parts = [f"{len(folders)} service folder(s)"] if folders or not platform_folders else []
+    parts = [f"{len(folders)} service folder(s)"] if folders or not (platform_folders or archives) else []
+    if archives:
+        parts.append(f"{len(archives)} spec ZIP(s)")
     if platform_folders:
         parts.append(f"{len(platform_folders)} pooled service(s)")
     if system_params:

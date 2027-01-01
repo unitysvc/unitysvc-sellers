@@ -53,7 +53,7 @@ class ServiceOfferingData:
     summary: str
     """ One-line marketplace summary (max 200 characters) — shown on collapsed catalog rows and cards. Required
     everywhere, deliberately: the teaser is part of the offering, not an optional garnish. Renames the vestigial
-    ``tagline`` field (unitysvc/unitysvc#1838). """
+    ``tagline`` field. """
     description: str
     """ Service description (long-form; the summary carries the teaser) """
     display_name: None | str | Unset = UNSET
@@ -81,7 +81,7 @@ class ServiceOfferingData:
     ["<METHOD> /<path>", ...]}, "options": <JSON Schema object of the options a grant may set>, "options_ui_schema":
     <rjsf uiSchema>}. Without permissions, the service exports one, invoke, on every route; with permissions,
     exactly those (invoke only if declared), so a data service declaring read/write is never reached by invoke or
-    service:*. Omitted: invoke only, no options. See unitysvc_core.grants. """
+    service:*. Omitted: invoke only, no options. """
     documents: None | ServiceOfferingDataDocumentsType0 | Unset = UNSET
     """ Documents associated with the service, keyed by title """
     currency: CurrencyEnum | Unset = UNSET
