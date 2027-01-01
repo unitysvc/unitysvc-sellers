@@ -521,7 +521,7 @@
           "seller-documents"
         ],
         "summary": "Get Document",
-        "description": "Get full document details including file content and test metadata.\n\nReturns the full document record for a document attached to a service\nowned by the current seller. File content is always included — callers\ndecide whether to display it, save to disk, or ignore it.\n\nSupports partial document ID matching (minimum 8 characters).",
+        "description": "Get full document details including file content and test metadata.\n\nReturns the full document record for a document attached to a service\nowned by the current seller. File content is always included \u2014 callers\ndecide whether to display it, save to disk, or ignore it.\n\nSupports partial document ID matching (minimum 8 characters).",
         "operationId": "documents_get",
         "parameters": [
           {
@@ -624,7 +624,7 @@
           "seller-documents"
         ],
         "summary": "Update Document Test",
-        "description": "Skip or unskip a document's test.\n\nDispatches on the body's ``status`` field:\n\n- ``skip`` — mark the test as skipped (stamps ``skipped_at`` /\n  ``skipped_by``). Rejected for ``connectivity_test`` documents (only\n  ``code_example`` can be skipped).\n- ``pending`` — unskip, and forget the document's recorded runs so the\n  next run re-proves it.\n\nThe document must:\n- Have category ``code_example`` or ``connectivity_test``\n- Belong to a service owned by the current seller",
+        "description": "Skip or unskip a document's test.\n\nDispatches on the body's ``status`` field:\n\n- ``skip`` \u2014 mark the test as skipped (stamps ``skipped_at`` /\n  ``skipped_by``). Rejected for ``connectivity_test`` documents (only\n  ``code_example`` can be skipped).\n- ``pending`` \u2014 unskip, and forget the document's recorded runs so the\n  next run re-proves it.\n\nThe document must:\n- Have category ``code_example`` or ``connectivity_test``\n- Belong to a service owned by the current seller",
         "operationId": "documents_update_test",
         "parameters": [
           {
@@ -740,7 +740,7 @@
           "seller-documents"
         ],
         "summary": "Get Document Test Details",
-        "description": "Full execution details (stdout/stderr/masked env/rendered script) of the\nlatest recorded run of a document by one of the caller's services.\n\nSelectors narrow the run: none → the newest run; ``interface_id`` (+\noptional ``channel``) → that gateway run; ``upstream=true`` (+ optional\n``channel``) → the upstream probe. 404 means no such run was recorded;\n``expired=true`` means it was, but (some of) its output aged out of\nretention — re-run the test to reproduce it. A service's full result set\nis at ``GET /seller/services/{id}/test-results``.\n\nSupports partial document ID matching (minimum 8 characters).",
+        "description": "Full execution details (stdout/stderr/masked env/rendered script) of the\nlatest recorded run of a document by one of the caller's services.\n\nSelectors narrow the run: none \u2192 the newest run; ``interface_id`` (+\noptional ``channel``) \u2192 that gateway run; ``upstream=true`` (+ optional\n``channel``) \u2192 the upstream probe. 404 means no such run was recorded;\n``expired=true`` means it was, but (some of) its output aged out of\nretention \u2014 re-run the test to reproduce it. A service's full result set\nis at ``GET /seller/services/{id}/test-results``.\n\nSupports partial document ID matching (minimum 8 characters).",
         "operationId": "documents_test_details",
         "parameters": [
           {
@@ -887,7 +887,7 @@
           "seller-documents"
         ],
         "summary": "Execute Document",
-        "description": "Execute a code example or connectivity test (seller pre-submission check).\n\nThis is the seller's **pre-submission dry-run** tool: it queues a\nCelery task that runs the document's script with a short-lived key\nof the seller's own account and records the run in ``document_test_result``\nfor ``service_id`` — one of the seller's services carrying the document\n(documents are shared between a service and its revisions); default: the\nnewest of them. It does\n**not** touch service status or trigger admin review — contrast with\nthe formal submission flow via\n``PATCH /seller/services/{id}`` (status=pending), which queues an\norchestrated test run as part of the review pipeline.\n\nThe document must:\n- Have category ``code_example`` or ``connectivity_test``\n- Belong to a service owned by the current seller\n- Not be marked ``test.status == \"skip\"`` in meta\n\nTest execution uses that key (a self-test of the seller's own service) for\ngateway access and injects the gateway URL + key as environment variables into the script.\n\nThe run records ``status`` (``success|task_failed|script_failed``),\n``error``, ``exit_code`` and ``executed_at``; stdout, stderr, the masked\nenv and the rendered script are kept in S3 (read them with\n``GET /seller/documents/{id}/test-details``). A test passes or fails on\nits exit code alone (unitysvc#2490) — assert inside the script and exit\nnon-zero.\n\nSet ``force=true`` to re-run a document whose test already recorded a\nsuccess.",
+        "description": "Execute a code example or connectivity test (seller pre-submission check).\n\nThis is the seller's **pre-submission dry-run** tool: it queues a\nCelery task that runs the document's script with a short-lived key\nof the seller's own account and records the run in ``document_test_result``\nfor ``service_id`` \u2014 one of the seller's services carrying the document\n(documents are shared between a service and its revisions); default: the\nnewest of them. It does\n**not** touch service status or trigger admin review \u2014 contrast with\nthe formal submission flow via\n``PATCH /seller/services/{id}`` (status=pending), which queues an\norchestrated test run as part of the review pipeline.\n\nThe document must:\n- Have category ``code_example`` or ``connectivity_test``\n- Belong to a service owned by the current seller\n- Not be marked ``test.status == \"skip\"`` in meta\n\nTest execution uses that key (a self-test of the seller's own service) for\ngateway access and injects the gateway URL + key as environment variables into the script.\n\nThe run records ``status`` (``success|task_failed|script_failed``),\n``error``, ``exit_code`` and ``executed_at``; stdout, stderr, the masked\nenv and the rendered script are kept in S3 (read them with\n``GET /seller/documents/{id}/test-details``). A test passes or fails on\nits exit code alone (unitysvc#2490) \u2014 assert inside the script and exit\nnon-zero.\n\nSet ``force=true`` to re-run a document whose test already recorded a\nsuccess.",
         "operationId": "documents_execute",
         "parameters": [
           {
@@ -1913,10 +1913,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window — replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1–128.",
+              "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128.",
               "title": "Idempotency-Key"
             },
-            "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window — replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1–128."
+            "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128."
           },
           {
             "name": "authorization",
@@ -2870,7 +2870,7 @@
           "seller-rooms"
         ],
         "summary": "List Room Commands Here",
-        "description": "The commands this caller may send in the room right now, and for\neach unavailable one, why (#2904 §7). The same evaluation ``!help``\nprints and the post handler gates on.",
+        "description": "The commands this caller may send in the room right now, and for\neach unavailable one, why (#2904 \u00a77). The same evaluation ``!help``\nprints and the post handler gates on.",
         "operationId": "seller-rooms-list_room_commands_here",
         "parameters": [
           {
@@ -5919,7 +5919,7 @@
           "seller-services"
         ],
         "summary": "List My Services",
-        "description": "List all services for the current seller.\n\nServices are the identity layer connecting sellers to content versions\n(Provider, ServiceOffering, ServiceListing). Results are paginated using\ncursor-based (keyset) pagination, ordered newest-first by `created_at`.\n\nQuery Parameters:\n- cursor: Opaque pagination cursor from a previous response's\n  ``next_cursor``. Omit to start from the first page.\n- limit: Page size (default: 50, max: 200)\n- status: Filter by service status (draft, pending, review, active, rejected, suspended)\n- visibility: Filter by catalog visibility (public, unlisted, private)\n- service_type: Filter by service type (e.g., llm, vectordb, embedding)\n- channel_type: Filter to services with a channel of this access method\n- name: Search by name, display name, or provider name (case-insensitive partial match)\n- provider: Strict provider-name filter (case-insensitive partial match) — narrower than ``name``,\n  which also matches service name / display name.\n- ids: Restrict to specific service ids (repeatable query param). Combined with\n  the other filters via ``AND`` — passing ``?ids=<uuid>&status=active`` returns\n  only the listed ids whose current status is ``active``.",
+        "description": "List all services for the current seller.\n\nServices are the identity layer connecting sellers to content versions\n(Provider, ServiceOffering, ServiceListing). Results are paginated using\ncursor-based (keyset) pagination, ordered newest-first by `created_at`.\n\nQuery Parameters:\n- cursor: Opaque pagination cursor from a previous response's\n  ``next_cursor``. Omit to start from the first page.\n- limit: Page size (default: 50, max: 200)\n- status: Filter by service status (draft, pending, review, active, rejected, suspended)\n- visibility: Filter by catalog visibility (public, unlisted, private)\n- service_type: Filter by service type (e.g., llm, vectordb, embedding)\n- channel_type: Filter to services with a channel of this access method\n- name: Search by name, display name, or provider name (case-insensitive partial match)\n- provider: Strict provider-name filter (case-insensitive partial match) \u2014 narrower than ``name``,\n  which also matches service name / display name.\n- ids: Restrict to specific service ids (repeatable query param). Combined with\n  the other filters via ``AND`` \u2014 passing ``?ids=<uuid>&status=active`` returns\n  only the listed ids whose current status is ``active``.",
         "operationId": "services_list",
         "parameters": [
           {
@@ -6037,10 +6037,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter by ``service.name`` (= listing.name, #1138).  ``*`` and ``%`` are accepted as synonymous wildcards, anywhere in the pattern — ``cohere/command-r-plus`` matches exactly that row, ``cohere/*`` (or ``cohere/%``) matches the namespace, ``*-byok`` (or ``%-byok``) matches the suffix, ``*command*`` matches a substring, and ``labs/*-relay`` matches mid-pattern.  ``%`` is shell-safe (no quoting needed for interactive use); ``*`` is fnmatch-familiar.  ``?`` and ``[...]`` are rejected.  Use the dedicated ``provider`` parameter to filter by provider name.",
+              "description": "Filter by ``service.name`` (= listing.name, #1138).  ``*`` and ``%`` are accepted as synonymous wildcards, anywhere in the pattern \u2014 ``cohere/command-r-plus`` matches exactly that row, ``cohere/*`` (or ``cohere/%``) matches the namespace, ``*-byok`` (or ``%-byok``) matches the suffix, ``*command*`` matches a substring, and ``labs/*-relay`` matches mid-pattern.  ``%`` is shell-safe (no quoting needed for interactive use); ``*`` is fnmatch-familiar.  ``?`` and ``[...]`` are rejected.  Use the dedicated ``provider`` parameter to filter by provider name.",
               "title": "Name"
             },
-            "description": "Filter by ``service.name`` (= listing.name, #1138).  ``*`` and ``%`` are accepted as synonymous wildcards, anywhere in the pattern — ``cohere/command-r-plus`` matches exactly that row, ``cohere/*`` (or ``cohere/%``) matches the namespace, ``*-byok`` (or ``%-byok``) matches the suffix, ``*command*`` matches a substring, and ``labs/*-relay`` matches mid-pattern.  ``%`` is shell-safe (no quoting needed for interactive use); ``*`` is fnmatch-familiar.  ``?`` and ``[...]`` are rejected.  Use the dedicated ``provider`` parameter to filter by provider name."
+            "description": "Filter by ``service.name`` (= listing.name, #1138).  ``*`` and ``%`` are accepted as synonymous wildcards, anywhere in the pattern \u2014 ``cohere/command-r-plus`` matches exactly that row, ``cohere/*`` (or ``cohere/%``) matches the namespace, ``*-byok`` (or ``%-byok``) matches the suffix, ``*command*`` matches a substring, and ``labs/*-relay`` matches mid-pattern.  ``%`` is shell-safe (no quoting needed for interactive use); ``*`` is fnmatch-familiar.  ``?`` and ``[...]`` are rejected.  Use the dedicated ``provider`` parameter to filter by provider name."
           },
           {
             "name": "provider",
@@ -6172,11 +6172,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "When true, submit the freshly published draft for review (validate → pending → run tests) in the same ingest task, instead of leaving it a reviewable draft. The `usvc_seller specs upload --auto-submit` flag maps to this.",
+              "description": "When true, submit the freshly published draft for review (validate \u2192 pending \u2192 run tests) in the same ingest task, instead of leaving it a reviewable draft. The `usvc_seller specs upload --auto-submit` flag maps to this.",
               "default": false,
               "title": "Auto Submit"
             },
-            "description": "When true, submit the freshly published draft for review (validate → pending → run tests) in the same ingest task, instead of leaving it a reviewable draft. The `usvc_seller specs upload --auto-submit` flag maps to this."
+            "description": "When true, submit the freshly published draft for review (validate \u2192 pending \u2192 run tests) in the same ingest task, instead of leaving it a reviewable draft. The `usvc_seller specs upload --auto-submit` flag maps to this."
           },
           {
             "name": "Idempotency-Key",
@@ -6191,10 +6191,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window — replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1–128.",
+              "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128.",
               "title": "Idempotency-Key"
             },
-            "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window — replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1–128."
+            "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128."
           },
           {
             "name": "authorization",
@@ -6289,7 +6289,7 @@
           "seller-services"
         ],
         "summary": "Upload My Service Specs",
-        "description": "Upload one service as a ZIP of its spec files.\n\nThe ZIP's root holds one each of the provider, offering and listing files,\nplus the files they refer to; a platform service also has\n``member-template/``. The files are kept as sent and can be downloaded\nagain from ``GET /seller/services/{service_id}/download``. ``auto_submit``\ndoes not apply to a platform service.\n\nUnsafe or invalid files are refused here; the response is otherwise ``202``\nwith the ingest ``task_id``.",
+        "description": "Upload one service as a ZIP of its spec files.\n\nThe ZIP's root holds one each of the provider, offering and listing files,\nplus the files they refer to; a pooled service also has\n``member-template/``. The files are kept as sent and can be downloaded\nagain from ``GET /seller/services/{service_id}/download``. ``auto_submit``\ndoes not apply to a pooled service.\n\nThe request is refused here for an unsafe or oversized ZIP, identity\nsidecars, or a ``service_id`` or pooled service the seller may not write.\nOtherwise the response is ``202`` with the ingest ``task_id``. The files'\ncontent is checked by that task: invalid files, and files that take too\nlong or too much memory to prepare, fail it with the problems in its\n``error``, and nothing is saved.",
         "operationId": "services_upload_specs",
         "parameters": [
           {
@@ -6305,10 +6305,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window — replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1–128.",
+              "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128.",
               "title": "Idempotency-Key"
             },
-            "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window — replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1–128."
+            "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128."
           },
           {
             "name": "authorization",
@@ -6423,7 +6423,7 @@
           "seller-services"
         ],
         "summary": "Create Service From Template",
-        "description": "Create or revise a service from a platform template + parameters.\n\nThe second constructor for a service, alongside ``POST /services``: that\none takes the whole provider + offering + listing payload, this one takes\na template id plus parameters and renders the payload server-side. Both\nqueue the same ingest task and return the same ``202`` + ``task_id``.\n\nThis is stateless — the backend stores generation provenance on the\ngenerated Service, not in a separate row, which is why there is no\ninstance object in the response.\n\nPass ``service_id`` to re-render an existing template-managed service\n(the ``<name>.service.json`` sidecar that ``usvc_seller specs upload``\nwrites back); omit it to create a fresh one.\n\nHeaders:\n- Idempotency-Key: Optional client-supplied key for safe retries, with\n  the same semantics as ``POST /services`` — the key becomes the Celery\n  task id and is deduped for 24 hours, so replaying it returns the same\n  task id instead of queueing a second render.",
+        "description": "Create or revise a service from a platform template + parameters.\n\nThe second constructor for a service, alongside ``POST /services``: that\none takes the whole provider + offering + listing payload, this one takes\na template id plus parameters and renders the payload server-side. Both\nqueue the same ingest task and return the same ``202`` + ``task_id``.\n\nThis is stateless \u2014 the backend stores generation provenance on the\ngenerated Service, not in a separate row, which is why there is no\ninstance object in the response.\n\nPass ``service_id`` to re-render an existing template-managed service\n(the ``<name>.service.json`` sidecar that ``usvc_seller specs upload``\nwrites back); omit it to create a fresh one.\n\nHeaders:\n- Idempotency-Key: Optional client-supplied key for safe retries, with\n  the same semantics as ``POST /services`` \u2014 the key becomes the Celery\n  task id and is deduped for 24 hours, so replaying it returns the same\n  task id instead of queueing a second render.",
         "operationId": "services_create_from_template",
         "parameters": [
           {
@@ -6439,10 +6439,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window — replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1–128.",
+              "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128.",
               "title": "Idempotency-Key"
             },
-            "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window — replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1–128."
+            "description": "Optional client-supplied key for safe retries. When set, the server guarantees the underlying work runs at most once for this key within a 24h window \u2014 replaying the same key returns the same task id without queueing the work twice. Allowed characters: A-Z, a-z, 0-9, underscore, hyphen. Length 1\u2013128."
           },
           {
             "name": "authorization",
@@ -6633,7 +6633,7 @@
           "seller-services"
         ],
         "summary": "List Deprecated Services",
-        "description": "List services owned by the current seller that are deprecated.\n\nDeprecated services are excluded from ``GET /seller/services`` and\nfrom every other browse surface (see #1027). This endpoint exists\nonly to support the recovery workflow: a seller can find a\ndeprecated service id and email it to platform support, who has\nadmin access to flip ``deprecated → active``.\n\nThe response is read-only and intentionally minimal — id, names,\nprovider, and a deprecation timestamp. No filtering or pagination:\na seller's deprecated set is small in practice.",
+        "description": "List services owned by the current seller that are deprecated.\n\nDeprecated services are excluded from ``GET /seller/services`` and\nfrom every other browse surface (see #1027). This endpoint exists\nonly to support the recovery workflow: a seller can find a\ndeprecated service id and email it to platform support, who has\nadmin access to flip ``deprecated \u2192 active``.\n\nThe response is read-only and intentionally minimal \u2014 id, names,\nprovider, and a deprecation timestamp. No filtering or pagination:\na seller's deprecated set is small in practice.",
         "operationId": "services_list_deprecated",
         "parameters": [
           {
@@ -6723,7 +6723,7 @@
           "seller-services"
         ],
         "summary": "Get Service Data",
-        "description": "Get complete service data for a service owned by the current seller.\n\nReturns the rolled-up provider + offering + listing records along with\nthe service's documents (metadata only — fetch file content separately\nvia GET /seller/documents/{id}) and access interfaces with resolved\ngateway base URLs.\n\nSupports partial ID matching on service_id (minimum 8 characters).",
+        "description": "Get complete service data for a service owned by the current seller.\n\nReturns the rolled-up provider + offering + listing records along with\nthe service's documents (metadata only \u2014 fetch file content separately\nvia GET /seller/documents/{id}) and access interfaces with resolved\ngateway base URLs.\n\nSupports partial ID matching on service_id (minimum 8 characters).",
         "operationId": "services_get",
         "parameters": [
           {
@@ -6816,7 +6816,7 @@
           "seller-services"
         ],
         "summary": "Delete Service",
-        "description": "Delete a service that has never been active.\n\nA service can only be deleted if:\n1. It belongs to the current seller.\n2. It has never been active (current status is not active/suspended/\n   deprecated). Services that have been active are kept for audit trail.\n3. For a platform service: no member service was generated from its member\n   template (those belong to other sellers — an admin delete removes them\n   together). Its member template family is deleted with it.\n\nWhen ``dryrun=true``, the deletion is not performed — only the\neligibility check runs and the result is returned in the response\nwithout raising. Use this to drive a proactive \"disable delete button\"\nUX in a dashboard, or to bulk-check a set of services before issuing\nthe real deletes.\n\nWhen ``dryrun=false`` (default) and the service cannot be deleted,\na 400 is raised with the reason.\n\nCleanup of dependent records (access interfaces, enrollments, group\nmemberships, recurrent requests, revisions) is handled by\n``crud_service.delete_service``. The associated content entities\n(Provider, Offering, Listing) are content-addressed and may be shared,\nso they are not deleted.\n\nSupports partial ID matching on service_id (minimum 8 characters).",
+        "description": "Delete a service that has never been active.\n\nA service can only be deleted if:\n1. It belongs to the current seller.\n2. It has never been active (current status is not active/suspended/\n   deprecated). Services that have been active are kept for audit trail.\n3. For a platform service: no member service was generated from its member\n   template (those belong to other sellers \u2014 an admin delete removes them\n   together). Its member template family is deleted with it.\n\nWhen ``dryrun=true``, the deletion is not performed \u2014 only the\neligibility check runs and the result is returned in the response\nwithout raising. Use this to drive a proactive \"disable delete button\"\nUX in a dashboard, or to bulk-check a set of services before issuing\nthe real deletes.\n\nWhen ``dryrun=false`` (default) and the service cannot be deleted,\na 400 is raised with the reason.\n\nCleanup of dependent records (access interfaces, enrollments, group\nmemberships, recurrent requests, revisions) is handled by\n``crud_service.delete_service``. The associated content entities\n(Provider, Offering, Listing) are content-addressed and may be shared,\nso they are not deleted.\n\nSupports partial ID matching on service_id (minimum 8 characters).",
         "operationId": "services_delete",
         "parameters": [
           {
@@ -6919,7 +6919,7 @@
           "seller-services"
         ],
         "summary": "Update Service",
-        "description": "Update a service — status, visibility, routing vars, and/or list price.\n\nAll fields are optional. Include only the fields you want to change.\nMultiple fields can be updated in a single request.\n\n**Status** transitions (seller-allowed):\ndraft → pending, rejected → pending, rejected → draft,\npending → draft, active → deprecated.\n\nStatus changes here are **pure** — no tests are run as a side effect.\nIn particular ``→ pending`` (\"mark pending\") simply makes a\ndraft/rejected/suspended service routable (e.g. so you can test code\nexamples on-wire); it does **not** run the activation test pipeline.\nTo submit a service for review (validate + run the gateway tests that\ndrive ``review`` / ``active`` / ``rejected``), use\n``POST /services/{id}/submit``.\n\n**Visibility**: ``public`` / ``unlisted`` / ``private``.\nSellers can only switch between ``public`` and ``unlisted`` here.\n``private`` is upload-controlled via\n``listing.service_options.default_visibility`` and cannot be changed by\nthis endpoint.\n\n**Routing vars** and **list price** accept two forms:\n\n- *Full replacement* — a plain dict replaces the entire value::\n\n    {\"routing_vars\": {\"region\": \"us-east\", \"count\": 42}}\n    {\"list_price\": {\"type\": \"constant\", \"price\": \"1.00\"}}\n\n- *Partial update* — a dict with ``set`` and/or ``remove`` keys::\n\n    {\"routing_vars\": {\"set\": {\"count\": 43}, \"remove\": [\"region\"]}}\n    {\"list_price\": {\"set\": {\"input\": \"0.40\"}, \"remove\": [\"reference\"]}}",
+        "description": "Update a service \u2014 status, visibility, routing vars, and/or list price.\n\nAll fields are optional. Include only the fields you want to change.\nMultiple fields can be updated in a single request.\n\n**Status** transitions (seller-allowed):\ndraft \u2192 pending, rejected \u2192 pending, rejected \u2192 draft,\npending \u2192 draft, active \u2192 deprecated.\n\nStatus changes here are **pure** \u2014 no tests are run as a side effect.\nIn particular ``\u2192 pending`` (\"mark pending\") simply makes a\ndraft/rejected/suspended service routable (e.g. so you can test code\nexamples on-wire); it does **not** run the activation test pipeline.\nTo submit a service for review (validate + run the gateway tests that\ndrive ``review`` / ``active`` / ``rejected``), use\n``POST /services/{id}/submit``.\n\n**Visibility**: ``public`` / ``unlisted`` / ``private``.\nSellers can only switch between ``public`` and ``unlisted`` here.\n``private`` is upload-controlled via\n``listing.service_options.default_visibility`` and cannot be changed by\nthis endpoint.\n\n**Routing vars** and **list price** accept two forms:\n\n- *Full replacement* \u2014 a plain dict replaces the entire value::\n\n    {\"routing_vars\": {\"region\": \"us-east\", \"count\": 42}}\n    {\"list_price\": {\"type\": \"constant\", \"price\": \"1.00\"}}\n\n- *Partial update* \u2014 a dict with ``set`` and/or ``remove`` keys::\n\n    {\"routing_vars\": {\"set\": {\"count\": 43}, \"remove\": [\"region\"]}}\n    {\"list_price\": {\"set\": {\"input\": \"0.40\"}, \"remove\": [\"reference\"]}}",
         "operationId": "services_update",
         "parameters": [
           {
@@ -7110,7 +7110,7 @@
           "seller-services"
         ],
         "summary": "Submit Service For Review Endpoint",
-        "description": "Submit a service for review (``draft`` / ``rejected`` / ``suspended`` →\n``pending``) **and** run the activation test pipeline.\n\nThis is the testing counterpart to ``PATCH /services/{id}`` with\n``status=pending``: the PATCH is a pure status change (\"mark pending\") with\nno side effects, whereas *this* endpoint additionally validates the content\nand dispatches the gateway test job that drives the service to\n``review`` / ``active`` / ``rejected`` based on the result.\n\n- **Duplicate content** ⇒ ``200`` no-op (idempotent re-submit, so the\n  upload-then-submit CI loop in ``unitysvc-services-*`` repos doesn't flap\n  red on a \"no real changes\" merge).\n- **Invalid content** ⇒ ``400`` (status set to ``rejected``).\n- Otherwise ⇒ status set to ``pending`` and the test pipeline dispatched.",
+        "description": "Submit a service for review (``draft`` / ``rejected`` / ``suspended`` \u2192\n``pending``) **and** run the activation test pipeline.\n\nThis is the testing counterpart to ``PATCH /services/{id}`` with\n``status=pending``: the PATCH is a pure status change (\"mark pending\") with\nno side effects, whereas *this* endpoint additionally validates the content\nand dispatches the gateway test job that drives the service to\n``review`` / ``active`` / ``rejected`` based on the result.\n\n- **Duplicate content** \u21d2 ``200`` no-op (idempotent re-submit, so the\n  upload-then-submit CI loop in ``unitysvc-services-*`` repos doesn't flap\n  red on a \"no real changes\" merge).\n- **Invalid content** \u21d2 ``400`` (status set to ``rejected``).\n- Otherwise \u21d2 status set to ``pending`` and the test pipeline dispatched.",
         "operationId": "services_submit",
         "parameters": [
           {
@@ -7205,7 +7205,7 @@
           "seller-services"
         ],
         "summary": "Run Service Tests Endpoint",
-        "description": "Queue a server-side diagnostic test run on one of the caller's services.\n\nReplaces the local-execution ``usvc_seller services run-tests`` path\n(#1105).  Runs every executable document (``connectivity_test`` and\n``code_example``) against every active access interface and upstream\nchannel inside the cluster — the same network environment customers\nhit — and falls back to an upstream-mode probe on any channel-level\ngateway failure\nso the result attributes the fault as ``platform_fault`` vs\n``upstream_fault``.  Pass ``category`` to restrict to one document\ncategory (e.g. post-deploy smoke tests that only want\n``connectivity_test`` and not the more expensive ``code_example``\nruns) without having to look up a document id first.\n\nThe service's status is snapshotted and temporarily elevated to\n``pending`` if it isn't already in a routable state\n(``pending`` / ``review`` / ``active``); the original status is\nrestored in a ``finally`` block so a worker crash mid-run can't\nleave the service permanently elevated.\n\nEach (doc × iface × channel) run is recorded in\n``document_test_result`` (read them with ``GET …/test-results``).  The\ntask return payload duplicates a summary with stdout/stderr truncated\nto 16 KB per stream; full streams remain available via\n``…/test-results/{run_id}/output``.\n\nPoll via ``GET /v1/seller/tasks/{task_id}``.\n\nSupports partial service ID matching (minimum 8 characters).",
+        "description": "Queue a server-side diagnostic test run on one of the caller's services.\n\nReplaces the local-execution ``usvc_seller services run-tests`` path\n(#1105).  Runs every executable document (``connectivity_test`` and\n``code_example``) against every active access interface and upstream\nchannel inside the cluster \u2014 the same network environment customers\nhit \u2014 and falls back to an upstream-mode probe on any channel-level\ngateway failure\nso the result attributes the fault as ``platform_fault`` vs\n``upstream_fault``.  Pass ``category`` to restrict to one document\ncategory (e.g. post-deploy smoke tests that only want\n``connectivity_test`` and not the more expensive ``code_example``\nruns) without having to look up a document id first.\n\nThe service's status is snapshotted and temporarily elevated to\n``pending`` if it isn't already in a routable state\n(``pending`` / ``review`` / ``active``); the original status is\nrestored in a ``finally`` block so a worker crash mid-run can't\nleave the service permanently elevated.\n\nEach (doc \u00d7 iface \u00d7 channel) run is recorded in\n``document_test_result`` (read them with ``GET \u2026/test-results``).  The\ntask return payload duplicates a summary with stdout/stderr truncated\nto 16 KB per stream; full streams remain available via\n``\u2026/test-results/{run_id}/output``.\n\nPoll via ``GET /v1/seller/tasks/{task_id}``.\n\nSupports partial service ID matching (minimum 8 characters).",
         "operationId": "services_run_tests",
         "parameters": [
           {
@@ -7348,7 +7348,7 @@
           "seller-services"
         ],
         "summary": "Get Service Test Results",
-        "description": "A service's test results: the admission verdict, the recorded runs\nthat decide it, and the required runs that are missing or stale.\n\nA platform member's are its runs of its platform service's documents\nthrough ``/p`` pinned to it (#2622) — those documents belong to the\nplatform service, the RUNS to the member. Each run's output is at\n``…/test-results/{run_id}/output``. Supports partial service IDs.",
+        "description": "A service's test results: the admission verdict, the recorded runs\nthat decide it, and the required runs that are missing or stale.\n\nA platform member's are its runs of its platform service's documents\nthrough ``/p`` pinned to it (#2622) \u2014 those documents belong to the\nplatform service, the RUNS to the member. Each run's output is at\n``\u2026/test-results/{run_id}/output``. Supports partial service IDs.",
         "operationId": "services_test_results",
         "parameters": [
           {
@@ -7548,7 +7548,7 @@
           "tasks"
         ],
         "summary": "Get Task Status",
-        "description": "Get the status of one or more Celery tasks.\n\nPass one or more ``id`` query parameters to poll task status.\nReturns a mapping of task_id → status for every requested ID.\n\nExamples::\n\n    GET /v1/tasks?id=abc\n    GET /v1/tasks?id=abc&id=def&id=ghi\n\nAccepts up to 100 task IDs per request. Async-broadcast results are\nonly readable by the customer that issued the broadcast.",
+        "description": "Get the status of one or more Celery tasks.\n\nPass one or more ``id`` query parameters to poll task status.\nReturns a mapping of task_id \u2192 status for every requested ID.\n\nExamples::\n\n    GET /v1/tasks?id=abc\n    GET /v1/tasks?id=abc&id=def&id=ghi\n\nAccepts up to 100 task IDs per request. Async-broadcast results are\nonly readable by the customer that issued the broadcast.",
         "operationId": "tasks-get_task_status",
         "parameters": [
           {
@@ -7821,6 +7821,81 @@
         }
       }
     },
+    "/templates/{template_id}/deprecate": {
+      "post": {
+        "tags": [
+          "seller-templates"
+        ],
+        "summary": "Deprecate Seller Template",
+        "description": "Retire one of your template versions from new use.\n\nServices already on it keep it.",
+        "operationId": "seller-templates-deprecate_seller_template",
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTemplateDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/templates/{template_id}": {
       "delete": {
         "tags": [
@@ -7968,7 +8043,7 @@
           "seller"
         ],
         "summary": "Upload File",
-        "description": "Upload a file to content-addressed storage.\n\nAccepts multipart/form-data and stores the file in S3 under a SHA-256-based\nobject_key. Returns the object_key for use in service listing documents,\nmarkdown image references, or any other resource that references stored files.\n\nFiles are always stored as publicly readable — access control is enforced\nat the document/service level, not the storage object level.\n\nDeduplicates automatically: if the same content was already uploaded, the S3\nwrite is skipped and ``uploaded`` will be False.\n\nArgs:\n    file: The file to upload.\n\nAuthentication: Requires API key with seller context.",
+        "description": "Upload a file to content-addressed storage.\n\nAccepts multipart/form-data and stores the file in S3 under a SHA-256-based\nobject_key. Returns the object_key for use in service listing documents,\nmarkdown image references, or any other resource that references stored files.\n\nFiles are always stored as publicly readable \u2014 access control is enforced\nat the document/service level, not the storage object level.\n\nDeduplicates automatically: if the same content was already uploaded, the S3\nwrite is skipped and ``uploaded`` will be False.\n\nArgs:\n    file: The file to upload.\n\nAuthentication: Requires API key with seller context.",
         "operationId": "seller-upload_file",
         "parameters": [
           {
@@ -8910,81 +8985,6 @@
           }
         }
       }
-    },
-    "/templates/{template_id}/deprecate": {
-      "post": {
-        "tags": [
-          "seller-templates"
-        ],
-        "summary": "Deprecate Seller Template",
-        "description": "Retire one of your template versions from new use.\n\nServices already on it keep it.",
-        "operationId": "seller-templates-deprecate_seller_template",
-        "parameters": [
-          {
-            "name": "template_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Template Id"
-            }
-          },
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "x-role-id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Role-Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServiceTemplateDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -9827,7 +9827,7 @@
           "id"
         ],
         "title": "DeprecatedServiceItem",
-        "description": "GET /seller/services/deprecated — row in the deprecation archive.\n\nDeprecated services are excluded from every browse surface (see\n#1027). This minimal shape exists only to\nsupport the recovery workflow: a seller can find a service they\ndeprecated and email the id to platform support, who has admin\naccess to flip ``deprecated → active``.\n\n``deprecated_at`` is the service's ``updated_at`` at the time of the\nstatus flip. It can drift if the deprecated row is later edited\n(rare), so callers should treat it as \"roughly when this was\ndeprecated\", not as an authoritative event time."
+        "description": "GET /seller/services/deprecated \u2014 row in the deprecation archive.\n\nDeprecated services are excluded from every browse surface (see\n#1027). This minimal shape exists only to\nsupport the recovery workflow: a seller can find a service they\ndeprecated and email the id to platform support, who has admin\naccess to flip ``deprecated \u2192 active``.\n\n``deprecated_at`` is the service's ``updated_at`` at the time of the\nstatus flip. It can drift if the deprecated row is later edited\n(rare), so callers should treat it as \"roughly when this was\ndeprecated\", not as an authoritative event time."
       },
       "DocumentCategoryEnum": {
         "type": "string",
@@ -9995,7 +9995,7 @@
           "is_public"
         ],
         "title": "DocumentDetailResponse",
-        "description": "GET /seller/documents/{id} — full document including file content.\n\nThe prior behaviour was file_content=false by default; this response\nalways includes file_content for predictable codegen."
+        "description": "GET /seller/documents/{id} \u2014 full document including file content.\n\nThe prior behaviour was file_content=false by default; this response\nalways includes file_content for predictable codegen."
       },
       "DocumentExecuteResponse": {
         "properties": {
@@ -10042,7 +10042,7 @@
           "message"
         ],
         "title": "DocumentExecuteResponse",
-        "description": "POST /seller/documents/{id}/execute — queues a Celery test run.\n\nThis is the seller's pre-submission dry-run tool. It does NOT touch\nservice status or trigger admin review — contrast with the formal\nsubmission flow via PATCH /seller/services/{id} (set_status=pending)."
+        "description": "POST /seller/documents/{id}/execute \u2014 queues a Celery test run.\n\nThis is the seller's pre-submission dry-run tool. It does NOT touch\nservice status or trigger admin review \u2014 contrast with the formal\nsubmission flow via PATCH /seller/services/{id} (set_status=pending)."
       },
       "DocumentTestStatusResponse": {
         "properties": {
@@ -10078,7 +10078,7 @@
           "message"
         ],
         "title": "DocumentTestStatusResponse",
-        "description": "PATCH /seller/documents/{id} — response for skip/unskip.\n\nThe status field in the request body selects the operation: skip, or\npending (unskip and forget the recorded runs)."
+        "description": "PATCH /seller/documents/{id} \u2014 response for skip/unskip.\n\nThe status field in the request body selects the operation: skip, or\npending (unskip and forget the recorded runs)."
       },
       "DocumentTestUpdate": {
         "properties": {
@@ -10097,7 +10097,7 @@
           "status"
         ],
         "title": "DocumentTestUpdate",
-        "description": "Request body for updating document test status.\n\nThe ``status`` field drives dispatch:\n\n- ``skip`` — mark the test as skipped (stamps ``skipped_at`` /\n  ``skipped_by``). Rejected for ``connectivity_test`` documents (only\n  ``code_example`` can be skipped).\n- ``pending`` — unskip, and forget the document's recorded runs\n  (including earned sticky passes), so the next run re-proves it.\n\nTest results are recorded only by the platform's own runners; a seller\ncannot report one.\n\nThis endpoint replaces the previously-separate /skip and /unskip routes,\nwhich dispatched to the same backing field via different HTTP verbs."
+        "description": "Request body for updating document test status.\n\nThe ``status`` field drives dispatch:\n\n- ``skip`` \u2014 mark the test as skipped (stamps ``skipped_at`` /\n  ``skipped_by``). Rejected for ``connectivity_test`` documents (only\n  ``code_example`` can be skipped).\n- ``pending`` \u2014 unskip, and forget the document's recorded runs\n  (including earned sticky passes), so the next run re-proves it.\n\nTest results are recorded only by the platform's own runners; a seller\ncannot report one.\n\nThis endpoint replaces the previously-separate /skip and /unskip routes,\nwhich dispatched to the same backing field via different HTTP verbs."
       },
       "EnrollmentKeyLease": {
         "properties": {
@@ -10226,7 +10226,7 @@
           "name"
         ],
         "title": "GroupServiceMember",
-        "description": "One explicitly-listed member of a manually-curated service group\n(unitysvc#1733).\n\n``name`` is the member service's stable name (the same handle rules match on).\n``routing_key`` is loaded straight into ``ServiceGroupMembership.routing_key``\n— specify it only when the member should be addressed by a key that differs\nfrom its native one; omit it (``None``) to keep the service's own key. Catalog\n(rule-based) groups don't use this at all — their members are keyless."
+        "description": "One explicitly-listed member of a manually-curated service group\n(unitysvc#1733).\n\n``name`` is the member service's stable name (the same handle rules match on).\n``routing_key`` is loaded straight into ``ServiceGroupMembership.routing_key``\n\u2014 specify it only when the member should be addressed by a key that differs\nfrom its native one; omit it (``None``) to keep the service's own key. Catalog\n(rule-based) groups don't use this at all \u2014 their members are keyless."
       },
       "GroupTypeEnum": {
         "type": "string",
@@ -10637,7 +10637,7 @@
           "failure"
         ],
         "title": "MsgTypeEnum",
-        "description": "The msg envelope's ``type`` (notification-services.md §4)."
+        "description": "The msg envelope's ``type`` (notification-services.md \u00a74)."
       },
       "OfferingStatusEnum": {
         "type": "string",
@@ -10858,7 +10858,7 @@
             "type": "integer",
             "exclusiveMinimum": 0.0,
             "title": "Limit",
-            "description": "Maximum allowed — in flight for `concurrent`, per window otherwise"
+            "description": "Maximum allowed \u2014 in flight for `concurrent`, per window otherwise"
           },
           "unit": {
             "type": "string",
@@ -10871,7 +10871,7 @@
               "concurrent"
             ],
             "title": "Unit",
-            "description": "What is being limited (requests, tokens, concurrent, …)"
+            "description": "What is being limited (requests, tokens, concurrent, \u2026)"
           },
           "window": {
             "anyOf": [
@@ -10914,7 +10914,7 @@
           "unit"
         ],
         "title": "ProviderAccountRateLimit",
-        "description": "One ceiling the provider grants the SELLER'S ACCOUNT.\n\nThis is the only rate limit a seller can state truthfully. Providers scope\ntheir limits to the account that owns the upstream key — OpenAI, Groq and\nAnthropic at the org level, Mistral per workspace, Parasail per account —\nso the number belongs to the provider record, once, not to each of the\nseller's services.\n\nDeclaring it per service is not merely coarse, it inverts: a 60 RPM account\nceiling written onto 18 services authorises 1080 RPM against an account\nthat grants 60. See unitysvc/unitysvc#1937.\n\nWhat a seller CANNOT state is any individual customer's allowance — that\ndepends on how many customers are active at request time. The gateway\nderives that from this ceiling; nobody authors it."
+        "description": "One ceiling the provider grants the SELLER'S ACCOUNT.\n\nThis is the only rate limit a seller can state truthfully. Providers scope\ntheir limits to the account that owns the upstream key \u2014 OpenAI, Groq and\nAnthropic at the org level, Mistral per workspace, Parasail per account \u2014\nso the number belongs to the provider record, once, not to each of the\nseller's services.\n\nDeclaring it per service is not merely coarse, it inverts: a 60 RPM account\nceiling written onto 18 services authorises 1080 RPM against an account\nthat grants 60. See unitysvc/unitysvc#1937.\n\nWhat a seller CANNOT state is any individual customer's allowance \u2014 that\ndepends on how many customers are active at request time. The gateway\nderives that from this ceiling; nobody authors it."
       },
       "ProviderData": {
         "properties": {
@@ -11011,7 +11011,7 @@
               }
             ],
             "title": "Rate Limits",
-            "description": "Ceilings the provider grants the seller's account, shared by every service and customer routed through that credential. Not per service, and not per customer — the gateway derives a customer's share from these."
+            "description": "Ceilings the provider grants the seller's account, shared by every service and customer routed through that credential. Not per service, and not per customer \u2014 the gateway derives a customer's share from these."
           }
         },
         "type": "object",
@@ -11258,7 +11258,7 @@
           "pattern"
         ],
         "title": "RoomCommandInfo",
-        "description": "One registry command (#2904 §7), with its pattern as a string so a\nclient validates a line with the server's own regular expression."
+        "description": "One registry command (#2904 \u00a77), with its pattern as a string so a\nclient validates a line with the server's own regular expression."
       },
       "RoomCommandList": {
         "properties": {
@@ -13958,6 +13958,121 @@
         "title": "SellerPromotionUpdate",
         "description": "Schema for updating a seller promotion."
       },
+      "SellerTemplateUpload": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "offering_template": {
+            "type": "string",
+            "maxLength": 262144,
+            "title": "Offering Template"
+          },
+          "listing_template": {
+            "type": "string",
+            "maxLength": 262144,
+            "title": "Listing Template"
+          },
+          "provider_template": {
+            "type": "string",
+            "maxLength": 262144,
+            "title": "Provider Template"
+          },
+          "parameter_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "SellerTemplateUploadParameterSchema"
+          },
+          "constants": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "SellerTemplateUploadConstants"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id",
+            "description": "The id recorded in the local template_id.json."
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "offering_template",
+          "listing_template",
+          "provider_template",
+          "parameter_schema"
+        ],
+        "title": "SellerTemplateUpload",
+        "description": "A seller's template. The first five fields after ``name`` are its\ncontent: changed content is a new version with a new id."
+      },
+      "SellerTemplateUploadResponse": {
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Template Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TemplateStatusEnum"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id",
+          "name",
+          "version",
+          "status",
+          "created"
+        ],
+        "title": "SellerTemplateUploadResponse"
+      },
       "ServiceDataInput": {
         "properties": {
           "provider_data": {
@@ -14015,7 +14130,7 @@
           "message"
         ],
         "title": "ServiceDeleteResponse",
-        "description": "DELETE /seller/services/{id} — unified response for dryrun and real deletes.\n\nWhen dryrun=true, only the can_delete/reason fields are meaningful.\nWhen dryrun=false and can_delete=true, the service is deleted and\ndeleted=true. When dryrun=false and can_delete=false, a 400 is raised."
+        "description": "DELETE /seller/services/{id} \u2014 unified response for dryrun and real deletes.\n\nWhen dryrun=true, only the can_delete/reason fields are meaningful.\nWhen dryrun=false and can_delete=true, the service is deleted and\ndeleted=true. When dryrun=false and can_delete=false, a 400 is raised."
       },
       "ServiceDetailResponse": {
         "properties": {
@@ -14164,7 +14279,7 @@
           "interfaces"
         ],
         "title": "ServiceDetailResponse",
-        "description": "GET /seller/services/{id} — live service record.\n\nThe provider / offering / listing fields carry the same typed shapes\nthe seller used to upload the service (``ProviderData`` /\n``ServiceOfferingData`` / ``ServiceListingData`` from\n``unitysvc_core.models``), so SDK consumers get autocomplete and\ntyped access to the nested data without re-defining the schema.\n\nThe shape reflects the **live** state of the service, not a snapshot\nof the original upload — in particular ``interfaces`` includes all\ninterfaces available to the caller: listing-native, service-group-derived,\nand enrollment-scoped interfaces owned by the caller (ops enrollment for\nsellers). Per-customer enrollment interfaces are hidden from sellers.\n\nThe embedded ``documents`` carry metadata only; fetch file content\nseparately via ``GET /seller/documents/{id}``."
+        "description": "GET /seller/services/{id} \u2014 live service record.\n\nThe provider / offering / listing fields carry the same typed shapes\nthe seller used to upload the service (``ProviderData`` /\n``ServiceOfferingData`` / ``ServiceListingData`` from\n``unitysvc_core.models``), so SDK consumers get autocomplete and\ntyped access to the nested data without re-defining the schema.\n\nThe shape reflects the **live** state of the service, not a snapshot\nof the original upload \u2014 in particular ``interfaces`` includes all\ninterfaces available to the caller: listing-native, service-group-derived,\nand enrollment-scoped interfaces owned by the caller (ops enrollment for\nsellers). Per-customer enrollment interfaces are hidden from sellers.\n\nThe embedded ``documents`` carry metadata only; fetch file content\nseparately via ``GET /seller/documents/{id}``."
       },
       "ServiceDocumentItem": {
         "properties": {
@@ -14256,7 +14371,7 @@
           "cancelled"
         ],
         "title": "ServiceEnrollmentStatusEnum",
-        "description": "Status of a customer's service enrollment.\n\nWorkflow for services requiring parameters (user_parameters_schema exists):\n\n    [not enrolled] → (enroll) → pending → (task completes) → incomplete → (configure) → active\n                          │                                                                ↓\n                          │                                  paused ← (pause) ←───────────┘\n                          │\n                          └─→ active  (if required secret already exists)\n\nWorkflow for services without parameters:\n\n    [not enrolled] → (enroll) → pending → (task completes) → active\n                                                                ↓\n                                  paused ← (pause) ←──────────┘\n\nStates:\n- pending: Celery task is processing (transient, show spinner)\n- incomplete: Needs user configuration (required parameters not provided)\n- active: Enrolled and fully configured\n- paused: Enrolled but temporarily disabled\n- cancelled: Enrollment cancelled\n\nSecrets do not affect enrollment status — they are resolved at routing time."
+        "description": "Status of a customer's service enrollment.\n\nWorkflow for services requiring parameters (user_parameters_schema exists):\n\n    [not enrolled] \u2192 (enroll) \u2192 pending \u2192 (task completes) \u2192 incomplete \u2192 (configure) \u2192 active\n                          \u2502                                                                \u2193\n                          \u2502                                  paused \u2190 (pause) \u2190\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n                          \u2502\n                          \u2514\u2500\u2192 active  (if required secret already exists)\n\nWorkflow for services without parameters:\n\n    [not enrolled] \u2192 (enroll) \u2192 pending \u2192 (task completes) \u2192 active\n                                                                \u2193\n                                  paused \u2190 (pause) \u2190\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n\nStates:\n- pending: Celery task is processing (transient, show spinner)\n- incomplete: Needs user configuration (required parameters not provided)\n- active: Enrolled and fully configured\n- paused: Enrolled but temporarily disabled\n- cancelled: Enrollment cancelled\n\nSecrets do not affect enrollment status \u2014 they are resolved at routing time."
       },
       "ServiceGroupCreate": {
         "properties": {
@@ -14781,7 +14896,7 @@
             "type": "string",
             "maxLength": 200,
             "title": "Summary",
-            "description": "One-line marketplace summary (max 200 characters) — shown on collapsed catalog rows and cards. Required everywhere, deliberately: the teaser is part of the offering, not an optional garnish. Renames the vestigial ``tagline`` field."
+            "description": "One-line marketplace summary (max 200 characters) \u2014 shown on collapsed catalog rows and cards. Required everywhere, deliberately: the teaser is part of the offering, not an optional garnish. Renames the vestigial ``tagline`` field."
           },
           "description": {
             "type": "string",
@@ -15282,12 +15397,12 @@
               }
             ],
             "title": "Template Instance Id",
-            "description": "Set when the service was published from a seller TemplateInstance (the seller-instances flow). Like ``service_id`` it is consumed on the way *in* to declare the operation — with no ``service_id`` it creates a service from the template (the backend pins the form's service_id); with one it updates an existing template-generated service — and echoed on the way *out* so ``service.json`` records the template association. Absent for plain (non-template) services."
+            "description": "Set when the service was published from a seller TemplateInstance (the seller-instances flow). Like ``service_id`` it is consumed on the way *in* to declare the operation \u2014 with no ``service_id`` it creates a service from the template (the backend pins the form's service_id); with one it updates an existing template-generated service \u2014 and echoed on the way *out* so ``service.json`` records the template association. Absent for plain (non-template) services."
           }
         },
         "type": "object",
         "title": "ServiceStatus",
-        "description": "Backend-assigned service **status / identity sidecar** (the ``service.json``\nfile) — *not* the authored service data.\n\nA service's ``provider_data`` / ``offering_data`` / ``listing_data`` are the\nauthored service data; this is the *other*, backend-owned half — the status\nrecord the backend materializes once a service exists. It is the\n**round-trip** sidecar: the ingest task returns it, the seller stores it in\n``service.json`` beside the spec files, and replays it on the next\nupload/revision so the backend can match the upload to the existing service.\n\nOf these fields, ``service_id`` and ``template_instance_id`` are consumed on\nthe way *in* (they declare which service / which template the publish\ntargets); the rest are populated on the way *out* as informational status /\nprovenance for the seller. ``extra=\"ignore\"`` keeps unknown keys from\nbreaking either direction."
+        "description": "Backend-assigned service **status / identity sidecar** (the ``service.json``\nfile) \u2014 *not* the authored service data.\n\nA service's ``provider_data`` / ``offering_data`` / ``listing_data`` are the\nauthored service data; this is the *other*, backend-owned half \u2014 the status\nrecord the backend materializes once a service exists. It is the\n**round-trip** sidecar: the ingest task returns it, the seller stores it in\n``service.json`` beside the spec files, and replays it on the next\nupload/revision so the backend can match the upload to the existing service.\n\nOf these fields, ``service_id`` and ``template_instance_id`` are consumed on\nthe way *in* (they declare which service / which template the publish\ntargets); the rest are populated on the way *out* as informational status /\nprovenance for the seller. ``extra=\"ignore\"`` keeps unknown keys from\nbreaking either direction."
       },
       "ServiceStatusEnum": {
         "type": "string",
@@ -15405,7 +15520,135 @@
           "provider_template"
         ],
         "title": "ServiceTemplateCreate",
-        "description": "Schema for publishing a ServiceTemplate (admin upload, member template).\n\n``status`` defaults to ``draft``; the renderer bodies and schemas are\nrequired so the stored row is self-contained.\n\n``id`` is honored on CREATE only (the ``template_id.json`` sidecar\nreplayed across environments, so a template keeps ONE id on staging and\nproduction — the same convention service ids follow). The upsert key\nstays ``(name, version)``: on update the id is ignored."
+        "description": "Schema for publishing a ServiceTemplate (admin upload, member template).\n\n``status`` defaults to ``draft``; the renderer bodies and schemas are\nrequired so the stored row is self-contained.\n\n``id`` is honored on CREATE only (the ``template_id.json`` sidecar\nreplayed across environments, so a template keeps ONE id on staging and\nproduction \u2014 the same convention service ids follow). The upsert key\nstays ``(name, version)``: on update the id is ignored."
+      },
+      "ServiceTemplateDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "service_type": {
+            "$ref": "#/components/schemas/ServiceTypeEnum"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TemplateStatusEnum"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "owned": {
+            "type": "boolean",
+            "title": "Owned",
+            "default": false
+          },
+          "parameter_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "ServiceTemplateSummaryParameterSchema"
+          },
+          "parameter_ui_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter Ui Schema"
+          },
+          "offering_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offering Template"
+          },
+          "listing_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Template"
+          },
+          "provider_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Template"
+          },
+          "constants": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "ServiceTemplateDetailConstants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "display_name",
+          "service_type",
+          "status",
+          "parameter_schema"
+        ],
+        "title": "ServiceTemplateDetail",
+        "description": "One template; the last four fields are set for its owner only."
       },
       "ServiceTemplateSummariesPublic": {
         "properties": {
@@ -15510,7 +15753,7 @@
           "parameter_schema"
         ],
         "title": "ServiceTemplateSummary",
-        "description": "Seller-facing read model — the bounded input surface only.\n\nExcludes the Jinja2 bodies and ``constants``, which only the owner reads\n(:class:`ServiceTemplateDetail`)."
+        "description": "Seller-facing read model \u2014 the bounded input surface only.\n\nExcludes the Jinja2 bodies and ``constants``, which only the owner reads\n(:class:`ServiceTemplateDetail`)."
       },
       "ServiceTestResultsResponse": {
         "properties": {
@@ -15588,7 +15831,7 @@
           "not_run"
         ],
         "title": "ServiceTestResultsResponse",
-        "description": "GET /seller/services/{id}/test-results — a service's test results.\n\nA service is tested on its own documents through its own interfaces; a\nplatform member on its PLATFORM SERVICE's documents, through the platform\nservice's ``/p`` address pinned to it (#2622) — then\n``platform_service_id`` / ``platform_service_name`` are set. ``passed`` /\n``error`` are the admission verdict; ``runs`` are the runs that decide it\n(plus a service's upstream probes); ``not_run`` are required runs that\nare missing or stale — the same computation the verdict uses. Output for\na run: ``…/test-results/{run_id}/output``."
+        "description": "GET /seller/services/{id}/test-results \u2014 a service's test results.\n\nA service is tested on its own documents through its own interfaces; a\nplatform member on its PLATFORM SERVICE's documents, through the platform\nservice's ``/p`` address pinned to it (#2622) \u2014 then\n``platform_service_id`` / ``platform_service_name`` are set. ``passed`` /\n``error`` are the admission verdict; ``runs`` are the runs that decide it\n(plus a service's upstream probes); ``not_run`` are required runs that\nare missing or stale \u2014 the same computation the verdict uses. Output for\na run: ``\u2026/test-results/{run_id}/output``."
       },
       "ServiceTypeEnum": {
         "type": "string",
@@ -15612,7 +15855,7 @@
           "buy_and_sell"
         ],
         "title": "ServiceTypeEnum",
-        "description": "Broad service category — defines the access pattern and protocol.\n\nOptional on an offering: a service that fits none leaves it out, and\ndescribes what it does with capabilities and tags.\n\nAI modalities (vision, tools, rerank, etc.) are tracked via the\n`capabilities` list on ServiceOffering, not service_type."
+        "description": "Broad service category \u2014 defines the access pattern and protocol.\n\nOptional on an offering: a service that fits none leaves it out, and\ndescribes what it does with capabilities and tags.\n\nAI modalities (vision, tools, rerank, etc.) are tracked via the\n`capabilities` list on ServiceOffering, not service_type."
       },
       "ServiceUpdate": {
         "properties": {
@@ -15663,7 +15906,7 @@
         },
         "type": "object",
         "title": "ServiceUpdate",
-        "description": "Unified request body for updating a service.\n\nAll fields are optional — include only the fields you want to change.\nMultiple fields can be updated in a single request.\n\n``routing_vars`` and ``price`` accept two forms:\n\n- **Full replacement** — a plain dict replaces the entire value::\n\n    {\"routing_vars\": {\"region\": \"us-east\", \"count\": 42}}\n\n- **Partial update** — a dict with ``set`` and/or ``remove`` keys::\n\n    {\"routing_vars\": {\"set\": {\"count\": 43}, \"remove\": [\"region\"]}}"
+        "description": "Unified request body for updating a service.\n\nAll fields are optional \u2014 include only the fields you want to change.\nMultiple fields can be updated in a single request.\n\n``routing_vars`` and ``price`` accept two forms:\n\n- **Full replacement** \u2014 a plain dict replaces the entire value::\n\n    {\"routing_vars\": {\"region\": \"us-east\", \"count\": 42}}\n\n- **Partial update** \u2014 a dict with ``set`` and/or ``remove`` keys::\n\n    {\"routing_vars\": {\"set\": {\"count\": 43}, \"remove\": [\"region\"]}}"
       },
       "ServiceUpdateResponse": {
         "properties": {
@@ -15764,7 +16007,7 @@
           "message"
         ],
         "title": "ServiceUploadResponse",
-        "description": "POST /seller/services — response for async upload.\n\nThe upload is queued via Celery: ``task_id`` is the Celery task id\n(== Idempotency-Key when one was supplied).  Poll the task backend\nfor the final result."
+        "description": "POST /seller/services \u2014 response for async upload.\n\nThe upload is queued via Celery: ``task_id`` is the Celery task id\n(== Idempotency-Key when one was supplied).  Poll the task backend\nfor the final result."
       },
       "ServiceVisibilityEnum": {
         "type": "string",
@@ -15903,7 +16146,7 @@
           "deprecated"
         ],
         "title": "TemplateStatusEnum",
-        "description": "Lifecycle status of an admin-owned ServiceTemplate.\n\nInvariant: at most one ``active`` version per template ``name`` — the one\nsellers bind new forms to. Publishing a new ``active`` version\nauto-deprecates the prior active one. Deprecated templates can no longer\ngenerate net-new services, but services already built from them can still\nbe revised against their pinned version."
+        "description": "Lifecycle status of an admin-owned ServiceTemplate.\n\nInvariant: at most one ``active`` version per template ``name`` \u2014 the one\nsellers bind new forms to. Publishing a new ``active`` version\nauto-deprecates the prior active one. Deprecated templates can no longer\ngenerate net-new services, but services already built from them can still\nbe revised against their pinned version."
       },
       "TestDetailResponse": {
         "properties": {
@@ -16032,7 +16275,7 @@
         },
         "type": "object",
         "title": "TestDetailResponse",
-        "description": "GET /seller/documents/{id}/test-details — one recorded run's details.\n\nServes the bulky per-execution fields (stdout/stderr/masked env/rendered\nscript) of a run recorded in ``document_test_result``, read from S3\n(``source=\"blob\"``). ``expired=True`` means the run exists but (some of)\nits output has aged out of ``TEST_DETAIL_RETENTION_DAYS`` — re-run the\ntest to reproduce the details; ``status``/``executed_at`` still describe\nthe recorded outcome."
+        "description": "GET /seller/documents/{id}/test-details \u2014 one recorded run's details.\n\nServes the bulky per-execution fields (stdout/stderr/masked env/rendered\nscript) of a run recorded in ``document_test_result``, read from S3\n(``source=\"blob\"``). ``expired=True`` means the run exists but (some of)\nits output has aged out of ``TEST_DETAIL_RETENTION_DAYS`` \u2014 re-run the\ntest to reproduce the details; ``status``/``executed_at`` still describe\nthe recorded outcome."
       },
       "TestRun": {
         "properties": {
@@ -16315,7 +16558,7 @@
           "status"
         ],
         "title": "TestRunOutputResponse",
-        "description": "GET /seller/services/{id}/test-results/{run_id}/output.\n\nThe run's stdout, stderr, rendered script and masked env. ``expired``\nmeans the run is recorded but (some of) its output aged out of\n``TEST_DETAIL_RETENTION_DAYS`` — re-run the tests to reproduce it."
+        "description": "GET /seller/services/{id}/test-results/{run_id}/output.\n\nThe run's stdout, stderr, rendered script and masked env. ``expired``\nmeans the run is recorded but (some of) its output aged out of\n``TEST_DETAIL_RETENTION_DAYS`` \u2014 re-run the tests to reproduce it."
       },
       "ValidationError": {
         "properties": {
@@ -16761,249 +17004,6 @@
         },
         "type": "object",
         "title": "WebhookRollSecret"
-      },
-      "SellerTemplateUpload": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Name"
-          },
-          "offering_template": {
-            "type": "string",
-            "maxLength": 262144,
-            "title": "Offering Template"
-          },
-          "listing_template": {
-            "type": "string",
-            "maxLength": 262144,
-            "title": "Listing Template"
-          },
-          "provider_template": {
-            "type": "string",
-            "maxLength": 262144,
-            "title": "Provider Template"
-          },
-          "parameter_schema": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "SellerTemplateUploadParameterSchema"
-          },
-          "constants": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "SellerTemplateUploadConstants"
-          },
-          "template_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template Id",
-            "description": "The id recorded in the local template_id.json."
-          },
-          "display_name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display Name"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "offering_template",
-          "listing_template",
-          "provider_template",
-          "parameter_schema"
-        ],
-        "title": "SellerTemplateUpload",
-        "description": "A seller's template. The first five fields after ``name`` are its\ncontent: changed content is a new version with a new id."
-      },
-      "SellerTemplateUploadResponse": {
-        "properties": {
-          "template_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Template Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "version": {
-            "type": "string",
-            "title": "Version"
-          },
-          "status": {
-            "$ref": "#/components/schemas/TemplateStatusEnum"
-          },
-          "created": {
-            "type": "boolean",
-            "title": "Created"
-          }
-        },
-        "type": "object",
-        "required": [
-          "template_id",
-          "name",
-          "version",
-          "status",
-          "created"
-        ],
-        "title": "SellerTemplateUploadResponse"
-      },
-      "ServiceTemplateDetail": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "version": {
-            "type": "string",
-            "title": "Version"
-          },
-          "display_name": {
-            "type": "string",
-            "title": "Display Name"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "service_type": {
-            "$ref": "#/components/schemas/ServiceTypeEnum"
-          },
-          "status": {
-            "$ref": "#/components/schemas/TemplateStatusEnum"
-          },
-          "account_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Name"
-          },
-          "owned": {
-            "type": "boolean",
-            "title": "Owned",
-            "default": false
-          },
-          "parameter_schema": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "ServiceTemplateSummaryParameterSchema"
-          },
-          "parameter_ui_schema": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parameter Ui Schema"
-          },
-          "offering_template": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Offering Template"
-          },
-          "listing_template": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Listing Template"
-          },
-          "provider_template": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider Template"
-          },
-          "constants": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "ServiceTemplateDetailConstants"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "version",
-          "display_name",
-          "service_type",
-          "status",
-          "parameter_schema"
-        ],
-        "title": "ServiceTemplateDetail",
-        "description": "One template; the last four fields are set for its owner only."
       }
     }
   },

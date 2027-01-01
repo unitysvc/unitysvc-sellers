@@ -103,13 +103,17 @@ def sync_detailed(
      Upload one service as a ZIP of its spec files.
 
     The ZIP's root holds one each of the provider, offering and listing files,
-    plus the files they refer to; a platform service also has
+    plus the files they refer to; a pooled service also has
     ``member-template/``. The files are kept as sent and can be downloaded
     again from ``GET /seller/services/{service_id}/download``. ``auto_submit``
-    does not apply to a platform service.
+    does not apply to a pooled service.
 
-    Unsafe or invalid files are refused here; the response is otherwise ``202``
-    with the ingest ``task_id``.
+    The request is refused here for an unsafe or oversized ZIP, identity
+    sidecars, or a ``service_id`` or pooled service the seller may not write.
+    Otherwise the response is ``202`` with the ingest ``task_id``. The files'
+    content is checked by that task: invalid files, and files that take too
+    long or too much memory to prepare, fail it with the problems in its
+    ``error``, and nothing is saved.
 
     Args:
         idempotency_key (None | str | Unset): Optional client-supplied key for safe retries. When
@@ -155,13 +159,17 @@ def sync(
      Upload one service as a ZIP of its spec files.
 
     The ZIP's root holds one each of the provider, offering and listing files,
-    plus the files they refer to; a platform service also has
+    plus the files they refer to; a pooled service also has
     ``member-template/``. The files are kept as sent and can be downloaded
     again from ``GET /seller/services/{service_id}/download``. ``auto_submit``
-    does not apply to a platform service.
+    does not apply to a pooled service.
 
-    Unsafe or invalid files are refused here; the response is otherwise ``202``
-    with the ingest ``task_id``.
+    The request is refused here for an unsafe or oversized ZIP, identity
+    sidecars, or a ``service_id`` or pooled service the seller may not write.
+    Otherwise the response is ``202`` with the ingest ``task_id``. The files'
+    content is checked by that task: invalid files, and files that take too
+    long or too much memory to prepare, fail it with the problems in its
+    ``error``, and nothing is saved.
 
     Args:
         idempotency_key (None | str | Unset): Optional client-supplied key for safe retries. When
@@ -202,13 +210,17 @@ async def asyncio_detailed(
      Upload one service as a ZIP of its spec files.
 
     The ZIP's root holds one each of the provider, offering and listing files,
-    plus the files they refer to; a platform service also has
+    plus the files they refer to; a pooled service also has
     ``member-template/``. The files are kept as sent and can be downloaded
     again from ``GET /seller/services/{service_id}/download``. ``auto_submit``
-    does not apply to a platform service.
+    does not apply to a pooled service.
 
-    Unsafe or invalid files are refused here; the response is otherwise ``202``
-    with the ingest ``task_id``.
+    The request is refused here for an unsafe or oversized ZIP, identity
+    sidecars, or a ``service_id`` or pooled service the seller may not write.
+    Otherwise the response is ``202`` with the ingest ``task_id``. The files'
+    content is checked by that task: invalid files, and files that take too
+    long or too much memory to prepare, fail it with the problems in its
+    ``error``, and nothing is saved.
 
     Args:
         idempotency_key (None | str | Unset): Optional client-supplied key for safe retries. When
@@ -252,13 +264,17 @@ async def asyncio(
      Upload one service as a ZIP of its spec files.
 
     The ZIP's root holds one each of the provider, offering and listing files,
-    plus the files they refer to; a platform service also has
+    plus the files they refer to; a pooled service also has
     ``member-template/``. The files are kept as sent and can be downloaded
     again from ``GET /seller/services/{service_id}/download``. ``auto_submit``
-    does not apply to a platform service.
+    does not apply to a pooled service.
 
-    Unsafe or invalid files are refused here; the response is otherwise ``202``
-    with the ingest ``task_id``.
+    The request is refused here for an unsafe or oversized ZIP, identity
+    sidecars, or a ``service_id`` or pooled service the seller may not write.
+    Otherwise the response is ``202`` with the ingest ``task_id``. The files'
+    content is checked by that task: invalid files, and files that take too
+    long or too much memory to prepare, fail it with the problems in its
+    ``error``, and nothing is saved.
 
     Args:
         idempotency_key (None | str | Unset): Optional client-supplied key for safe retries. When
