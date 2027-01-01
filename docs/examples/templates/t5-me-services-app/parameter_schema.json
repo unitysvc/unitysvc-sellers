@@ -1,0 +1,50 @@
+{
+  "properties": {
+    "contact_email": {
+      "default": "{{ seller.contact_email }}",
+      "description": "Provider contact address.",
+      "type": "string"
+    },
+    "description": {
+      "default": "Sends a digest localized with your profile.",
+      "description": "What the service does.",
+      "type": "string"
+    },
+    "health_url": {
+      "default": "https://digest.example.com/health",
+      "description": "An address of your app that answers when it is up.",
+      "type": "string"
+    },
+    "homepage": {
+      "default": "https://example.com",
+      "description": "Your website.",
+      "type": "string"
+    },
+    "justification": {
+      "default": "Reads your address to localize the digest.",
+      "description": "Why you ask, shown to the customer.",
+      "type": "string"
+    },
+    "profile_options": {
+      "default": "profile=address",
+      "description": "Which part of the customer's profile you read.",
+      "type": "string"
+    },
+    "provider_name": {
+      "default": "acme",
+      "description": "First part of the service name; taken from the param file's path.",
+      "type": "string"
+    },
+    "service_name": {
+      "default": "acme/digest",
+      "description": "<provider>/<service>; taken from the param file's path.",
+      "type": "string"
+    },
+    "summary": {
+      "default": "A local news digest",
+      "description": "One line shown in the catalog.",
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

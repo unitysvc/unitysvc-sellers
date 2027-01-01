@@ -1,0 +1,24 @@
+{
+  "name": {{ service_name.split("/", 1)[1] | tojson }},
+  "service_type": "container",
+  "summary": {{ summary | tojson }},
+  "description": {{ description | tojson }},
+  "documents": {
+    "Instance spec": {
+      "category": "instance_spec",
+      "mime_type": "text",
+      "meta": {"format": "compose"},
+      {% if compose_url %}"external_url": {{ compose_url | tojson }}{% else %}"file_path": "compose.yaml"{% endif %}
+    }
+  },
+  "upstream_access_config": {
+    "default": {
+      "access_method": "container",
+      "resources": {{ resources | tojson }},
+      "entries": [{"name": {{ web_service | tojson }}, "service": {{ web_service | tojson }}, "port": {{ web_port | tojson }}, "auth": "app"}]
+    }
+  },
+{% if margin_factor %}  "payout_price": {"type": "revenue_share", "percentage": {{ payout_percentage | tojson }}},
+{% endif %}  "status": "ready",
+  "time_created": "{{ time_created }}"
+}

@@ -1,0 +1,9 @@
+{
+  "name": {{ service_name.split("/", 1)[1] | tojson }},
+  "service_type": "content",
+  "summary": {{ summary | tojson }},
+  "description": {{ description | tojson }},
+  "details": {"links": {"homepage": {{ homepage | tojson }}}},
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}

@@ -1,0 +1,57 @@
+{
+  "properties": {
+    "contact_email": {
+      "default": "{{ seller.contact_email }}",
+      "description": "Provider contact address.",
+      "type": "string"
+    },
+    "description": {
+      "default": "Each customer reaches their own folder.",
+      "description": "What the service does.",
+      "type": "string"
+    },
+    "folder_label": {
+      "default": "Folder name",
+      "description": "Label of the setting customers fill in when they enroll.",
+      "type": "string"
+    },
+    "homepage": {
+      "default": "https://example.com",
+      "description": "Your website.",
+      "type": "string"
+    },
+    "provider_name": {
+      "default": "acme",
+      "description": "First part of the service name; taken from the param file's path.",
+      "type": "string"
+    },
+    "service_name": {
+      "default": "acme/file-drop",
+      "description": "<provider>/<service>; taken from the param file's path.",
+      "type": "string"
+    },
+    "summary": {
+      "default": "A private folder per customer",
+      "description": "One line shown in the catalog.",
+      "type": "string"
+    },
+    "test_folder": {
+      "default": "ops",
+      "description": "Folder the platform tests with.",
+      "pattern": "^[a-z0-9-]+$",
+      "type": "string"
+    },
+    "upstream_api_key_secret": {
+      "default": "ACME_API_KEY",
+      "description": "Name of your secret holding the server's key; empty if it needs none.",
+      "format": "secret",
+      "type": "string"
+    },
+    "upstream_base_url": {
+      "default": "https://files.example.com",
+      "description": "Your server; each customer's folder is appended to it.",
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

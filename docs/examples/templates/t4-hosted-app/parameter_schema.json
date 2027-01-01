@@ -1,0 +1,67 @@
+{
+  "properties": {
+    "compose_url": {
+      "default": "",
+      "description": "https URL of your Compose file; empty uses the template's compose.yaml.",
+      "type": "string"
+    },
+    "contact_email": {
+      "default": "{{ seller.contact_email }}",
+      "description": "Provider contact address.",
+      "type": "string"
+    },
+    "description": {
+      "default": "Each enrollment runs its own copy.",
+      "description": "What the service does.",
+      "type": "string"
+    },
+    "homepage": {
+      "default": "https://example.com",
+      "description": "Your website.",
+      "type": "string"
+    },
+    "margin_factor": {
+      "default": "",
+      "description": "Price as a multiple of the platform's cost, e.g. 1.2; empty lists at cost (you earn nothing).",
+      "type": "string"
+    },
+    "payout_percentage": {
+      "default": "80",
+      "description": "Your share of what the customer is charged, in percent.",
+      "type": "string"
+    },
+    "provider_name": {
+      "default": "acme",
+      "description": "First part of the service name; taken from the param file's path.",
+      "type": "string"
+    },
+    "resources": {
+      "default": "nano",
+      "description": "Instance size.",
+      "type": "string"
+    },
+    "service_name": {
+      "default": "acme/web-app",
+      "description": "<provider>/<service>; taken from the param file's path.",
+      "type": "string"
+    },
+    "summary": {
+      "default": "A web app on its own instance",
+      "description": "One line shown in the catalog.",
+      "type": "string"
+    },
+    "web_port": {
+      "default": 80,
+      "description": "Its port.",
+      "maximum": 65535,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "web_service": {
+      "default": "web",
+      "description": "The Compose service customers open.",
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

@@ -2058,7 +2058,7 @@ $ usvc seller secrets delete [OPTIONS] {name}
 
 ## `usvc seller templates`
 
-Browse the system service-template catalog (list, show).
+Browse the system service-template catalog (list, show) and upload your own templates.
 
 **Usage**:
 
@@ -2074,6 +2074,7 @@ $ usvc seller templates [OPTIONS] COMMAND [ARGS]...
 
 * `list`: List the active system templates you can...
 * `show`: Show a template&#x27;s metadata and its...
+* `upload`: Publish local templates without creating...
 
 ### `usvc seller templates list`
 
@@ -2109,6 +2110,33 @@ $ usvc seller templates show [OPTIONS] {name_or_id}
 **Options**:
 
 * `-f, --format <str>`: Output format: table | json.  [default: table]
+* `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
+* `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
+* `--help`: Show this message and exit.
+
+### `usvc seller templates upload`
+
+Publish local templates without creating any service.
+
+Each DIR holds provider.json, offering.json.j2, listing.json.j2 and
+parameter_schema.json. The template is named after its folder (a folder
+called &quot;templates&quot;: the name in its template_id.json, else &quot;default&quot;), the
+local files it names are stored, and its id is written to
+DIR/template_id.json. Every DIR is checked first; if one is refused,
+nothing is uploaded.
+
+**Usage**:
+
+```console
+$ usvc seller templates upload [OPTIONS] {DIR...}...
+```
+
+**Arguments**:
+
+* `DIR... <list[Path]>`: Template folders to publish.  [required]
+
+**Options**:
+
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
 * `--help`: Show this message and exit.

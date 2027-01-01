@@ -1,0 +1,55 @@
+{
+  "properties": {
+    "contact_email": {
+      "default": "{{ seller.contact_email }}",
+      "description": "Provider contact address.",
+      "type": "string"
+    },
+    "context_length": {
+      "default": null,
+      "description": "Context window in tokens; null if unknown.",
+      "minimum": 1,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "customer_api_key_secret": {
+      "default": "ACME_API_KEY",
+      "description": "Name of the secret each customer stores their key in.",
+      "pattern": "^[A-Z_][A-Z0-9_]*$",
+      "type": "string"
+    },
+    "description": {
+      "default": "Calls go to the upstream with the customer's key.",
+      "description": "What the service does.",
+      "type": "string"
+    },
+    "homepage": {
+      "default": "https://example.com",
+      "description": "Your website.",
+      "type": "string"
+    },
+    "provider_name": {
+      "default": "acme",
+      "description": "First part of the service name; taken from the param file's path.",
+      "type": "string"
+    },
+    "service_name": {
+      "default": "acme/chat-api-byok",
+      "description": "<provider>/<service>; taken from the param file's path.",
+      "type": "string"
+    },
+    "summary": {
+      "default": "Chat API on your key",
+      "description": "One line shown in the catalog.",
+      "type": "string"
+    },
+    "upstream_base_url": {
+      "default": "https://api.example.com/v1",
+      "description": "The provider API's base URL.",
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

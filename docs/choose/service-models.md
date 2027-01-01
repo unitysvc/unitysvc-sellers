@@ -4,7 +4,8 @@ Start with how the customer uses your service. T1 to T7 are typical ways of usin
 features, not types a spec declares, so a service can combine them differently. How each one works,
 including billing and payouts, is described on unitysvc.com; the [element map](element-map.md) lists
 what each needs in its spec files. To add capacity to a pooled service instead, see
-[Join a pooled service](../recipes/platform-member.md).
+[Join a pooled service](../recipes/platform-member.md). To start from a template instead of a
+folder, see [service model templates](../tasks/many-services.md#service-model-templates).
 
 ## T1: Ads only
 

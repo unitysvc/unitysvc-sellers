@@ -1,0 +1,22 @@
+{
+  "name": {{ service_name.split("/", 1)[1] | tojson }},
+  "service_type": "content",
+  "summary": {{ summary | tojson }},
+  "description": {{ description | tojson }},
+  "upstream_access_config": {
+    "default": {
+      "base_url": {{ (upstream_base_url ~ "/{{ params.folder }}") | tojson }}{% if upstream_api_key_secret %},
+      "api_key": "${ secrets.{{ upstream_api_key_secret }} }"{% endif %},
+      "params": {
+        "schema": {
+          "type": "object",
+          "required": ["folder"],
+          "properties": {"folder": {"type": "string", "pattern": "^[a-z0-9-]+$", "title": {{ folder_label | tojson }}}}
+        },
+        "testing_defaults": {"folder": {{ test_folder | tojson }}}
+      }
+    }
+  },
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}

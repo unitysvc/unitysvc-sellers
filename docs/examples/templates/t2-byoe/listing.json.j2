@@ -1,0 +1,9 @@
+{
+  "name": {{ service_name | tojson }},
+  "user_access_interfaces": {
+    "default": {"access_method": "http", "base_url": "${API_GATEWAY_BASE_URL}/{{ service_name }}"}
+  },
+  "documents": {"Connectivity test": {"$doc_preset": "api_connectivity"}},
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}

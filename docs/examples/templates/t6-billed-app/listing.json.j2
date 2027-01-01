@@ -1,0 +1,10 @@
+{
+  "name": {{ service_name | tojson }},
+  "list_price": {"type": "step", "price": {{ price | tojson }}, "description": {{ ("per " ~ unit) | tojson }}},
+  "service_options": {"enrollment": {"limit_per_customer": 1}},
+  "documents": {
+    "Connectivity test": {"category": "connectivity_test", "mime_type": "python", "file_path": "connectivity.py.j2"}
+  },
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}
