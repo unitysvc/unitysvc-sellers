@@ -280,9 +280,8 @@ def validate(
     Local templates (``templates/``) are also rendered as the platform renders
     them: the template language, a ``parameter_schema.json`` with a default for
     every parameter, a render with defaults only and one per param file, and one
-    ``service_type`` per template. A template that attaches files is uploaded as
-    direct JSON instead, so only its expanded specs and their files are checked,
-    with a warning.
+    ``service_type`` per template. Local files the template or the param files name
+    must exist; placeholder URLs stand for them, as upload sends URLs.
     """
     start = (specs_dir or Path.cwd()).resolve()
     if not start.exists():

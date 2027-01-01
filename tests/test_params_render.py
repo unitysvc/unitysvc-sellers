@@ -365,9 +365,7 @@ def test_validate_renders_a_template_as_the_platform_does(
     """``seller.*`` and schema defaults resolve, and the service is still validated."""
     root = _make_repo(tmp_path, params={"resp200": {"status": 200}})
     tdir = _make_platform_ready(root)
-    (tdir / "offering.json.j2").write_text(
-        OFFERING_J2.replace("{{ label }}", "{{ seller.name }} {{ label }}")
-    )
+    (tdir / "offering.json.j2").write_text(OFFERING_J2.replace("{{ label }}", "{{ seller.name }} {{ label }}"))
     if not with_unused_file:
         (tdir / "connectivity.sh.j2").unlink()
     result = _run_validate(root, monkeypatch)
@@ -394,20 +392,18 @@ def test_validate_rejects_what_the_platform_would(tmp_path: Path, monkeypatch: p
     assert "specs/unitysvc/resp200.json" in result.output
 
 
-def test_validate_accepts_attached_files_as_direct_json(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """``specs upload`` sends such a service as direct JSON, so no platform template rule applies."""
+def test_validate_accepts_attached_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``specs upload`` sends such a file by URL, so the template is checked that way."""
     root = _make_repo(tmp_path, params={"resp200": {"status": 200, "label": "OK"}})
+    _make_platform_ready(root)
     (root / "templates" / "resp" / "listing.json.j2").write_text(LISTING_J2)
     result = _run_validate(root, monkeypatch)
     assert result.exit_code == 0, result.output
-    assert "templates/resp: attaches local files" in result.output
-    assert "uploaded as direct JSON" in result.output
 
 
 def test_validate_rejects_a_missing_attached_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = _make_repo(tmp_path, params={"resp200": {"status": 200, "label": "OK"}})
+    _make_platform_ready(root)
     (root / "templates" / "resp" / "listing.json.j2").write_text(
         LISTING_J2.replace("connectivity.sh.j2", "absent.sh.j2")
     )
