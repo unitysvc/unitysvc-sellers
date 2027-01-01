@@ -287,7 +287,7 @@ class TestUploadDirectoryPolling:
     def test_upload_success_reports_real_completion(self, tmp_path: Path) -> None:
         catalog = _write_catalog(tmp_path)
 
-        respx.post(f"{BASE_URL}/services").mock(
+        respx.post(f"{BASE_URL}/services/upload").mock(
             return_value=httpx.Response(
                 202,
                 json={
@@ -339,7 +339,7 @@ class TestUploadDirectoryPolling:
     def test_upload_task_failure_marks_service_failed(self, tmp_path: Path) -> None:
         catalog = _write_catalog(tmp_path)
 
-        respx.post(f"{BASE_URL}/services").mock(
+        respx.post(f"{BASE_URL}/services/upload").mock(
             return_value=httpx.Response(
                 202,
                 json={
@@ -394,7 +394,7 @@ class TestUploadDirectoryPolling:
     def test_upload_polling_api_error_fails_all(self, tmp_path: Path) -> None:
         catalog = _write_catalog(tmp_path)
 
-        respx.post(f"{BASE_URL}/services").mock(
+        respx.post(f"{BASE_URL}/services/upload").mock(
             return_value=httpx.Response(
                 202,
                 json={
@@ -426,7 +426,7 @@ class TestUploadDirectoryPolling:
         Found'."""
         catalog = _write_catalog(tmp_path)
 
-        respx.post(f"{BASE_URL}/services").mock(
+        respx.post(f"{BASE_URL}/services/upload").mock(
             return_value=httpx.Response(
                 202,
                 json={

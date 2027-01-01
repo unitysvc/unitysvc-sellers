@@ -50,13 +50,10 @@ def upload(
             "uploads that ZIP. Omit to upload every service in the current directory."
         ),
     ),
-    zip_specs: bool = typer.Option(
+    no_source: bool = typer.Option(
         False,
-        "--zip",
-        help=(
-            "Send hand-written service folders as spec ZIPs, so the platform keeps the files and "
-            "'specs download' returns them. Services written as param files are not affected."
-        ),
+        "--no-source",
+        help="Upload service folders without their files. These services cannot be revised online.",
     ),
     sidecar: Path | None = typer.Option(
         None,
@@ -148,6 +145,9 @@ def upload(
 ) -> None:
     """Upload service specs to UnitySVC.
 
+    Each service folder is sent as a spec ZIP, so the platform keeps its files and
+    'specs download' returns them. A param file is sent as its template and parameters.
+
     Use ``usvc seller promotions upload`` and ``usvc seller groups upload``
     for promotions and service groups.
     """
@@ -210,7 +210,7 @@ def upload(
         from .since import SinceError, fingerprints_since
 
         try:
-            baseline, commit = fingerprints_since(since, invocation_cwd(), zip_specs=zip_specs)
+            baseline, commit = fingerprints_since(since, invocation_cwd(), no_source=no_source)
         except SinceError as exc:
             console.print(f"[red]✗[/red] {escape(str(exc))}", style="bold red")
             raise typer.Exit(code=1) from exc
@@ -259,7 +259,7 @@ def upload(
                 wait_for_test=wait_seconds,
                 baseline=baseline,
                 baseline_label=baseline_label,
-                zip_specs=zip_specs,
+                no_source=no_source,
                 bundle=bundle,
                 sidecar=sidecar,
             )

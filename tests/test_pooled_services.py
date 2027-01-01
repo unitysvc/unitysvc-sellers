@@ -165,7 +165,7 @@ def test_the_service_id_sidecar_targets_the_existing_pooled_service(tmp_path: Pa
 
 
 @respx.mock
-def test_upload_publishes_through_its_own_endpoint_and_writes_both_ids_back(tmp_path: Path) -> None:
+def test_no_source_publishes_through_its_own_endpoint_and_writes_both_ids_back(tmp_path: Path) -> None:
     folder = _pooled_service(tmp_path)
     ordinary = respx.post(f"{BASE_URL}/services").mock(return_value=httpx.Response(500))
     publish = respx.post(f"{BASE_URL}/platform-services").mock(
@@ -193,7 +193,7 @@ def test_upload_publishes_through_its_own_endpoint_and_writes_both_ids_back(tmp_
     )
 
     with Client(api_key="svcpass_test", base_url=BASE_URL) as client:
-        result = upload_directory(client, tmp_path, task_poll_interval=0.001, task_wait_timeout=5.0)
+        result = upload_directory(client, tmp_path, task_poll_interval=0.001, task_wait_timeout=5.0, no_source=True)
 
     assert result.services.total == 1
     assert result.services.success == 1, result.services.errors
@@ -220,11 +220,33 @@ def test_upload_by_name_selects_a_pooled_service(tmp_path: Path) -> None:
 
     with Client(api_key="svcpass_test", base_url=BASE_URL) as client:
         result = upload_directory(
-            client, tmp_path, name="labs/llm-fast", task_poll_interval=0.001, task_wait_timeout=5.0
+            client, tmp_path, name="labs/llm-fast", task_poll_interval=0.001, task_wait_timeout=5.0, no_source=True
         )
 
     assert result.services.total == 1
     assert publish.called
+
+
+@respx.mock
+def test_upload_sends_a_pooled_service_as_a_zip(tmp_path: Path) -> None:
+    folder = _pooled_service(tmp_path)
+    upload = respx.post(f"{BASE_URL}/services/upload").mock(
+        return_value=httpx.Response(202, json={"task_id": "task-ps", "status": "queued", "message": "queued"})
+    )
+    record = {"service_id": SERVICE_ID, "member_template_id": TEMPLATE_ID}
+    respx.get(url__startswith=f"{BASE_URL}/tasks/").mock(
+        return_value=httpx.Response(
+            200, json={"task-ps": {"task_id": "task-ps", "status": "completed", "result": record}}
+        )
+    )
+
+    with Client(api_key="svcpass_test", base_url=BASE_URL) as client:
+        result = upload_directory(client, tmp_path, task_poll_interval=0.001, task_wait_timeout=5.0)
+
+    assert result.services.success == 1, result.services.errors
+    assert b"member-template/template.json" in upload.calls.last.request.content
+    assert json.loads((folder / "llm-fast.service.json").read_text()) == {"service_id": SERVICE_ID}
+    assert json.loads((folder / "member-template" / "template_id.json").read_text())["id"] == TEMPLATE_ID
 
 
 # --- member-services ------------------------------------------------------------

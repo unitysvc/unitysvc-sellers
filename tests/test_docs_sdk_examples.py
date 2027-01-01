@@ -206,7 +206,7 @@ def catalog(tmp_path, monkeypatch):
 
 
 def test_upload_catalog(api, catalog, capsys):
-    api.post("/services").mock(
+    api.post("/services/upload").mock(
         return_value=reply(m.ServiceUploadResponse(status="queued", message="", task_id="task-1"), 202)
     )
     task_done(api)

@@ -274,7 +274,7 @@ class Client:
         wait_for_test: float | None = None,
         baseline: Mapping[str, tuple[str, str]] | None = None,
         baseline_label: str = "the baseline",
-        zip_specs: bool = False,
+        no_source: bool = False,
         bundle: str | Path | None = None,
         sidecar: str | Path | None = None,
     ) -> UploadResult:
@@ -284,8 +284,9 @@ class Client:
         authored files have not changed since its ingest last completed is not sent again; see
         :mod:`unitysvc_sellers.state`. With ``auto_submit`` and ``wait_for_test`` (seconds), it also waits
         for the platform's activation tests on each submitted service and returns their verdicts in
-        ``UploadResult.tests``. ``<name>.spec.zip`` files are sent as ZIPs; ``zip_specs`` sends hand-written
-        folders that way too, and ``bundle`` sends one ZIP, with ``sidecar`` as its identity file.
+        ``UploadResult.tests``. Service folders and ``<name>.spec.zip`` files are sent as spec ZIPs;
+        ``no_source`` sends folders as direct JSON, storing no files, and ``bundle`` sends one
+        ZIP, with ``sidecar`` as its identity file.
         """
         from pathlib import Path as _Path
 
@@ -303,7 +304,7 @@ class Client:
             wait_for_test=wait_for_test,
             baseline=baseline,
             baseline_label=baseline_label,
-            zip_specs=zip_specs,
+            no_source=no_source,
             bundle=_Path(str(bundle)) if bundle is not None else None,
             sidecar=_Path(str(sidecar)) if sidecar is not None else None,
         )

@@ -26,7 +26,7 @@ from unitysvc_sellers.spec_package import (
     read_spec_zip,
     write_spec_zip,
 )
-from unitysvc_sellers.upload import upload_directory
+from unitysvc_sellers.upload import UploadResult, upload_directory
 from unitysvc_sellers.utils import find_files_by_pattern
 
 PRODUCTION = "https://seller.unitysvc.com/v1"
@@ -282,14 +282,14 @@ class TestDiscovery:
 
 
 class TestUpload:
-    def test_folders_go_as_json_unless_zip(self, repo: Path) -> None:
+    def test_folders_go_as_zip_unless_no_source(self, repo: Path) -> None:
         folder = _write_service(repo)
         platform = _Platform()
 
-        _upload(platform, repo)
-        assert len(platform.direct) == 1 and platform.zips == []
+        result = _upload(platform, repo, no_source=True)
+        assert len(platform.direct) == 1 and platform.zips == [] and result.notes == []
 
-        _upload(platform, repo, zip_specs=True)
+        _upload(platform, repo)
         (name, files, status) = platform.zips[0]
         assert name == "acme/chat" and files == pack_service(folder)
         assert status == {"service_id": "id-acme/chat", "status": "created"}
@@ -324,14 +324,14 @@ class TestUpload:
         _upload(_Platform(), repo, bundle=archive)
         assert json.loads(production.read_text())["service_id"] == "id-acme/chat"
 
-    @pytest.mark.parametrize("zip_specs", [False, True])
-    def test_staging_never_writes_over_a_committed_id(self, repo: Path, zip_specs: bool) -> None:
+    @pytest.mark.parametrize("no_source", [False, True])
+    def test_staging_never_writes_over_a_committed_id(self, repo: Path, no_source: bool) -> None:
         folder = _write_service(repo)
         sidecar = folder / "service.json"
         sidecar.write_text('{"service_id": "prod-id"}')
         platform = _Platform(STAGING)
 
-        result = _upload(platform, repo, zip_specs=zip_specs)
+        result = _upload(platform, repo, no_source=no_source)
 
         assert result.services.success == 1
         assert sidecar.read_text() == '{"service_id": "prod-id"}'
@@ -341,7 +341,7 @@ class TestUpload:
         platform = _Platform()
         platform.extra_result = {"post_commit_errors": ["routing cache unavailable"]}
 
-        result = _upload(platform, repo, zip_specs=True)
+        result = _upload(platform, repo)
 
         assert result.services.success == 1 and result.services.failed == 0
         assert "routing cache unavailable" in result.notes[0]
@@ -354,7 +354,7 @@ class TestUpload:
         problem = "Invalid spec files: listing: name: Field required"
         platform.wait = lambda *ids, **kwargs: {i: {"status": "failed", "error": problem} for i in ids}
 
-        result = upload_directory(platform, repo, zip_specs=True)  # type: ignore[arg-type]
+        result = upload_directory(platform, repo)  # type: ignore[arg-type]
 
         assert (result.services.success, result.services.failed) == (0, 1)
         assert result.services.errors[0]["error"] == problem
@@ -372,16 +372,80 @@ class TestUpload:
         assert "service.json" in result.services.errors[0]["error"]
 
 
+class TestNoSource:
+    def test_a_zip_is_refused_before_anything_is_sent(self, repo: Path) -> None:
+        _write_service(repo, "acme/other")
+        archive = repo / "specs" / "acme" / "chat.spec.zip"
+        archive.write_bytes(write_spec_zip(pack_service(_write_service(repo))))
+        shutil.rmtree(repo / "specs" / "acme" / "chat")
+        platform = _Platform()
+
+        for kwargs in ({}, {"bundle": archive}):
+            with pytest.raises(ValueError, match="--no-source cannot send a spec ZIP"):
+                upload_directory(platform, repo, no_source=True, **kwargs)  # type: ignore[arg-type]
+
+        assert platform.zips == [] and platform.direct == []
+
+    def test_param_files_are_sent_as_before_and_said_so(self, repo: Path) -> None:
+        params = repo / "specs" / "acme" / "gen.json"
+        params.parent.mkdir(parents=True)
+        params.write_text('{"template": "llm", "parameters": {}}')
+
+        result = upload_directory(_Platform(), repo, no_source=True)  # type: ignore[arg-type]
+
+        assert "template and parameters" in result.notes[0] and "acme/gen" in result.notes[0]
+
+    @pytest.mark.parametrize("flags", [[], ["--no-source"]])
+    def test_the_flag_reaches_the_upload_and_since(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch, flags: list[str]
+    ) -> None:
+        seen: dict[str, Any] = {}
+
+        def upload(self: Client, data_dir: Path, **kwargs: Any) -> Any:
+            seen["upload"] = kwargs["no_source"]
+            return UploadResult()
+
+        def since(ref: str, directory: Path, *, no_source: bool) -> tuple[dict[str, Any], str]:
+            seen["since"] = no_source
+            return {}, "0" * 40
+
+        monkeypatch.setattr(Client, "upload", upload)
+        monkeypatch.setattr("unitysvc_sellers.since.fingerprints_since", since)
+        monkeypatch.chdir(repo)
+
+        result = CliRunner().invoke(app, ["specs", "upload", "--since", "main", "--api-key", "k", *flags])
+
+        assert result.exit_code == 0, result.output
+        assert seen == {"upload": bool(flags), "since": bool(flags)}
+
+    def test_zip_option_is_gone(self) -> None:
+        result = CliRunner().invoke(app, ["specs", "upload", "--zip", "--api-key", "k"])
+        assert result.exit_code == 2
+
+    @pytest.mark.parametrize("over", ["MAX_FILE_BYTES", "MAX_ENTRIES"])
+    def test_a_folder_over_the_zip_limits_fails_and_is_not_sent_as_json(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch, over: str
+    ) -> None:
+        _write_service(repo)
+        monkeypatch.setattr(f"unitysvc_sellers.spec_package.{over}", 3)
+        platform = _Platform()
+
+        result = upload_directory(platform, repo)  # type: ignore[arg-type]
+
+        assert result.services.failed == 1 and "3" in result.services.errors[0]["error"]
+        assert platform.zips == [] and platform.direct == []
+
+
 class TestFingerprint:
-    @pytest.mark.parametrize("zip_specs", [False, True])
-    def test_authored_bytes_decide(self, repo: Path, tmp_path: Path, zip_specs: bool) -> None:
+    @pytest.mark.parametrize("no_source", [False, True])
+    def test_authored_bytes_decide(self, repo: Path, tmp_path: Path, no_source: bool) -> None:
         folder = _write_service(repo)
         state = tmp_path / "state.json"
         platform = _Platform()
 
         def sent() -> int:
             before = len(platform.zips) + len(platform.direct)
-            _upload(platform, repo, state_path=state, zip_specs=zip_specs)
+            _upload(platform, repo, state_path=state, no_source=no_source)
             return len(platform.zips) + len(platform.direct) - before
 
         assert sent() == 1
@@ -396,12 +460,38 @@ class TestFingerprint:
         (repo / "docs" / "img" / "logo.png").write_bytes(PNG + b"!")
         assert sent() == 1, "a file a shared document links counts"
 
-    def test_switching_to_zip_counts(self, repo: Path, tmp_path: Path) -> None:
+    def test_switching_no_source_on_or_off_sends_again(self, repo: Path, tmp_path: Path) -> None:
         _write_service(repo)
         platform, state = _Platform(), tmp_path / "state.json"
+
+        _upload(platform, repo, state_path=state, no_source=True)  # as the previous version recorded it
         _upload(platform, repo, state_path=state)
-        _upload(platform, repo, state_path=state, zip_specs=True)
+        assert (len(platform.direct), len(platform.zips)) == (1, 1)
+        _upload(platform, repo, state_path=state)
         assert len(platform.zips) == 1
+
+        result = _upload(platform, repo, state_path=state, no_source=True)
+        assert len(platform.direct) == 2
+        assert "keeps those files" in result.notes[0] and "acme/chat" in result.notes[0]
+
+    @pytest.mark.parametrize("ingest", ["not sent", "skipped"])
+    def test_nothing_is_said_to_be_stored_unless_the_zip_was_ingested(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ingest: str
+    ) -> None:
+        _write_service(repo)
+        platform, state = _Platform(), tmp_path / "state.json"
+        with monkeypatch.context() as patch:
+            if ingest == "not sent":
+                patch.setattr("unitysvc_sellers.spec_package.MAX_ENTRIES", 3)
+            else:
+                platform.extra_result = {"status": "skipped"}
+            upload_directory(platform, repo, state_path=state)  # type: ignore[arg-type]
+        platform.extra_result = {}
+
+        result = _upload(platform, repo, state_path=state, no_source=True)
+
+        assert len(platform.direct) == 1
+        assert result.notes == []
 
     def test_recompressing_a_zip_does_not_count(self, repo: Path, tmp_path: Path) -> None:
         files = pack_service(_write_service(repo))
@@ -570,7 +660,7 @@ class TestCli:
 
 
 class TestLocalTemplates:
-    """A folder rendered from a local template is not hand-written: it is sent as before, even with --zip."""
+    """A folder rendered from a local template is not hand-written: it is never packed into a ZIP."""
 
     def _repo(self, repo: Path) -> Path:
         folder = _write_service(repo, shared=False)
@@ -586,7 +676,9 @@ class TestLocalTemplates:
         params.write_text('{"parameters": {}}')
         return params
 
-    def test_zip_flag_and_fingerprint(self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_a_rendered_folder_and_its_fingerprint(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from unitysvc_sellers.params_render import materialized_param_specs
 
         params = self._repo(repo)
@@ -595,7 +687,7 @@ class TestLocalTemplates:
 
         def run() -> None:
             with materialized_param_specs(repo):
-                _upload(platform, Path.cwd(), state_path=state, zip_specs=True)
+                _upload(platform, Path.cwd(), state_path=state)
 
         run()
         run()
@@ -619,8 +711,8 @@ class TestLocalTemplates:
         run()
         assert len(platform.direct) == 3, "a template file counts"
 
-    @pytest.mark.parametrize("zip_specs", [False, True])
-    def test_a_pooled_service_keeps_its_ids(self, repo: Path, monkeypatch: pytest.MonkeyPatch, zip_specs: bool) -> None:
+    @pytest.mark.parametrize("no_source", [False, True])
+    def test_a_pooled_service_keeps_its_ids(self, repo: Path, monkeypatch: pytest.MonkeyPatch, no_source: bool) -> None:
         from unitysvc_sellers.params_render import materialized_param_specs
 
         self._repo(repo)
@@ -632,7 +724,7 @@ class TestLocalTemplates:
         platform.extra_result = {"member_template_id": "template-1"}
 
         with materialized_param_specs(repo):
-            result = _upload(platform, Path.cwd(), name="labs/llm-fast", zip_specs=zip_specs)
+            result = _upload(platform, Path.cwd(), name="labs/llm-fast", no_source=no_source)
 
         assert result.services.success == 1, result.services.errors
         assert json.loads(sidecar.read_text()) == {"service_id": "id-labs/llm-fast"}

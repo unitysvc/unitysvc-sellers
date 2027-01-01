@@ -67,7 +67,9 @@ def test_resource_only_app_validates_and_uploads(commons, service_type):
         )
     )
     with Client(api_key="svcpass_test", base_url=BASE) as client:
-        outcome = upload_directory(client, commons.parents[2], task_poll_interval=0.001, task_wait_timeout=5)
+        outcome = upload_directory(
+            client, commons.parents[2], task_poll_interval=0.001, task_wait_timeout=5, no_source=True
+        )
     assert outcome.services.failed == 0, outcome.services.errors
     assert outcome.services.success == 1
     sent = json.loads(uploaded.calls[0].request.content)["data"]

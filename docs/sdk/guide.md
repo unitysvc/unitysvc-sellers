@@ -145,7 +145,7 @@ The keyword arguments of `client.upload`:
 | `wait_for_test` | `None` | seconds to wait for test verdicts, in `result.tests`; needs `auto_submit` |
 | `baseline` | `None` | fingerprints of another copy of the catalog; unchanged services are skipped; not with `state` |
 | `baseline_label` | `"the baseline"` | what `baseline` is, for skip messages |
-| `zip_specs` | `False` | send hand-written folders as [spec ZIPs](../tasks/publish.md#keep-the-files-on-the-platform-spec-zips) |
+| `no_source` | `False` | send folders without their files, not as [spec ZIPs](../tasks/publish.md#send-without-files-no-source) |
 | `bundle` | `None` | send only this `.spec.zip` |
 | `sidecar` | `None` | with `bundle`, the identity file to use in place of the one beside the ZIP |
 

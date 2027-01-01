@@ -316,6 +316,7 @@ class TestResolveFileReferencesIntegration:
                 tmp_path,
                 task_poll_interval=0.001,
                 task_wait_timeout=5.0,
+                no_source=True,
             )
 
         assert result.services.success == 1
@@ -408,7 +409,7 @@ class TestUploadByName:
 
         with Client(api_key="svcpass_test", base_url=BASE_URL) as client:
             result = upload_directory(
-                client, tmp_path, name="acme/svc1", task_poll_interval=0.001, task_wait_timeout=5.0
+                client, tmp_path, name="acme/svc1", task_poll_interval=0.001, task_wait_timeout=5.0, no_source=True
             )
 
         assert result.services.total == 1
@@ -447,7 +448,7 @@ class TestUploadByName:
 
         with Client(api_key="svcpass_test", base_url=BASE_URL) as client:
             result = upload_directory(
-                client, tmp_path, name="acme/svc*", task_poll_interval=0.001, task_wait_timeout=5.0
+                client, tmp_path, name="acme/svc*", task_poll_interval=0.001, task_wait_timeout=5.0, no_source=True
             )
 
         # acme/svc1 + acme/svc2 match 'acme/svc*'; acme/other does not.
@@ -474,7 +475,7 @@ class TestUploadAutoSubmit:
         route = self._mock_routes()
 
         with Client(api_key="svcpass_test", base_url=BASE_URL) as client:
-            upload_directory(client, tmp_path, task_poll_interval=0.001, task_wait_timeout=5.0)
+            upload_directory(client, tmp_path, task_poll_interval=0.001, task_wait_timeout=5.0, no_source=True)
 
         assert route.calls.last.request.url.params["auto_submit"] == "false"
 
@@ -484,7 +485,9 @@ class TestUploadAutoSubmit:
         route = self._mock_routes()
 
         with Client(api_key="svcpass_test", base_url=BASE_URL) as client:
-            upload_directory(client, tmp_path, auto_submit=True, task_poll_interval=0.001, task_wait_timeout=5.0)
+            upload_directory(
+                client, tmp_path, auto_submit=True, task_poll_interval=0.001, task_wait_timeout=5.0, no_source=True
+            )
 
         assert route.calls.last.request.url.params["auto_submit"] == "true"
 
@@ -551,6 +554,7 @@ class TestUploadSystemTemplateParams:
                 auto_submit=True,
                 task_poll_interval=0.001,
                 task_wait_timeout=5.0,
+                no_source=True,
             )
 
         assert result.services.total == 1
@@ -604,7 +608,7 @@ class TestUploadSystemTemplateParams:
         )
 
         with Client(api_key="svcpass_test", base_url=BASE_URL) as client:
-            upload_directory(client, tmp_path, task_poll_interval=0.001, task_wait_timeout=5.0)
+            upload_directory(client, tmp_path, task_poll_interval=0.001, task_wait_timeout=5.0, no_source=True)
 
         sent = json.loads(from_template_route.calls.last.request.content.decode())
         assert sent["service_id"] == "33333333-3333-3333-3333-333333333333"
@@ -645,6 +649,7 @@ class TestUploadSystemTemplateParams:
                 name="services/specs/crofai/llm-fast/deepseek-v3.2",
                 task_poll_interval=0.001,
                 task_wait_timeout=5.0,
+                no_source=True,
             )
 
         assert result.services.total == 1
@@ -700,6 +705,7 @@ class TestUploadSystemTemplateParams:
                 name="platform_services/llm-fast/crofai/deepseek-v3.2",
                 task_poll_interval=0.001,
                 task_wait_timeout=5.0,
+                no_source=True,
             )
 
         assert result.services.total == 1

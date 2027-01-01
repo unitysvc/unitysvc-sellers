@@ -249,8 +249,9 @@ macros or includes, and a missing variable is an error.
 - Changed content is a new version; identical content reuses the existing one.
   Commit `template_id.json`. Only an upload to production replaces an id already
   in it.
-- A service already uploaded as expanded JSON moves to the template on its next
-  upload and keeps its id.
+- A service uploaded without its files (`--no-source`, or a version before
+  0.3.38) moves to the template on its next upload and keeps its id. One whose
+  files the platform stores is refused.
 - After a new version, upload every service that uses it. An upload of only some
   of them warns about your services left on an older version.
 
@@ -288,8 +289,10 @@ These are refused, by `specs validate` and by `specs upload`:
   (it would have to be sent inline);
 - a local file given to a `$doc_preset` or `$file_preset`.
 
-A service that an earlier version uploaded as expanded JSON moves to the
-template on its next upload and keeps its id.
+A service that was uploaded without its files (by a version before 0.3.38, or
+with `--no-source`) moves to the template on its next upload and keeps its id.
+One whose [files the platform stores](publish.md#your-files-are-kept-spec-zips)
+is refused.
 
 Every other `specs` command renders the templates on your machine, in a
 temporary copy of the repository; nothing rendered is written to your tree.

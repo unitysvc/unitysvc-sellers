@@ -56,11 +56,11 @@ usvc seller specs upload 'acme/*'           # services whose name matches
 ```
 
 The name is the service name (`listing.name`), and may be a pattern. For each
-service, upload reads the three files of its folder, renders `.j2` files (test
-scripts and code examples are sent as templates), uploads the files that
-documents point to, and sends the service. The command waits until the
-platform has stored each service, and prints each one as ingested, with its id,
-or failed, with the reason.
+service folder, upload packs the three files and the files they depend on into a
+[spec ZIP](#your-files-are-kept-spec-zips) and sends it. The platform renders
+`.j2` files (test scripts and code examples stay templates) and stores the
+service and the files. The command waits until it has done so, and prints each
+service as ingested, with its id, or failed, with the reason.
 
 What an upload does depends on the service the platform already has under that
 name:
@@ -112,20 +112,18 @@ and never changes a `service.json` that already has an id.
 `service.json` with an id, for example before a release that must only update
 existing services.
 
-## Keep the files on the platform: spec ZIPs
+## Your files are kept: spec ZIPs
 
-A plain upload sends the prepared content, and the platform keeps none of your
-files. A spec ZIP holds one service's files; the platform stores them and gives
-them back.
+`specs upload` sends each service folder, [pooled services](publish-platform-services.md)
+included, as a spec ZIP. The platform stores the files and gives them back:
 
 ```bash
-usvc seller specs upload --zip              # send hand-written folders as ZIPs
 usvc seller specs download acme/chat-api    # get the files back
 ```
 
-`--zip` is needed during the rollout; it will become the default. Services
-written as [param files](many-services.md) are sent the same way with or without
-it.
+[Param files](many-services.md) are not packed: they are sent as their template
+and parameters. A folder that cannot be packed, or is over the ZIP limits, fails
+with the reason and is not sent any other way.
 
 A ZIP holds the provider, offering and listing files and the files they depend
 on, byte for byte. A shared file from outside the folder (such as
@@ -165,6 +163,37 @@ usvc seller specs upload packed/acme/chat-api.spec.zip --sidecar staging.service
 
 `download` works for services uploaded as ZIPs. It writes `<name>.spec.zip` and
 `<name>.service.json` under `specs/`, or where `--output` says.
+
+### The first upload after upgrading
+
+Versions before 0.3.38 sent folders without their files unless asked to. The
+next upload of such a service stores them, even when nothing else
+changed, and `--state` sends it again by itself. For an unchanged `active`
+service this makes a [revision](operate.md#change-a-live-service-by-uploading)
+that differs only in its stored files: with `--submit` it is merged at once,
+without tests; without `--submit` it stays a draft until you submit it.
+`--since` does not send unchanged services.
+
+A service that was uploaded with its files can no longer be moved to a
+[template](many-services.md) by uploading a param file.
+
+### Send without files: `--no-source`
+
+```bash
+usvc seller specs upload --no-source
+```
+
+Service folders are uploaded without their files, so these services **cannot be
+revised online**. You can still revise them by uploading again.
+
+- It does not remove files that are already stored while a service's content is
+  unchanged; the platform drops them only when a revision with new content
+  replaces the old one.
+- Param files are not affected: they are sent as template and parameters, which
+  can be edited online. The command says which.
+- A `.spec.zip` always stores its files, so the command refuses it.
+- `--state` sends a service again when you switch the flag on or off. `--since`
+  compares files only, so switching the flag alone sends nothing.
 
 ## Submit
 
@@ -227,11 +256,11 @@ messages, never a script or its environment.
 
 `specs upload` sends every service it finds, even unchanged ones. For a large
 repository, send only what changed. Both options below compare each service's
-**authored files**: how it is sent (folder, `--zip`, template) and the paths and
+**authored files**: how it is sent (ZIP, `--no-source`, template) and the paths and
 bytes of its files and of the files they refer to. A change of formatting alone
-counts. `service.json` does not, nor does a ZIP's compression. For services the
-command prepares itself, a preset that expands differently after an upgrade
-counts too, and with `--state` so does a newer version of an unpinned platform
+counts. `service.json` does not, nor does a ZIP's compression. With
+`--no-source`, a preset that expands differently after an upgrade counts too
+(the platform expands the presets of a ZIP). With `--state` so does a newer version of an unpinned platform
 [template](many-services.md#templates-of-other-accounts). They read no files
 from the platform.
 

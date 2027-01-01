@@ -243,6 +243,9 @@ $ usvc seller specs populate [OPTIONS] [data_dir]
 
 Upload service specs to UnitySVC.
 
+Each service folder is sent as a spec ZIP, so the platform keeps its files and
+&#x27;specs download&#x27; returns them. A param file is sent as its template and parameters.
+
 Use ``usvc seller promotions upload`` and ``usvc seller groups upload``
 for promotions and service groups.
 
@@ -258,7 +261,7 @@ $ usvc seller specs upload [OPTIONS] [name]
 
 **Options**:
 
-* `--zip`: Send hand-written service folders as spec ZIPs, so the platform keeps the files and &#x27;specs download&#x27; returns them. Services written as param files are not affected.
+* `--no-source`: Upload service folders without their files. These services cannot be revised online.
 * `--sidecar <path>`: With a ZIP file argument, read and write this identity file instead of the &lt;name&gt;.service.json beside the ZIP: one file per environment.
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]

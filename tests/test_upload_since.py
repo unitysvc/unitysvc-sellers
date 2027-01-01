@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from unitysvc_sellers.since import SinceError, fingerprints_since
-from unitysvc_sellers.state import KIND_SERVICE
+from unitysvc_sellers.state import KIND_SPECS
 from unitysvc_sellers.upload import catalog_fingerprints, upload_directory
 
 from .test_upload_state import _FakeClient, _write_service
@@ -85,7 +85,7 @@ class TestFingerprints:
         _clear_caches()
         prints = catalog_fingerprints(repo / "services")
         assert sorted(prints) == ["acme/a", "acme/b", "acme/c"]
-        assert {kind for kind, _ in prints.values()} == {KIND_SERVICE}
+        assert {kind for kind, _ in prints.values()} == {KIND_SPECS}
 
     def test_the_baseline_is_the_merge_base_not_the_tip_of_the_ref(self, repo: Path) -> None:
         base = _git(repo, "rev-parse", "HEAD")
@@ -186,9 +186,8 @@ class TestUploadSince:
 
         _, result = _upload(repo, "main")
 
-        # The fake client cannot store a file, so the attempt on a ends in an error; b and c are not attempted.
         assert result.services.skipped == 2
-        assert [Path(error["file"]).parent.name for error in result.services.errors] == ["a"]
+        assert result.services.success == 1, result.services.errors
 
     def test_nothing_changed_sends_nothing(self, repo: Path) -> None:
         _git(repo, "checkout", "-q", "-b", "feature")
