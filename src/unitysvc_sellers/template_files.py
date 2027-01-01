@@ -15,8 +15,8 @@ import json
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from pathlib import Path
+from dataclasses import dataclass, field, replace
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from unitysvc_core.local_template import render_local_service
@@ -24,7 +24,6 @@ from unitysvc_core.preparation import (
     S3_PLACEHOLDER,
     Attachment,
     DiskReader,
-    content_key,
     convert_convenience_fields_to_documents,
     resolve_file_references,
 )
@@ -65,7 +64,9 @@ class PreparedTemplate:
 
     parameter_schema: dict[str, Any]
     bodies: dict[str, str]
-    parameters: dict[str, Any]
+    parameters: dict[str, Any] = field(default_factory=dict)
+    #: Paths needed when materializing nested template files locally.
+    paths: frozenset[str] = frozenset()
     #: Object key -> file, for everything the bodies and parameters name.
     attachments: dict[str, Attachment] = field(default_factory=dict)
     #: URLs of the Jinja templates among them.
@@ -73,49 +74,30 @@ class PreparedTemplate:
 
 
 class _Files:
-    """Turns the ``file_path`` of one service into URLs, resolving it as direct upload does.
+    """Template-owned paths always start at the template, including Markdown assets."""
 
-    A bare name is a file of the template folder. Any other path is looked up in
-    the ``docs/`` folder beside ``specs/`` by its file name, then from the
-    service's own folder, and must stay inside the repository.
-    """
-
-    def __init__(
-        self, template_dir: Path, specs_root: Path, service_name: str, key_for: Callable[[Attachment], str]
-    ) -> None:
-        self.template_dir = Path(os.path.abspath(template_dir))
-        self.service_dir = Path(os.path.abspath(specs_root / service_name))
-        self.docs_dir = Path(os.path.abspath(specs_root)).parent / "docs"
-        self.root = repository_root(self.service_dir)
-        self.key_for = key_for
+    def __init__(self, template_dir: Path) -> None:
+        self.root = template_dir.resolve()
         self.attachments: dict[str, Attachment] = {}
         self.template_urls: dict[str, str] = {}
-        self._urls: dict[str, str] = {}
+        self.urls: dict[str, str] = {}
 
     def _locate(self, ref: str) -> Path:
-        if "/" in ref:
-            shared = self.docs_dir / Path(ref).name
-            if shared.is_file():
-                return shared
-            if os.path.isabs(ref):
-                raise TemplateFileError(f"Absolute paths are not allowed: {ref}")
-            path = Path(os.path.normpath(self.service_dir / ref))
-            if path.parent != self.service_dir:
-                return path
-            ref = path.name
-        if ref in _NOT_REFERABLE:
+        path = PureWindowsPath(ref)
+        if path.anchor or ".." in path.parts:
+            raise TemplateFileError(f"Expected a relative path inside the template directory without '..': {ref}")
+        if Path(ref).as_posix() in _NOT_REFERABLE:
             raise TemplateFileError(f"File not found: {ref}")
-        return self.template_dir / ref
+        return self.root / ref
 
     def url(self, ref: str) -> str:
-        if ref not in self._urls:
+        if ref not in self.urls:
             path = self._locate(ref)
             try:
                 # As a platform-rendered document: a Jinja file is sent as written, by URL.
                 resolved, files = resolve_file_references(
                     {"category": _PLATFORM_RENDERED[0], "file_path": os.path.relpath(path, self.root)},
                     DiskReader(self.root),
-                    key_for=self.key_for,
                 )
             except ValueError as exc:
                 raise TemplateFileError(f"{ref}: {exc}") from exc
@@ -124,10 +106,10 @@ class _Files:
                     f"{ref}: reads enrollment parameters, so it must be sent inline, which a template cannot do"
                 )
             self.attachments.update(files)
-            self._urls[ref] = resolved["external_url"]
+            self.urls[ref] = resolved["external_url"]
             if path.name.endswith(".j2"):
                 self.template_urls[resolved["external_url"]] = ref
-        return self._urls[ref]
+        return self.urls[ref]
 
     def value(self, node: Any) -> Any:
         """``node`` with every ``file_path`` replaced by an ``external_url``."""
@@ -177,28 +159,94 @@ class _Files:
         return dump_canonical_json(self.value(data))
 
 
-def prepare_template(
-    template_dir: Path,
-    parameter_schema: dict[str, Any],
-    *,
-    specs_root: Path,
-    service_name: str,
-    parameters: dict[str, Any],
-    key_for: Callable[[Attachment], str] = content_key,
-) -> PreparedTemplate:
-    """The template and parameters of one service, with local files replaced by URLs.
+class _ParameterFiles(_Files):
+    """Service parameters retain direct upload's repository and docs/ lookup."""
 
-    ``key_for`` stores a file and returns its object key; the default stores nothing.
-    """
-    missing = [name for name in BODY_FILES.values() if not (template_dir / name).is_file()]
-    if missing:
-        raise TemplateFileError(f"{template_dir}: missing template file(s): {', '.join(missing)}")
-    files = _Files(template_dir, specs_root, service_name, key_for)
+    def __init__(self, template_dir: Path, specs_root: Path, service_name: str) -> None:
+        super().__init__(template_dir)
+        self.template_dir = Path(os.path.abspath(template_dir))
+        self.service_dir = Path(os.path.abspath(specs_root / service_name))
+        self.docs_dir = Path(os.path.abspath(specs_root)).parent / "docs"
+        self.root = repository_root(self.service_dir)
+
+    def _locate(self, ref: str) -> Path:
+        if "/" in ref:
+            shared = self.docs_dir / Path(ref).name
+            if shared.is_file():
+                return shared
+            if os.path.isabs(ref):
+                raise TemplateFileError(f"Absolute paths are not allowed: {ref}")
+            path = Path(os.path.normpath(self.service_dir / ref))
+            if path.parent != self.service_dir:
+                return path
+            ref = path.name
+        if ref in _NOT_REFERABLE:
+            raise TemplateFileError(f"File not found: {ref}")
+        return self.template_dir / ref
+
+
+def prepare_template(template_dir: Path, parameter_schema: dict[str, Any]) -> PreparedTemplate:
+    """Prepare shared bodies and schema defaults without any service context."""
+    files = _Files(template_dir)
     bodies = {}
     for key, name in BODY_FILES.items():
-        source = (template_dir / name).read_text(encoding="utf-8")
+        path = template_dir / name
+        if not path.is_file():
+            raise TemplateFileError(f"{template_dir}: missing template file(s): {name}")
+        source = path.read_text(encoding="utf-8")
         bodies[key] = files.provider(source) if key == "provider_template" else files.body(source)
-    return PreparedTemplate(parameter_schema, bodies, files.value(parameters), files.attachments, files.template_urls)
+
+    def defaults(node: Any) -> Any:
+        if isinstance(node, list):
+            return [defaults(item) for item in node]
+        if isinstance(node, dict):
+            return {key: files.value(item) if key == "default" else defaults(item) for key, item in node.items()}
+        return node
+
+    return PreparedTemplate(
+        defaults(parameter_schema),
+        bodies,
+        paths=frozenset(files.urls),
+        attachments=files.attachments,
+        template_urls=files.template_urls,
+    )
+
+
+def prepare_parameters(
+    template: PreparedTemplate, template_dir: Path, *, specs_root: Path, service_name: str, parameters: dict[str, Any]
+) -> PreparedTemplate:
+    """Add one service's files without mutating the shared template."""
+    files = _ParameterFiles(template_dir, specs_root, service_name)
+    values = files.value(parameters)
+    return replace(
+        template,
+        parameters=values,
+        attachments=template.attachments | files.attachments,
+        template_urls=template.template_urls | files.template_urls,
+    )
+
+
+def store_files(
+    attachments: dict[str, Attachment], key_for: Callable[[Attachment], str], keys: dict[str, str]
+) -> Callable[[str], str]:
+    """Store prepared bytes in dependency order and map preview URLs to the returned storage keys."""
+    urls: dict[str, str] = {}
+
+    def stored(text: str) -> str:
+        for before, after in urls.items():
+            text = text.replace(before, after)
+        return text
+
+    for key, attachment in attachments.items():
+        # Core orders linked assets before the Markdown that refers to them.
+        if key not in keys and attachment.mime_type == "text/markdown":
+            attachment = replace(attachment, content=stored(attachment.content.decode()).encode())
+        if key not in keys:
+            keys[key] = key_for(attachment)
+        actual = keys[key]
+        if key != actual:
+            urls[f"{S3_PLACEHOLDER}/{key}"] = f"{S3_PLACEHOLDER}/{actual}"
+    return stored
 
 
 def _misplaced_files(

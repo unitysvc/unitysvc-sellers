@@ -77,6 +77,7 @@ from .params_render import (
     rendered_inputs,
     service_name_for_param,
     specs_root_for_param,
+    template_inputs,
     write_service_id_for_param,
 )
 from .pooled_services import (
@@ -113,7 +114,7 @@ from .state import (
     TEST_SKIPPED,
     UploadState,
 )
-from .template_files import PreparedTemplate, check_rendered, prepare_template
+from .template_files import PreparedTemplate, check_rendered, prepare_parameters, prepare_template, store_files
 from .utils import (
     MEMBER_SERVICES_DIRNAMES,
     find_files_by_pattern,
@@ -307,11 +308,26 @@ def _normalize_service_selector(name: str) -> str:
     return normalized
 
 
+@dataclass
+class _TemplateInputs:
+    """One run's shared template preparations and authored bytes, including fingerprint-only runs."""
+
+    prepared: dict[Path, PreparedTemplate] = field(default_factory=dict)
+    authored: dict[Path, dict[Path, bytes]] = field(default_factory=dict)
+    stored: dict[str, str] = field(default_factory=dict)
+
+    def get(self, directory: Path) -> PreparedTemplate:
+        if directory not in self.prepared:
+            self.prepared[directory] = prepare_template(directory, read_parameter_schema(directory))
+        return self.prepared[directory]
+
+
 def _instantiate_param_file(
     client: Client,
     param_file: Path,
     *,
     templates: TemplateResolver,
+    inputs: _TemplateInputs,
     auto_submit: bool,
 ) -> str | None:
     """Create or update a param file's service from its template; returns the ingest task id."""
@@ -323,22 +339,20 @@ def _instantiate_param_file(
     service_name = service_name_for_param(param_file)
     template_dir = local_template_dir(param_file)
     if template_dir is not None:
-        schema = read_parameter_schema(template_dir)
-        prepare = partial(
-            prepare_template,
+        shared = inputs.get(template_dir)
+        prepared = prepare_parameters(
+            shared,
             template_dir,
-            schema,
             specs_root=specs_root_for_param(param_file),
             service_name=service_name,
             parameters=parameters,
         )
-        # Checked before anything is stored.
-        prepared: PreparedTemplate = prepare()
-        check_rendered(prepared, declared_parameters(schema, service_name, prepared.parameters))
-        if prepared.attachments:
-            prepared = prepare(key_for=lambda attachment: _upload_attachment(client, attachment))
-        parameters = prepared.parameters
-        template = templates.publish(template_dir, schema, prepared.bodies, is_root=not template_ref)
+        check_rendered(prepared, declared_parameters(shared.parameter_schema, service_name, prepared.parameters))
+        stored = store_files(
+            prepared.attachments, lambda attachment: _upload_attachment(client, attachment), inputs.stored
+        )
+        parameters = json.loads(stored(json.dumps(prepared.parameters)))
+        template = templates.publish(template_dir, shared, stored, is_root=not template_ref)
     else:
         if not template_ref:
             raise ValueError(f"{param_file}: system-template param file must include a template name or id.")
@@ -489,19 +503,21 @@ def _param_digest(param_file: Path, resolved: str | None = None) -> str:
     return input_digest(_METHOD_SYSTEM_TEMPLATE, files, presets=[resolved] if resolved else None)
 
 
-def _template_digest(param_file: Path, template_dir: Path) -> str:
+def _template_digest(param_file: Path, template_dir: Path, inputs: _TemplateInputs) -> str:
     """The fingerprint of a service sent as a local template and parameters."""
     # Paths are relative to where the service's folder would be.
+    shared = inputs.get(template_dir)
+    if template_dir not in inputs.authored:
+        inputs.authored[template_dir] = template_inputs(template_dir)
     base = param_file.with_suffix("").resolve()
     files = {
         Path(os.path.relpath(path, base)).as_posix(): content
-        for path, content in authored_inputs(template_dir, param_file).items()
+        for path, content in authored_inputs(template_dir, param_file, inputs.authored[template_dir]).items()
     }
     # And the files they name, which may be outside the template.
-    schema = read_parameter_schema(template_dir)
-    prepared = prepare_template(
+    prepared = prepare_parameters(
+        shared,
         template_dir,
-        schema,
         specs_root=specs_root_for_param(param_file),
         service_name=service_name_for_param(param_file),
         parameters=load_param_data(param_file).get("parameters") or {},
@@ -748,6 +764,7 @@ def catalog_fingerprints(data_dir: Path, *, zip_specs: bool = False) -> dict[str
     service by service. A service whose content cannot be read is left out, and so reads as changed.
     ``zip_specs`` is that of ``upload_directory``.
     """
+    inputs = _TemplateInputs()
     fingerprints: dict[str, tuple[str, str]] = {}
     for folder in find_pooled_service_folders(data_dir):
         with contextlib.suppress(Exception):
@@ -759,7 +776,7 @@ def catalog_fingerprints(data_dir: Path, *, zip_specs: bool = False) -> dict[str
             fingerprints[service_name_for_param(param_file)] = (KIND_SYSTEM, _param_digest(param_file))
     for param_file, template_dir in _uploadable_param_files(data_dir).items():
         with contextlib.suppress(Exception):
-            digest = _template_digest(param_file, template_dir)
+            digest = _template_digest(param_file, template_dir, inputs)
             fingerprints[service_name_for_param(param_file)] = (KIND_TEMPLATE, digest)
     for listing_file, _, _ in find_files_by_pattern(data_dir, "listing_v1"):
         with contextlib.suppress(Exception):
@@ -917,6 +934,7 @@ def upload_directory(
     pending_param_tasks: dict[str, tuple[Path, str]] = {}
     pending_platform_tasks: dict[str, tuple[Path, str]] = {}
 
+    inputs = _TemplateInputs()
     templates = TemplateResolver(client, authoritative=authoritative)
     # Every service this run covers.
     run_names: set[str] = set()
@@ -1091,7 +1109,7 @@ def upload_directory(
             local_names.add(service_name)
             try:
                 if template_dir is not None:
-                    digest = _template_digest(param_file, template_dir)
+                    digest = _template_digest(param_file, template_dir, inputs)
                 else:
                     ref = str(load_param_data(param_file).get("template") or "")
                     # A newer version of an unpinned template is a change. Not for a baseline, which
@@ -1103,7 +1121,9 @@ def upload_directory(
             if digest is not None and _unchanged(service_name, kind, digest):
                 continue
         try:
-            task_id = _instantiate_param_file(client, param_file, templates=templates, auto_submit=auto_submit)
+            task_id = _instantiate_param_file(
+                client, param_file, templates=templates, inputs=inputs, auto_submit=auto_submit
+            )
         except APIError as exc:
             result.services.failed += 1
             result.services.errors.append({"file": str(param_file), "error": f"{exc.status_code}: {exc}"})

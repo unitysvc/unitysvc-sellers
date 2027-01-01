@@ -500,3 +500,88 @@ def test_what_cannot_be_represented_is_refused(
     assert validated.exit_code != 0 and message in validated.output, validated.output
     assert message in result.services.errors[0]["error"]
     assert not stored and not client.templates.uploads and not client.services.created
+
+
+@pytest.mark.parametrize("location", ["body", "default", "logo"])
+@pytest.mark.parametrize("kind", ["absolute", "traversal", "escape"])
+def test_template_paths_are_confined(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, location: str, kind: str) -> None:
+    root = _files_repo(tmp_path)
+    tdir = root / "templates" / "llm"
+    outside = _write(root / "docs" / "other.png", "outside")
+    (tdir / "link.png").symlink_to("../../docs/other.png")
+    ref = {"absolute": str(outside), "traversal": "assets/../logo.png", "escape": "link.png"}[kind]
+    if location == "logo":
+        _write(tdir / "provider.json", {**PROVIDER_JSON, "logo": ref})
+    elif location == "body":
+        body = tdir / "listing.json.j2"
+        _write(body, body.read_text().replace("usage.md", ref))
+    else:
+        schema = tdir / "parameter_schema.json"
+        data = _json(schema)
+        data["properties"]["docs"]["default"] = {"Other": {"file_path": ref}}
+        _write(schema, data)
+
+    stored = _fake_storage(monkeypatch)
+    monkeypatch.chdir(root)
+    validated = CliRunner().invoke(app, ["specs", "validate"], env={"COLUMNS": "400"})
+    with materialized_param_specs(root, for_upload=True):
+        result = _upload(_Client(), Path.cwd())
+    message = "outside" if kind == "escape" else "relative path inside"
+    assert validated.exit_code == 1 and message in validated.output, validated.output
+    assert result.services.failed == 1 and message in result.services.errors[0]["error"]
+    assert not stored
+
+
+def test_shared_preparation_and_schema_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unitysvc_sellers import upload
+
+    root, client = _files_repo(tmp_path), _Client()
+    tdir = root / "templates" / "llm"
+    _write(root / "specs" / "acme" / "two.json", {"template": "llm", "parameters": {"model": "two"}})
+    _write(root / "docs" / "default.sh.j2", "wrong")
+    _write(tdir / "assets" / "real.sh.j2", "echo default")
+    (tdir / "assets" / "default.sh.j2").symlink_to(tdir / "assets" / "real.sh.j2")
+    schema = tdir / "parameter_schema.json"
+    data = _json(schema)
+    data["properties"]["docs"]["default"] = {
+        "Check": {"category": "connectivity_test", "mime_type": "bash", "file_path": "assets/default.sh.j2"}
+    }
+    _write(schema, data)
+    original = upload.prepare_template
+    prepared = []
+    stored = []
+
+    def prepare(directory: Path, schema: dict[str, Any]) -> Any:
+        prepared.append(directory)
+        return original(directory, schema)
+
+    def store(client: Any, attachment: Any) -> str:
+        stored.append(attachment)
+        return "docs/" + content_key(attachment)
+
+    monkeypatch.setattr(upload, "prepare_template", prepare)
+    monkeypatch.chdir(root)
+    before = _snapshot(root)
+    validated = CliRunner().invoke(app, ["specs", "validate"], env={"COLUMNS": "400"})
+    assert validated.exit_code == 0, validated.output
+    expanded = expand_param_file(root / "specs" / "acme" / "two.json")
+    assert (expanded / "assets" / "default.sh.j2").read_text() == "echo default"
+    monkeypatch.setattr(upload, "_upload_attachment", store)
+    result = _upload(client, root, state_path=root / "state.json", verify_remote=False)
+    assert result.services.success == 2, result.services.errors
+    assert prepared == [tdir]
+    assert len(stored) == 4
+    keys = {a.file_name: f"{S3}/docs/{content_key(a)}" for a in stored}
+    [template] = client.templates.uploads
+    default = template["parameter_schema"]["properties"]["docs"]["default"]["Check"]
+    assert default["external_url"] == keys["default.sh.j2"]
+    assert "file_path" not in default and any(a.content == b"echo default" for a in stored)
+    assert any(a.content == f"![i]({keys['logo.png']})".encode() for a in stored)
+    assert keys["usage.md"] in template["listing_template"]
+    sent = {service["name"]: service["parameters"] for service in client.services.created}
+    assert sent["acme/one"]["docs"]["Check"]["external_url"] == keys["check.sh.j2"]
+    assert "docs" not in sent["acme/two"]
+    assert all(p.read_bytes() == content for p, content in before.items())
+    _write(tdir / "assets" / "real.sh.j2", "echo changed")
+    result = _upload(client, root, state_path=root / "state.json", verify_remote=False)
+    assert result.services.success == 2

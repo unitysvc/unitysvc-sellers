@@ -52,6 +52,7 @@ from .template_files import (
     TemplateFileError,
     add_hint,
     check_rendered,
+    prepare_parameters,
     prepare_template,
 )
 from .template_populate import (
@@ -189,12 +190,14 @@ def rendered_inputs(folder: Path) -> dict[Path, bytes] | None:
     return _RENDERED_INPUTS.get(folder.resolve())
 
 
-def authored_inputs(tdir: Path, param_file: Path) -> dict[Path, bytes]:
+def template_inputs(tdir: Path) -> dict[Path, bytes]:
+    return {p.resolve(): p.read_bytes() for p in _template_files(tdir) if p.resolve().is_relative_to(tdir.resolve())}
+
+
+def authored_inputs(tdir: Path, param_file: Path, shared: dict[Path, bytes] | None = None) -> dict[Path, bytes]:
     """What a service of a local template is authored as: the template's files, its param file and override."""
-    return {
-        p.resolve(): p.read_bytes()
-        for p in (*_template_files(tdir), param_file, override_file_for(param_file))
-        if p.is_file()
+    return (template_inputs(tdir) if shared is None else shared) | {
+        p.resolve(): p.read_bytes() for p in (param_file, override_file_for(param_file)) if p.is_file()
     }
 
 
@@ -231,14 +234,19 @@ def _populate(tdir: Path, contexts: list[dict[str, Any]], into_root: Path, *, sp
             populate_from_iterator(iter(contexts), templates_dir=tdir, output_dir=into_root, deprecate_missing=False)
         return
     docs = specs_root.parent / "docs"
+    try:
+        template = load_local_template(tdir)
+        shared = prepare_template(tdir, template.parameter_schema or {})
+    except ValueError as exc:
+        print(f"Warning: {tdir} was not rendered: {exc}", file=sys.stderr)
+        return
     for ctx in contexts:
         try:
-            template = load_local_template(tdir)
             declared = (template.parameter_schema or {}).get("properties", {})
             parameters = {k: v for k, v in ctx.items() if k in declared or k not in _PATH_KEYS}
-            prepared = prepare_template(
+            prepared = prepare_parameters(
+                shared,
                 tdir,
-                template.parameter_schema or {},
                 specs_root=specs_root,
                 service_name=ctx["service_name"],
                 parameters=parameters,
@@ -252,7 +260,18 @@ def _populate(tdir: Path, contexts: list[dict[str, Any]], into_root: Path, *, sp
             continue
         folder = into_root / ctx["name"]
         folder.mkdir(parents=True, exist_ok=True)
-        _localize_docs(data["listing_data"], folder, docs if docs.is_dir() else None)
+        # Keep template subdirectories intact. Only service parameters use the shared docs/ lookup.
+        for ref in shared.paths:
+            if "/" in ref:
+                destination = folder / ref
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(tdir / ref, destination)
+        listing_docs = data["listing_data"].get("documents")
+        if isinstance(listing_docs, dict):
+            param_docs = {
+                k: v for k, v in listing_docs.items() if isinstance(v, dict) and v.get("file_path") not in shared.paths
+            }
+            _localize_docs({"documents": param_docs}, folder, docs if docs.is_dir() else None)
         for kind, document in data.items():
             _smart_write_json(folder / f"{kind.removesuffix('_data')}.json", document)
 
@@ -392,36 +411,29 @@ def _check_local_template(template_dir: Path, services: dict[str, tuple[str, dic
 
     errors: list[str] = []
     sent: dict[str, tuple[str, dict[str, Any]]] = {}
-    bodies: dict[str, str] | None = None
-    # With no service yet, the bodies are still checked, from where a service would be.
-    default_root = template_dir.parent.parent / "specs"
-    for label, (name, parameters, specs_root) in (services or {"": ("a/b", {}, default_root)}).items():
+    try:
+        shared = prepare_template(template_dir, schema)
+        check_rendered(shared, {})
+    except TemplateFileError as exc:
+        return [str(exc)]
+    except FormRenderError:
+        pass  # validate_local_template reports default render errors below
+    for label, (name, parameters, specs_root) in services.items():
         try:
-            prepared = prepare_template(
-                template_dir, schema, specs_root=specs_root, service_name=name, parameters=parameters
+            prepared = prepare_parameters(
+                shared, template_dir, specs_root=specs_root, service_name=name, parameters=parameters
             )
-        except ValueError as exc:
-            errors.append(f"{exc} (in {label})" if label else str(exc))
-            continue
-        if bodies is None:
-            bodies = prepared.bodies
-        elif bodies != prepared.bodies:
-            errors.append(f"a file_path names different files for different services (in {label})")
-        if label:
             sent[label] = (name, prepared.parameters)
-            try:
-                check_rendered(prepared, local_parameters(template, name, prepared.parameters))
-            except TemplateFileError as exc:
-                errors.append(f"{exc} (in {label})")
-            except FormRenderError:
-                pass  # reported by validate_local_template below
-    if bodies is None:
-        return errors
+            check_rendered(prepared, local_parameters(template, name, prepared.parameters))
+        except TemplateFileError as exc:
+            errors.append(f"{exc} (in {label})")
+        except FormRenderError:
+            pass  # reported by validate_local_template below
 
     with tempfile.TemporaryDirectory() as tmp:
         for key, filename in BODY_FILES.items():
-            (Path(tmp) / filename).write_text(bodies[key], encoding="utf-8")
-        shutil.copyfile(template_dir / PARAMETER_SCHEMA_FILE, Path(tmp) / PARAMETER_SCHEMA_FILE)
+            (Path(tmp) / filename).write_text(shared.bodies[key], encoding="utf-8")
+        (Path(tmp) / PARAMETER_SCHEMA_FILE).write_text(dump_canonical_json(shared.parameter_schema), encoding="utf-8")
         errors.extend(add_hint(e) for e in validate_local_template(Path(tmp), sent))
     return errors
 
@@ -603,6 +615,7 @@ def materialized_param_specs(root: Path, *, for_upload: bool = False) -> Iterato
             repo_root,
             tmp,
             dirs_exist_ok=True,
+            symlinks=True,  # preserve the boundary checked by the template reader
             ignore=shutil.ignore_patterns(
                 ".git",
                 ".venv",
@@ -614,6 +627,15 @@ def materialized_param_specs(root: Path, *, for_upload: bool = False) -> Iterato
                 "*.status",
             ),
         )
+
+        # Absolute symlinks into the original tree must point into its mirror.
+        # Otherwise a valid in-template link would appear to leave the template.
+        for link in tmp.rglob("*"):
+            if link.is_symlink():
+                target = link.readlink()
+                if target.is_absolute() and target.is_relative_to(repo_root):
+                    link.unlink()
+                    link.symlink_to(tmp / target.relative_to(repo_root))
 
         # An override without its base param file is a typo'd filename —
         # fail loud, or the correction it carries silently stops applying.

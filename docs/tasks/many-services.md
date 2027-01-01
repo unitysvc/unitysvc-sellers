@@ -261,18 +261,21 @@ file you name, once per content, and sends its URL (`external_url`) instead.
 Your repository is not changed: it keeps the local paths, and the other `specs`
 commands read the files.
 
-Name a file in one of these places:
+**Shared template files** live in the template directory or its subdirectories.
+Use a literal `"file_path": "assets/usage.md"` in a template body or a document
+inside a `parameter_schema.json` default. A local `logo` or `terms_of_service`
+in `provider.json` follows the same rule and becomes a document. Absolute paths,
+`..` components and symlinks that lead outside the template directory are
+rejected. There is no fallback to the repository’s `docs/` directory.
 
-- **A template body**, as a literal: `"file_path": "usage.md"`. Every service
-  shares the file, and editing it makes a new template version.
-- **A parameter value** that holds documents, for example a `documents` map a
-  param file passes to the template: `{"file_path": "code-example.py.j2", ...}`.
-- **`logo` or `terms_of_service` in `provider.json`**. It is sent as the
-  corresponding document.
+Upload prepares these files once per template. Editing a referenced file
+changes the template version and the fingerprints of all its services.
 
-A bare name is a file of the template folder. A path with a `/` is looked up by
-file name in the `docs/` folder beside `specs/`, then from the service's folder
-(`specs/<name>/`). It must stay inside the repository.
+**Service-specific files** belong in the param file’s `parameters`, for example
+a document with `"file_path": "../../docs/check.sh.j2"`. A bare name refers to
+the template folder. For paths containing `/`, upload looks up the basename in
+`docs/` beside `specs/`, then resolves the path from the service’s folder
+(`specs/<name>/`). The file must stay inside the repository.
 
 These are refused, by `specs validate` and by `specs upload`:
 

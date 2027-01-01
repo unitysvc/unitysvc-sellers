@@ -13,6 +13,7 @@ platform: a system template by name or id, or another account's as
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -23,6 +24,7 @@ from .utils import dump_canonical_json
 
 if TYPE_CHECKING:
     from .client import Client
+    from .template_files import PreparedTemplate
 
 PARAMETER_SCHEMA_FILE = "parameter_schema.json"
 TEMPLATE_ID_FILE = "template_id.json"
@@ -119,24 +121,20 @@ class TemplateResolver:
         # Only production writes over an id a template_id.json already holds.
         self._authoritative = authoritative
         self._local: dict[Path, PublishedTemplate | Exception] = {}
-        self._bodies: dict[Path, dict[str, str]] = {}
         self._references: dict[str, PublishedTemplate] = {}
         self._listed: list[dict[str, Any]] | None = None
         #: ``(name, version)`` of the versions this run created.
         self.created: list[tuple[str, str]] = []
 
     def publish(
-        self, template_dir: Path, schema: dict[str, Any], bodies: dict[str, str], *, is_root: bool = False
+        self, template_dir: Path, prepared: PreparedTemplate, stored: Callable[[str], str], *, is_root: bool = False
     ) -> PublishedTemplate:
         """Upload a local template once per run and record its id beside it."""
         key = template_dir.resolve()
-        if self._bodies.setdefault(key, bodies) != bodies:
-            raise TemplateError(
-                f"{template_dir}: a file_path names different files for different services; "
-                "use a file of the template folder, or a parameter"
-            )
         if key not in self._local:
             try:
+                schema = json.loads(stored(json.dumps(prepared.parameter_schema)))
+                bodies = {name: stored(body) for name, body in prepared.bodies.items()}
                 self._local[key] = self._publish(template_dir, schema, bodies, is_root)
             except Exception as exc:
                 self._local[key] = exc  # every service of the template fails with it
