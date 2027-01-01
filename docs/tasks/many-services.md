@@ -304,6 +304,36 @@ usvc seller specs expand acme/notes-app
 
 `specs format` formats the param files, not what they render to.
 
+## Leave a template
+
+To maintain one service by hand from now on, expand its param file in place:
+
+```bash
+usvc seller specs expand acme/notes-app --inplace
+usvc seller specs validate
+usvc seller specs upload
+```
+
+`specs/acme/notes-app.json` becomes the folder `specs/acme/notes-app/`, with
+`provider.json`, `offering.json`, `listing.json` and the files they name. The
+override file is merged in, and `notes-app.service.json` becomes the folder's
+`service.json`, so the upload updates the same service. Document presets stay
+as references. The param file and the override are removed. If the template
+gives the service a name other than the param file's path, the folder takes the
+service's name.
+
+Nothing is changed when the service does not render or validate, or when the
+folder already exists. Refused:
+
+- a member of a pooled service, which must come from the pooled service's
+  template;
+- a local template that reads `seller.*`, which only the platform can fill in:
+  give those values as parameters first.
+
+A system template is rendered by the platform, so it needs an API key. If a
+[populator](#populators) writes the param file, leave this service out of it,
+or its next run undoes the change or marks the service deprecated.
+
 ## Populators
 
 A populator is a script that writes the param files, so a catalog follows its

@@ -74,9 +74,10 @@ name:
 | `deprecated` | a revision, which brings the service back when it becomes active (also for unchanged content) | it stays `deprecated` |
 | `suspended` | a revision, as for `deprecated`; unchanged content leaves the service `suspended` | the service becomes `deprecated` |
 
-A name that another seller has active is refused. A service made from a
-template cannot be changed by uploading its files: change the template's
-parameters ([many services](many-services.md)).
+A name that another seller has active is refused. To change a service made from
+a template, change its parameters ([many services](many-services.md)), or turn
+it into a hand-written folder and upload that
+([leaving a template](many-services.md#leave-a-template)).
 
 ### `service.json`
 
