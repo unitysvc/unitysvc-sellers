@@ -3,7 +3,7 @@
 `offering.toml` (or `.json`, schema `offering_v1`) describes what the service
 is and how the platform reaches it: its channels, what the platform pays you,
 what it exports to other services. 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.31<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ### OfferingV1
 

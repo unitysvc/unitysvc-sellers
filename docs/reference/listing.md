@@ -3,7 +3,7 @@
 `listing.toml` (or `.json`, schema `listing_v1`) describes how the service is
 sold: its name, its price to customers, the addresses customers call and the
 documents they read. 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.31<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ### ListingV1
 

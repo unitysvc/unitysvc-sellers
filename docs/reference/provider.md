@@ -2,7 +2,7 @@
 
 `provider.toml` (or `.json`, schema `provider_v1`) describes who operates the
 upstream: one per provider directory. Citations name the file and function in
-unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core).
+unitysvc-core <!-- core-version -->0.3.31<!-- /core-version --> (core).
 
 ### ProviderV1
 

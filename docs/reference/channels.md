@@ -7,7 +7,7 @@ supplies or approves. Each channel can be priced on its own (see
 [Pricing](pricing.md#channelpricedata)). An external app, used at its own site,
 declares no channel: omit `upstream_access_config` or leave it `{}`.
 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core) that
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.31<!-- /core-version --> (core) that
 `usvc seller specs validate` runs. A rule marked *checked at upload* is applied
 by the platform when you upload, not by `specs validate`.
 

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from jinja2 import Environment, FileSystemLoader
+from unitysvc_core.template_render import merge_mappings
 
 from .utils import dump_canonical_json
 
@@ -119,6 +120,8 @@ def populate_from_iterator(
         lstrip_blocks=True,
         keep_trailing_newline=True,
     )
+    # The platform's template language has this filter; Jinja does not.
+    env.filters["merge"] = merge_mappings
 
     # Load templates
     offering_tpl = env.get_template(offering_template)

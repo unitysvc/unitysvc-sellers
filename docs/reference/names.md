@@ -2,7 +2,7 @@
 
 The rules for the names in a spec: the service name, the provider name, channel
 names, interface names, and the gateway path in a `base_url`. 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.31<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ## The service name is `listing.name`
 

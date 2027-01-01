@@ -7,7 +7,7 @@ customers pay for a set of services. Each is one file: `groups/*.json` or
 `usvc seller promotions upload` from the directory that holds them (sellers
 `src/unitysvc_sellers/upload.py`, `upload_promotions`, `upload_groups`). Both
 upserts match on `name`.
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.31<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ## Service groups {#service-groups}
 

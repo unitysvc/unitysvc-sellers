@@ -5,7 +5,7 @@ what other services may ask of it. A channel's `customer_access_requests` asks
 the enrolling customer to let this service use other services, or platform
 resources, on their behalf. The customer approves each request when they
 enroll, and what they approve becomes the policy of the key the service uses
-for them. All of it is defined in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> `grants.py` (core),
+for them. All of it is defined in unitysvc-core <!-- core-version -->0.3.31<!-- /core-version --> `grants.py` (core),
 whose module docstring describes the model. A rule marked *checked at upload*
 is applied by the platform when you upload.
 
