@@ -105,6 +105,11 @@ specs/acme/
 └── llama-70b/listing.toml     # file_path = "../docs/description.md"
 ```
 
+A reference must be a relative path that stays inside the Git repository,
+also after following symlinks. Outside a repository, the boundary is the folder
+that holds `specs/`. An absolute path or a file outside the boundary is an
+error, including a local image or link in a Markdown document.
+
 How documents are written and sent: [documents](documents.md).
 
 ## Start from an example

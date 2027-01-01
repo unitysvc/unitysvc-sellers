@@ -1,4 +1,4 @@
-"""Tests for ``_resolve_file_references`` in ``resources/upload.py``.
+"""Tests for how upload resolves ``file_path`` references (``unitysvc_core.preparation``).
 
 The resolver walks a data dict, finds every ``file_path`` reference,
 reads the file (rendering Jinja2 templates with the surrounding
@@ -19,9 +19,9 @@ import httpx
 import pytest
 import respx
 
+from tests.file_references import resolve
 from unitysvc_sellers import Client
 from unitysvc_sellers.upload import (
-    _resolve_file_references,
     upload_directory,
 )
 
@@ -36,7 +36,7 @@ class TestResolveFileReferencesUnit:
             "external_url": "https://cdn.example.com/logo",
         }
 
-        resolved = _resolve_file_references(data, tmp_path, client=object())
+        resolved = resolve(data, tmp_path, client=object())
 
         assert resolved == data
 
@@ -51,7 +51,7 @@ class TestResolveFileReferencesUnit:
             }
         }
 
-        resolved = _resolve_file_references(data, tmp_path)
+        resolved = resolve(data, tmp_path)
 
         doc = resolved["documents"]["Example"]
         assert doc["file_path"] == "example.py"
@@ -74,7 +74,7 @@ class TestResolveFileReferencesUnit:
             "category": "code_example",
         }
 
-        resolved = _resolve_file_references(
+        resolved = resolve(
             data,
             tmp_path,
             interface={"base_url": "https://api.acme.example"},
@@ -93,7 +93,7 @@ class TestResolveFileReferencesUnit:
             "category": "connectivity_test",
         }
 
-        resolved = _resolve_file_references(
+        resolved = resolve(
             data,
             tmp_path,
             interface={"base_url": "https://api.acme.example"},
@@ -112,7 +112,7 @@ class TestResolveFileReferencesUnit:
             "mime_type": "javascript",
         }
 
-        resolved = _resolve_file_references(
+        resolved = resolve(
             data,
             tmp_path,
             provider={"name": "acme"},
@@ -147,7 +147,7 @@ class TestResolveFileReferencesUnit:
 
         data = {"file_path": "../../docs/shared.js.j2", "mime_type": "javascript"}
 
-        resolved = _resolve_file_references(
+        resolved = resolve(
             data,
             service_dir,
             provider={"name": "acme"},
@@ -159,7 +159,7 @@ class TestResolveFileReferencesUnit:
     def test_missing_file_raises_value_error(self, tmp_path: Path) -> None:
         data = {"file_path": "nope.py", "mime_type": "python"}
         with pytest.raises(ValueError, match="File not found: nope.py"):
-            _resolve_file_references(data, tmp_path)
+            resolve(data, tmp_path)
 
     def test_nested_documents_walked_recursively(self, tmp_path: Path) -> None:
         (tmp_path / "a.py").write_text("a\n")
@@ -173,7 +173,7 @@ class TestResolveFileReferencesUnit:
             "meta": {"nothing": "here"},
         }
 
-        resolved = _resolve_file_references(data, tmp_path)
+        resolved = resolve(data, tmp_path)
 
         assert resolved["documents"]["A"]["file_content"] == "a\n"
         assert resolved["documents"]["B"]["file_content"] == "b\n"
@@ -190,7 +190,7 @@ class TestResolveFileReferencesUnit:
             ]
         }
 
-        resolved = _resolve_file_references(data, tmp_path)
+        resolved = resolve(data, tmp_path)
 
         assert resolved["code_examples"][0]["file_content"] == "1\n"
         assert resolved["code_examples"][1]["file_content"] == "2\n"
@@ -202,7 +202,7 @@ class TestResolveFileReferencesUnit:
             "list_price": {"type": "constant", "price": "1.00"},
         }
 
-        resolved = _resolve_file_references(data, tmp_path)
+        resolved = resolve(data, tmp_path)
 
         assert resolved == data
 

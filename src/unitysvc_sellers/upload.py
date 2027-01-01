@@ -16,9 +16,10 @@ service, named by the (namespaced) service name::
     groups/           ← all *.json/*.toml files here are service groups
 
 For each listing file the uploader pairs it with the offering and provider
-in the *same folder*, optionally expands convenience fields (``logo``,
-``terms_of_service``, an offering's ``instance_spec``) into ``DocumentData``, and POSTs the bundle to
-``/v1/seller/services``. The backend's returned ``service_id`` is written
+in the *same folder*, turns them into the payload with
+:mod:`unitysvc_core.preparation` (presets, convenience fields and file
+references; only files inside the catalog's repository are read), and POSTs
+the bundle to ``/v1/seller/services``. The backend's returned ``service_id`` is written
 to that folder's ``service.json`` so subsequent uploads update the same
 service in place.
 
@@ -45,13 +46,13 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from jinja2 import TemplateSyntaxError
-from unitysvc_core.parameter_usage import referenced_param_names
+from unitysvc_core.preparation import Attachment, DiskReader, prepare_service
 
 from .exceptions import APIError, SellerSDKError
 from .params_render import (
@@ -78,10 +79,10 @@ from .state import (
 )
 from .utils import (
     MEMBER_SERVICES_DIRNAMES,
-    convert_convenience_fields_to_documents,
     find_files_by_pattern,
     load_data_file,
     read_service_data,
+    repository_root,
     service_name_matches,
     write_service_data,
 )
@@ -303,215 +304,32 @@ def _instantiate_system_param_file(
 # keys are content-addressed, so re-uploading identical bytes is a no-op that
 # still costs a full round-trip -- and a failed one fails the whole publish.
 # Cache positives only: a miss is uploaded, which then makes it a positive.
-#
-# Markdown is deliberately excluded. ``storage.upload_file`` rewrites local
-# image/link references before uploading, and those resolve relative to the
-# file's own directory, so two byte-identical .md files in different service
-# folders can legitimately upload to different content.
-_UPLOADED_OBJECT_KEYS: dict[str, str] = {}
+_UPLOADED_OBJECT_KEYS: dict[tuple[str, str], str] = {}
 
 
-def _upload_file_deduped(client: Any, full_path: Path) -> str:
-    """Upload ``full_path`` via ``POST /seller/upload``, once per distinct content."""
-    from .storage import ContentHasher
-    from .storage import upload_file as _upload_file
+def _upload_attachment(client: Any, attachment: Attachment) -> str:
+    """Upload one referenced file via ``POST /seller/upload``, once per distinct content."""
+    from .storage import ContentHasher, upload_bytes
 
-    if full_path.suffix.lower() == ".md":
-        return str(_upload_file(client, full_path))
-    if isinstance(client, ContentHasher):
+    low_level = client._client
+
+    def _upload() -> str:
+        return str(upload_bytes(low_level, attachment.content, attachment.file_name, attachment.mime_type))
+
+    if isinstance(low_level, ContentHasher):
         # Fingerprinting only: the hash is the key, and the process-wide cache holds real object keys.
-        return str(_upload_file(client, full_path))
+        return _upload()
 
-    digest = hashlib.sha256(full_path.read_bytes()).hexdigest()
-    cached = _UPLOADED_OBJECT_KEYS.get(digest)
-    if cached is not None:
-        return cached
-    object_key = str(_upload_file(client, full_path))
-    _UPLOADED_OBJECT_KEYS[digest] = object_key
-    return object_key
-
-
-def _reads_params(template: Path) -> bool:
-    """Whether a document template reads an enrollment parameter, or may."""
-    try:
-        source = template.read_text(encoding="utf-8")
-        # None means the names cannot be known without rendering (``params[name]``).
-        return referenced_param_names(source) != set()
-    except (UnicodeDecodeError, TemplateSyntaxError):
-        return False
-
-
-def _resolve_file_references(
-    data: dict[str, Any],
-    base_path: Path,
-    *,
-    client: Any | None = None,
-    listing: dict[str, Any] | None = None,
-    offering: dict[str, Any] | None = None,
-    provider: dict[str, Any] | None = None,
-    interface: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Walk ``data`` and resolve every ``file_path`` reference.
-
-    Seller catalog files use ``file_path`` to point at on-disk assets —
-    code examples, connectivity scripts, README chunks, Jinja2
-    templates. The backend's ingest worker expects either
-    ``file_content`` (inline text) or ``external_url`` (a pre-uploaded
-    S3 URL) on each document.
-
-    Behaviour per file type:
-
-    - **Code-example / connectivity-test templates** (``.j2`` suffix and
-      ``category`` is ``code_example`` or ``connectivity_test``): the raw
-      template source is inlined as ``file_content`` and the ``.j2``
-      suffix is preserved on ``file_path``. The backend renders these
-      at consumption time so it can produce different views per render
-      context (gateway vs. local probe, customer-inline vs. env-var
-      portable, etc.). See unitysvc/unitysvc#877 / #878 for the
-      backend-side render plan.
-    - **Other Jinja2 templates** (``.j2`` suffix on documents that are
-      not code-example / connectivity-test, e.g. README snippets):
-      rendered with the surrounding catalog context and inlined as
-      ``file_content``. These are static documents with no
-      consumption-time render contexts, so client-side expansion stays.
-    - **All other files** (when ``client`` is provided): uploaded to S3 via
-      ``POST /seller/upload`` and referenced as
-      ``external_url: "${UNITYSVC_S3_BASE_URL}/{object_key}"``.  This
-      keeps large or binary files out of the ingest payload. For Markdown
-      files the uploader also rewrites embedded local image / link
-      references before uploading.
-    - **All other files** (when ``client`` is ``None``): read from disk and
-      inlined as ``file_content`` (legacy / dryrun fallback).
-    """
-    # Detect AccessInterface-shaped dicts so nested documents pick up
-    # the right interface context for template rendering.
-    current_interface = interface
-    if "base_url" in data or "interface_type" in data:
-        current_interface = data
-
-    result: dict[str, Any] = {}
-
-    for key, value in data.items():
-        if isinstance(value, dict):
-            result[key] = _resolve_file_references(
-                value,
-                base_path,
-                client=client,
-                listing=listing,
-                offering=offering,
-                provider=provider,
-                interface=current_interface,
-            )
-        elif isinstance(value, list):
-            processed: list[Any] = []
-            for item in value:
-                if isinstance(item, dict):
-                    processed.append(
-                        _resolve_file_references(
-                            item,
-                            base_path,
-                            client=client,
-                            listing=listing,
-                            offering=offering,
-                            provider=provider,
-                            interface=current_interface,
-                        )
-                    )
-                else:
-                    processed.append(item)
-            result[key] = processed
-        elif key == "file_path" and isinstance(value, str):
-            full_path = base_path / value if not Path(value).is_absolute() else Path(value)
-            if not full_path.exists():
-                raise ValueError(f"File not found: {value}")
-
-            is_template = full_path.name.endswith(".j2")
-            # Code-example and connectivity-test documents are templates
-            # that the backend renders at consumption time so that a single
-            # source can produce gateway-mode and local-mode views (see
-            # unitysvc/unitysvc#877 / #878). Send the raw template instead
-            # of expanding it client-side.
-            is_backend_rendered = data.get("category") in (
-                "code_example",
-                "connectivity_test",
-            )
-
-            if is_backend_rendered and is_template and client is not None and not _reads_params(full_path):
-                # Still the RAW template -- the backend renders it at
-                # consumption time (unitysvc/unitysvc#877 / #878). It just
-                # travels by content-addressed S3 key instead of inline, so
-                # the identical probe shared by every service in a catalog is
-                # uploaded once rather than once per service. The stored
-                # Document is byte-identical either way: ``file_content`` is
-                # transport only, and ingest hashes it to the same object_key.
-                try:
-                    object_key = _upload_file_deduped(client._client, full_path)
-                except Exception as exc:
-                    raise ValueError(f"Failed to upload template '{value}' to S3: {exc}") from exc
-
-                result["external_url"] = f"${{UNITYSVC_S3_BASE_URL}}/{object_key}"
-                # Preserve the ``.j2`` suffix so the backend can recognise
-                # the document as a renderable template.
-                result[key] = full_path.name if Path(value).is_absolute() else value
-            elif is_backend_rendered and is_template:
-                # No client (dryrun / offline), or a template that reads
-                # enrollment parameters: ingest checks that each required one is
-                # read by a channel or by document content, and it does not fetch
-                # a template sent by key. Either way the stored Document is the same.
-                try:
-                    content = full_path.read_text(encoding="utf-8")
-                except Exception as exc:
-                    raise ValueError(f"Failed to read template '{value}': {exc}") from exc
-
-                result["file_content"] = content
-                result[key] = full_path.name if Path(value).is_absolute() else value
-            elif is_template or client is None:
-                # Jinja2 template (or no client): render and inline as file_content.
-                from .utils import render_template_file
-
-                try:
-                    content, actual_filename = render_template_file(
-                        full_path,
-                        listing=listing,
-                        offering=offering,
-                        provider=provider,
-                        interface=current_interface,
-                    )
-                except Exception as exc:
-                    hint = ""
-                    if str(exc).startswith(("'params' is undefined", "'enrollment' is undefined")):
-                        hint = (
-                            ". A document that is not a code example or connectivity test is rendered "
-                            "at upload, before any customer enrolls, so it cannot use params or enrollment"
-                        )
-                    raise ValueError(f"Failed to load/render file content from '{value}': {exc}{hint}") from exc
-
-                result["file_content"] = content
-                if Path(value).is_absolute():
-                    result[key] = actual_filename
-                elif is_template:
-                    result[key] = value[:-3]
-                else:
-                    result[key] = value
-            else:
-                # Non-template file with an active client: upload to S3.
-                try:
-                    object_key = _upload_file_deduped(client._client, full_path)
-                except Exception as exc:
-                    raise ValueError(f"Failed to upload '{value}' to S3: {exc}") from exc
-
-                result["external_url"] = f"${{UNITYSVC_S3_BASE_URL}}/{object_key}"
-                result[key] = full_path.name if Path(value).is_absolute() else value
-        else:
-            result[key] = value
-
-    return result
+    cache_key = (hashlib.sha256(attachment.content).hexdigest(), Path(attachment.file_name).suffix.lower())
+    if cache_key not in _UPLOADED_OBJECT_KEYS:
+        _UPLOADED_OBJECT_KEYS[cache_key] = _upload()
+    return _UPLOADED_OBJECT_KEYS[cache_key]
 
 
 def _build_service_payload(
-    listing_file: Path, *, client: Any | None = None
+    listing_file: Path, *, client: Any | None = None, catalog_dir: Path | None = None
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any] | None]:
-    """Locate the offering and provider files for a listing and load all three.
+    """Prepare the service of one listing file with the shared preparation in core.
 
     Returns ``(provider_data, offering_data, listing_data, service_data)``. The
     first three are the authored content that drops into ``ServiceDataInput``;
@@ -519,90 +337,23 @@ def _build_service_payload(
     ``service.json``), not listing content, so it is returned separately and
     travels as the upload body's standalone ``service_status`` field — never
     embedded in ``listing_data`` or ``ServiceDataInput``.
+
+    With a ``client``, referenced files are uploaded and sent by URL; without
+    one they are inlined. References are read only from within
+    :func:`~unitysvc_sellers.utils.repository_root`.
     """
-    from .utils import load_data_file
-
-    listing_data, _ = load_data_file(listing_file)
-
-    # Flat specs/ layout: provider.json, offering.json and listing.json are all
-    # siblings in the one self-contained service folder.
-    service_dir = listing_file.parent
-
-    offering_files = find_files_by_pattern(service_dir, "offering_v1")
-    if not offering_files:
-        raise ValueError(
-            f"No offering file found in {service_dir}. "
-            f"Each service folder must contain exactly one offering.{{json,toml}}."
-        )
-    if len(offering_files) > 1:
-        names = [str(p) for p, _, _ in offering_files]
-        raise ValueError(f"Multiple offering files in {service_dir}: {', '.join(names)}. Keep exactly one.")
-    offering_path, _, offering_data = offering_files[0]
-
-    if not listing_data.get("name"):
-        listing_data["name"] = offering_data.get("name")
-
-    provider_files = find_files_by_pattern(service_dir, "provider_v1")
-    if not provider_files:
-        raise ValueError(f"No provider file found in {service_dir}. Each service folder must contain a provider file.")
-    provider_path, _, provider_data = provider_files[0]
-
-    # Backend-assigned identity record (service.json) — returned as a separate
-    # value so the caller can send it as the upload body's standalone
-    # service_status field, which tells the backend to treat the upload as an
-    # update/revision rather than a new service. It is identity, not listing
-    # content, so it is never merged into listing_data or ServiceDataInput.
-    service_data = read_service_data(service_dir)
-
-    # Convenience-field expansion (logo: "./foo.png" -> DocumentData entry).
-    provider_data = convert_convenience_fields_to_documents(
-        provider_data,
-        provider_path.parent,
-        logo_field="logo",
-        terms_field="terms_of_service",
+    service_dir = Path(os.path.abspath(listing_file.parent))
+    root = repository_root(service_dir, catalog_dir)
+    prepared = prepare_service(
+        DiskReader(root),
+        service_dir.relative_to(root).as_posix(),
+        listing_file=listing_file.name,
+        key_for=lambda attachment: _upload_attachment(client, attachment),
+        inline=client is None,
+        # The content checks are ``specs validate``'s job here, and the server's.
+        validate=False,
     )
-    offering_data = convert_convenience_fields_to_documents(
-        offering_data,
-        offering_path.parent,
-        logo_field="logo",
-        terms_field="terms_of_service",
-        # A path flows through file_path resolution below; a URL stays an
-        # external_url for the backend to snapshot (it is never downloaded here).
-        instance_spec_field="instance_spec",
-    )
-    listing_data = convert_convenience_fields_to_documents(
-        listing_data,
-        listing_file.parent,
-        logo_field="logo",
-        terms_field="terms_of_service",
-    )
-
-    # Resolve file_path references: Jinja2 templates are rendered and
-    # inlined as file_content; plain files are uploaded to S3 (when
-    # client is provided) and referenced via external_url.
-    provider_data = _resolve_file_references(
-        provider_data,
-        provider_path.parent,
-        client=client,
-        provider=provider_data,
-    )
-    offering_data = _resolve_file_references(
-        offering_data,
-        offering_path.parent,
-        client=client,
-        offering=offering_data,
-        provider=provider_data,
-    )
-    listing_data = _resolve_file_references(
-        listing_data,
-        listing_file.parent,
-        client=client,
-        listing=listing_data,
-        offering=offering_data,
-        provider=provider_data,
-    )
-
-    return provider_data, offering_data, listing_data, service_data
+    return prepared.provider, prepared.offering, prepared.listing, read_service_data(listing_file.parent)
 
 
 # ---------------------------------------------------------------------------
@@ -625,7 +376,7 @@ def _remote_service_names(client: Client) -> set[str] | None:
         return None
 
 
-def _service_digest(listing_file: Path) -> tuple[str, str]:
+def _service_digest(listing_file: Path, catalog_dir: Path | None = None) -> tuple[str, str]:
     """``(service name, fingerprint)`` of what ``listing_file``'s service would send, with no request.
 
     The payload is built exactly as for an upload, with a :class:`~unitysvc_sellers.storage.ContentHasher`
@@ -640,7 +391,9 @@ def _service_digest(listing_file: Path) -> tuple[str, str]:
     """
     from .storage import ContentHasher
 
-    provider_data, offering_data, listing_data, _ = _build_service_payload(listing_file, client=ContentHasher())
+    provider_data, offering_data, listing_data, _ = _build_service_payload(
+        listing_file, client=ContentHasher(), catalog_dir=catalog_dir
+    )
     name = str(listing_data.get("name") or listing_file.name)
 
     def _content(data: dict[str, Any]) -> dict[str, Any]:
@@ -815,7 +568,7 @@ def catalog_fingerprints(data_dir: Path) -> dict[str, tuple[str, str]]:
     fingerprints: dict[str, tuple[str, str]] = {}
     for folder in find_pooled_service_folders(data_dir):
         with contextlib.suppress(Exception):
-            payload = build_pooled_service_payload(folder, client=ContentHasher())
+            payload = build_pooled_service_payload(folder, client=ContentHasher(), catalog_dir=data_dir)
             fingerprints[_pooled_service_name(folder)] = (KIND_POOLED, canonical_digest(payload))
     for param_file in discover_system_param_files(data_dir):
         with contextlib.suppress(Exception):
@@ -824,7 +577,7 @@ def catalog_fingerprints(data_dir: Path) -> dict[str, tuple[str, str]]:
             fingerprints[service_name_for_param(param_file)] = (KIND_SYSTEM, canonical_digest(content))
     for listing_file, _, _ in find_files_by_pattern(data_dir, "listing_v1"):
         with contextlib.suppress(Exception):
-            service_name, digest = _service_digest(listing_file)
+            service_name, digest = _service_digest(listing_file, data_dir)
             fingerprints[service_name] = (KIND_SERVICE, digest)
     return fingerprints
 
@@ -987,13 +740,15 @@ def upload_directory(
             try:
                 from .storage import ContentHasher
 
-                digest = canonical_digest(build_pooled_service_payload(folder, client=ContentHasher()))
+                digest = canonical_digest(
+                    build_pooled_service_payload(folder, client=ContentHasher(), catalog_dir=data_dir)
+                )
             except Exception:
                 digest = None  # the real build below reports why
             if digest is not None and _unchanged(service_name, KIND_POOLED, digest, None):
                 continue
         try:
-            platform_payload = build_pooled_service_payload(folder, client=client)
+            platform_payload = build_pooled_service_payload(folder, client=client, catalog_dir=data_dir)
             resp = client.services.upload_pooled_service(platform_payload)
         except APIError as exc:
             result.services.failed += 1
@@ -1100,7 +855,7 @@ def upload_directory(
         state_name: str | None = None
         if fingerprinting:
             try:
-                state_name, digest = _service_digest(listing_file)
+                state_name, digest = _service_digest(listing_file, data_dir)
                 local_names.add(state_name)
             except Exception:
                 # The real build below reports why; the catalog's names are not all known, so the
@@ -1113,7 +868,7 @@ def upload_directory(
                     continue
         try:
             provider_data, offering_data, listing_data, service_data = _build_service_payload(
-                listing_file, client=client
+                listing_file, client=client, catalog_dir=data_dir
             )
         except Exception as exc:
             result.services.failed += 1

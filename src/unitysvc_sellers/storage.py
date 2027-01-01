@@ -14,13 +14,11 @@ from __future__ import annotations
 
 import hashlib
 import mimetypes
-import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import httpx
-import mistune
-from mistune.renderers.markdown import MarkdownRenderer
+from unitysvc_core.preparation import S3_PLACEHOLDER, markdown_local_refs, rewrite_markdown_refs
 
 # Streaming budget for presigned uploads: generous read/write, normal connect.
 _STORAGE_TIMEOUT = httpx.Timeout(30.0, read=600.0, write=600.0)
@@ -28,50 +26,12 @@ _STORAGE_TIMEOUT = httpx.Timeout(30.0, read=600.0, write=600.0)
 if TYPE_CHECKING:
     from ._generated.client import AuthenticatedClient
 
-_S3_PLACEHOLDER = "${UNITYSVC_S3_BASE_URL}"
-
-# Matches <img src="local/path"> or <img src='local/path'>
-_HTML_IMG_SRC = re.compile(r'<img\s[^>]*\bsrc=["\']([^"\']+)["\']', re.IGNORECASE)
-
-
-class _LocalRefExtractor(MarkdownRenderer):
-    """mistune renderer that collects local image and link paths."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.paths: list[str] = []
-
-    def image(self, token: dict[str, Any], state: Any) -> str:
-        src = token.get("attrs", {}).get("url", "")
-        if src and not src.startswith(("http://", "https://", _S3_PLACEHOLDER)):
-            self.paths.append(src)
-        return super().image(token, state)
-
-    def link(self, token: dict[str, Any], state: Any) -> str:
-        href = token.get("attrs", {}).get("url", "")
-        if href and not href.startswith(("http://", "https://", "#", "mailto:", _S3_PLACEHOLDER)):
-            if "." in Path(href).name or "/" in href:
-                self.paths.append(href)
-        return super().link(token, state)
-
 
 def _collect_local_refs(text: str, base: Path) -> dict[str, Path]:
     """Return a mapping of {original_ref: resolved_absolute_path} for all
-    local references found in *text* (Markdown syntax + HTML img tags)
-    that resolve to existing files."""
-    extractor = _LocalRefExtractor()
-    mistune.create_markdown(renderer=extractor)(text)
-
-    # HTML <img src="..."> tags (mistune passes these through as raw HTML)
-    for m in _HTML_IMG_SRC.finditer(text):
-        src = m.group(1)
-        if not src.startswith(("http://", "https://", _S3_PLACEHOLDER)):
-            extractor.paths.append(src)
-
+    local references found in *text* that resolve to existing files."""
     result: dict[str, Path] = {}
-    for ref in extractor.paths:
-        if ref in result:
-            continue
+    for ref in markdown_local_refs(text):
         p = Path(ref)
         resolved = p if p.is_absolute() else (base / ref).resolve()
         if resolved.exists():
@@ -150,16 +110,9 @@ def _process_markdown(client: AuthenticatedClient | ContentHasher, md_path: Path
     ref_to_url: dict[str, str] = {}
     for ref, resolved in local_refs.items():
         key = _upload_one(client, resolved)
-        ref_to_url[ref] = f"{_S3_PLACEHOLDER}/{key}"
+        ref_to_url[ref] = f"{S3_PLACEHOLDER}/{key}"
 
-    # Rewrite Markdown syntax: ![...](path) and [...](path)
-    for ref, new_url in ref_to_url.items():
-        escaped = re.escape(ref)
-        text = re.sub(rf"(!?\[[^\]]*\]\()({escaped})(\))", rf"\g<1>{new_url}\g<3>", text)
-        # Rewrite HTML src attributes: src="path" or src='path'
-        text = re.sub(rf'(\bsrc=["\'])({escaped})(["\'])', rf"\g<1>{new_url}\g<3>", text)
-
-    return text.encode("utf-8")
+    return rewrite_markdown_refs(text, ref_to_url).encode("utf-8")
 
 
 def upload_file(

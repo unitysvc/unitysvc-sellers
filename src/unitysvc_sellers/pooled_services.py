@@ -25,23 +25,22 @@ skips ``pooled-services/`` and :func:`upload_directory` sends each folder to
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
-from unitysvc_core.utils import expand_presets
+from unitysvc_core.preparation import DiskReader, prepare_member_template
 
-from .utils import POOLED_SERVICES_DIRNAME, dump_canonical_json, is_hidden_path, load_data_file
+from .utils import (
+    POOLED_SERVICES_DIRNAME,
+    dump_canonical_json,
+    is_hidden_path,
+    load_data_file,
+    repository_root,
+)
 
 #: The member template's sub-folder in a pooled service folder.
 MEMBER_TEMPLATE_DIRNAME = "member-template"
-
-# template.json key -> (request body key, default file name); same convention
-# as ``usvc_admin templates upload``.
-_BODY_FILES = {
-    "provider_template_file": ("provider_template", "provider.json.j2"),
-    "offering_template_file": ("offering_template", "offering.json.j2"),
-    "listing_template_file": ("listing_template", "listing.json.j2"),
-}
 
 _DATA_SUFFIXES = (".json", ".toml")
 
@@ -99,61 +98,28 @@ def write_pooled_service_id(folder: Path, service_id: str) -> None:
     sidecar.write_text(dump_canonical_json(data), encoding="utf-8")
 
 
-def _inline_file_paths(node: Any) -> None:
-    """Replace preset-generated absolute file paths with portable content."""
-    if isinstance(node, dict):
-        file_path = node.get("file_path")
-        if isinstance(file_path, str):
-            path = Path(file_path)
-            if path.is_absolute() and path.is_file():
-                node["file_content"] = path.read_text(encoding="utf-8")
-                node["file_path"] = path.name
-        for value in node.values():
-            _inline_file_paths(value)
-    elif isinstance(node, list):
-        for item in node:
-            _inline_file_paths(item)
-
-
-def load_member_template(folder: Path) -> dict[str, Any]:
+def load_member_template(folder: Path, *, catalog_dir: Path | None = None) -> dict[str, Any]:
     """The member template of a pooled service folder, as an upload body.
 
-    Reads ``member-template/template.json``, names the template after the
-    pooled service folder (a declared ``name`` must match), carries the
-    ``template_id.json`` id when present, inlines the three ``.j2`` bodies and
-    expands ``$preset`` sentinels in the metadata.
+    Prepared by core (``member-template/template.json``, its three ``.j2``
+    bodies and ``$preset`` sentinels; the template is named after the folder),
+    with the id from ``template_id.json`` added when present.
     """
-    template_dir = folder / MEMBER_TEMPLATE_DIRNAME
-    meta_path = template_dir / "template.json"
-    if not meta_path.is_file():
-        raise ValueError(f"{folder}: missing {MEMBER_TEMPLATE_DIRNAME}/template.json")
-    data: dict[str, Any] = json.loads(meta_path.read_text(encoding="utf-8"))
-    for legacy in ("schema", "schema_version", "time_created"):
-        data.pop(legacy, None)
+    service_dir = Path(os.path.abspath(folder))
+    root = repository_root(service_dir, catalog_dir)
+    template_dir = (service_dir / MEMBER_TEMPLATE_DIRNAME).relative_to(root).as_posix()
+    try:
+        data = prepare_member_template(DiskReader(root), template_dir, name=folder.name)
+    except ValueError as exc:
+        raise ValueError(f"{folder}: {exc}") from exc
 
-    declared = data.get("name")
-    if declared is None:
-        data["name"] = folder.name
-    elif declared != folder.name:
-        raise ValueError(f"{meta_path}: name {declared!r} does not match the pooled service folder {folder.name!r}")
-
-    sidecar = template_dir / "template_id.json"
+    sidecar = folder / MEMBER_TEMPLATE_DIRNAME / "template_id.json"
     if sidecar.is_file():
         recorded = json.loads(sidecar.read_text(encoding="utf-8"))
         template_id = recorded.get("id") if isinstance(recorded, dict) else None
         if template_id:
             data["id"] = template_id
-
-    for file_key, (body_key, default_name) in _BODY_FILES.items():
-        file_name = data.pop(file_key, default_name)
-        body_path = template_dir / file_name
-        if not body_path.is_file():
-            raise ValueError(f"{template_dir}: missing {file_name} ({body_key})")
-        data[body_key] = body_path.read_text(encoding="utf-8")
-
-    expanded: dict[str, Any] = expand_presets(data)
-    _inline_file_paths(expanded)
-    return expanded
+    return data
 
 
 def write_member_template_id(folder: Path, template_id: str) -> None:
@@ -169,7 +135,9 @@ def write_member_template_id(folder: Path, template_id: str) -> None:
     sidecar.write_text(dump_canonical_json(record), encoding="utf-8")
 
 
-def build_pooled_service_payload(folder: Path, *, client: Any | None = None) -> dict[str, Any]:
+def build_pooled_service_payload(
+    folder: Path, *, client: Any | None = None, catalog_dir: Path | None = None
+) -> dict[str, Any]:
     """The ``POST /seller/platform-services`` body for one pooled service folder.
 
     The pooled service's own files go through the same loader as an ordinary
@@ -184,14 +152,16 @@ def build_pooled_service_payload(folder: Path, *, client: Any | None = None) -> 
     )
     if listing_file is None:
         raise ValueError(f"{folder}: missing listing.json")
-    provider_data, offering_data, listing_data, _ = _build_service_payload(listing_file, client=client)
+    provider_data, offering_data, listing_data, _ = _build_service_payload(
+        listing_file, client=client, catalog_dir=catalog_dir
+    )
     payload: dict[str, Any] = {
         "service_data": {
             "provider_data": provider_data,
             "offering_data": offering_data,
             "listing_data": listing_data,
         },
-        "member_template": load_member_template(folder),
+        "member_template": load_member_template(folder, catalog_dir=catalog_dir),
     }
     service_id = read_pooled_service_id(folder)
     if service_id:
@@ -259,7 +229,7 @@ def validate_pooled_service_folder(folder: Path, root: Path) -> list[str]:
         )
 
     try:
-        template = load_member_template(folder)
+        template = load_member_template(folder, catalog_dir=root)
         for key in ("version", "display_name", "service_type"):
             if not template.get(key):
                 errors.append(f"{rel}/{MEMBER_TEMPLATE_DIRNAME}/template.json: missing {key!r}")
