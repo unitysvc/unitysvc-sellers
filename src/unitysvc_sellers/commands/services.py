@@ -8,6 +8,7 @@ Commands:
 
 - ``list``      — query services with filtering / pagination
 - ``show``      — show full detail for one service
+- ``download-specs`` — fetch the spec ZIP a service was uploaded as
 - ``enable-testing`` — draft|rejected|suspended → pending, no tests (makes the
   service routable for on-wire testing; a pure status change)
 - ``submit``    — draft|rejected|suspended → pending AND run the activation tests
@@ -36,6 +37,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from ..exceptions import SellerSDKError
+from ..package_commands import download
 
 if TYPE_CHECKING:
     from ..aclient import AsyncClient
@@ -1218,6 +1220,9 @@ def _resolve_or_fetch_ids(
 # ---------------------------------------------------------------------------
 # submit / withdraw / deprecate
 # ---------------------------------------------------------------------------
+
+
+app.command("download-specs")(download)
 
 
 @app.command("submit")

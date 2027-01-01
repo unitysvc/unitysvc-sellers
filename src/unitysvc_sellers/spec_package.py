@@ -267,6 +267,16 @@ def specs_root(data_dir: Path) -> Path:
     return data_dir
 
 
+def is_catalog_zip(path: Path, root: Path) -> bool:
+    """Whether a ``.spec.zip`` at ``path``, under the ``specs_root`` ``root``, is a service of the catalog."""
+    if not path.name.endswith(SPEC_ZIP_SUFFIX) or not path.is_relative_to(root):
+        return False
+    parts = path.relative_to(root).parts
+    if is_hidden_path(path, root) or POOLED_SERVICES_DIRNAME in parts:
+        return False
+    return parts[0] not in (PACKED_DIRNAME, EXPANDED_DIRNAME) and not inside_service(path, root)
+
+
 def discover_spec_zips(data_dir: Path) -> list[Path]:
     """Every ``<name>.spec.zip`` of the catalog under ``data_dir``.
 
@@ -274,15 +284,7 @@ def discover_spec_zips(data_dir: Path) -> list[Path]:
     ``packed/`` and ``expanded/`` output trees.
     """
     root = specs_root(Path(data_dir))
-    found: list[Path] = []
-    for path in root.rglob(f"*{SPEC_ZIP_SUFFIX}"):
-        parts = path.relative_to(root).parts
-        if not path.is_file() or is_hidden_path(path, root) or POOLED_SERVICES_DIRNAME in parts:
-            continue
-        if parts[0] in (PACKED_DIRNAME, EXPANDED_DIRNAME) or inside_service(path, root):
-            continue
-        found.append(path)
-    return sorted(found)
+    return sorted(p for p in root.rglob(f"*{SPEC_ZIP_SUFFIX}") if p.is_file() and is_catalog_zip(p, root))
 
 
 def find_layout_conflicts(layouts: Iterable[tuple[str, str, Path]]) -> list[str]:

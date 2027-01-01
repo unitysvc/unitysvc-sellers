@@ -118,7 +118,8 @@ existing services.
 included, as a spec ZIP. The platform stores the files and gives them back:
 
 ```bash
-usvc seller specs download acme/chat-api    # get the files back
+usvc seller services download-specs acme/chat-api           # get the files back as a ZIP
+usvc seller services download-specs acme/chat-api --unpack  # or as a folder to edit
 ```
 
 [Param files](many-services.md) are not packed: they are sent as their template
@@ -161,12 +162,17 @@ platforms, each with its own file:
 usvc seller specs upload packed/acme/chat-api.spec.zip --sidecar staging.service.json
 ```
 
-`download` works for services uploaded as ZIPs. It writes `<name>.spec.zip` and
-`<name>.service.json` under `specs/`, or where `--output` says.
+`services download-specs` works for services uploaded as ZIPs. It writes
+`<name>.spec.zip` and `<name>.service.json` under the current directory, or where
+`--output` says. With `--unpack` it writes the service folder and its identity
+file instead: `<name>/`, or `pooled-services/<name>/` for a
+[pooled service](publish-platform-services.md). It changes nothing if a file
+there differs, or its identity file names another service, unless you pass
+`--force`.
 
 ### The first upload after upgrading
 
-Versions before 0.3.38 sent folders without their files unless asked to. The
+Versions before 0.3.37 sent folders without their files unless asked to. The
 next upload of such a service stores them, even when nothing else
 changed, and `--state` sends it again by itself. For an unchanged `active`
 service this makes a [revision](operate.md#change-a-live-service-by-uploading)
