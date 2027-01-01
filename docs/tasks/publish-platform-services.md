@@ -63,9 +63,10 @@ usvc seller specs upload labs/llm-fast    # one pooled service
 ```
 
 `specs validate` checks each pooled service folder's three files, its names,
-its `/p` addresses and that its member template loads. The template language,
-ownership and address conflicts are checked by the platform at upload. The
-ordinary service commands skip `pooled-services/`: it is never uploaded as an
+its `/p` addresses and its member template: `template.json` needs a
+`parameter_schema` with a `default` for every parameter, and the template must
+render from those defaults, attaching no file. Ownership and address conflicts
+are checked by the platform at upload. The ordinary service commands skip `pooled-services/`: it is never uploaded as an
 ordinary service.
 
 After an upload, the pooled service's id is written to

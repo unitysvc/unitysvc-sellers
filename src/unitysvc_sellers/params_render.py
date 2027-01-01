@@ -28,17 +28,27 @@ import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from unitysvc_core.local_template import (
+    PARAMETER_SCHEMA_FILE,
+    load_local_template,
+    local_parameters,
+    render_local_service,
+    validate_local_template,
+)
+from unitysvc_core.template_render import FormRenderError
 from unitysvc_core.utils import deep_merge_dicts
 
 from .pooled_services import MEMBER_TEMPLATE_DIRNAME, find_pooled_service_folders, pooled_service_sidecar
 from .spec_package import SPEC_ZIP_SUFFIX, sidecar_for_zip
-from .template_populate import _deprecate_service, _sanitize_dirname, populate_from_iterator
+from .template_files import template_attaches_files
+from .template_populate import _deprecate_service, _sanitize_dirname, _smart_write_json, populate_from_iterator
 from .utils import (
     EXPANDED_DIRNAME,
     LEGACY_MEMBER_SERVICES_DIRNAME,
@@ -51,6 +61,8 @@ from .utils import (
     member_services_index,
 )
 
+_PATH_KEYS = ("name", "service_name", "provider_name")
+
 
 class ParamRenderError(ValueError):
     """A param file could not be resolved or rendered (bad template, name clash, …)."""
@@ -60,6 +72,20 @@ class ParamRenderError(ValueError):
 # ``materialized_param_specs`` before it chdirs into the ephemeral render copy.
 # ``None`` outside that window (concrete repos, non-CLI callers).
 _invocation_cwd: Path | None = None
+# (real repo root, ephemeral render copy of it) inside the same window.
+_render_copy: tuple[Path, Path] | None = None
+
+
+def source_path(path: Path) -> Path:
+    """The committed file or directory behind *path*, which may point into the
+    ephemeral render copy made by ``materialized_param_specs``."""
+    if _render_copy is None:
+        return path
+    real, copy = _render_copy
+    try:
+        return real / path.resolve().relative_to(copy.resolve())
+    except ValueError:
+        return path
 
 
 def invocation_cwd() -> Path:
@@ -165,6 +191,34 @@ def _template_files(tdir: Path) -> list[Path]:
     ]
 
 
+def _populate(tdir: Path, contexts: list[dict[str, Any]], into_root: Path) -> None:
+    """Write the service folder of each context under *into_root*.
+
+    A template the platform would take (it has a ``parameter_schema.json`` and
+    attaches no files) is rendered as the platform renders it, with schema
+    defaults and ``seller.*``. Any other is expanded locally. A service that
+    does not render gets no folder, and a warning says why.
+    """
+    managed = (tdir / PARAMETER_SCHEMA_FILE).is_file() and not template_attaches_files(tdir)
+    if not managed:
+        with contextlib.redirect_stdout(io.StringIO()):
+            populate_from_iterator(iter(contexts), templates_dir=tdir, output_dir=into_root, deprecate_missing=False)
+        return
+    for ctx in contexts:
+        try:
+            template = load_local_template(tdir)
+            declared = (template.parameter_schema or {}).get("properties", {})
+            parameters = {k: v for k, v in ctx.items() if k in declared or k not in _PATH_KEYS}
+            data = render_local_service(template, local_parameters(template, ctx["service_name"], parameters))
+        except FormRenderError as exc:
+            print(f"Warning: {ctx['service_name']} was not rendered: {exc}", file=sys.stderr)
+            continue
+        folder = into_root / ctx["name"]
+        folder.mkdir(parents=True, exist_ok=True)
+        for kind, document in data.items():
+            _smart_write_json(folder / f"{kind.removesuffix('_data')}.json", document)
+
+
 def _repo_root_for(param_file: Path) -> Path:
     """The nearest ancestor that contains a template root."""
     for parent in param_file.parents:
@@ -234,6 +288,61 @@ def discover_local_param_files(root: Path) -> list[Path]:
 def discover_system_param_files(root: Path) -> list[Path]:
     """Param files under ``root`` that must be rendered by the backend."""
     return [p for p in discover_param_files(root) if not is_local_param_file(p)]
+
+
+def _template_dirs_of(start: Path) -> list[Path]:
+    """The template directories of the repo at *start* (a repo root or its
+    ``specs/``), so a template no param file uses yet is checked too."""
+    roots = [start / "templates", start / "services" / "templates"]
+    if start.name == "specs":
+        roots.append(start.parent / "templates")
+    found: list[Path] = []
+    for root in roots:
+        if root.is_dir():
+            found.extend(d for d in (root, *root.iterdir()) if (d / "offering.json.j2").is_file())
+    return found
+
+
+def check_local_templates(start: Path) -> tuple[list[str], list[str]]:
+    """Check the local templates under *start*, and every param file using them,
+    against the platform's template rules (unitysvc#3377).
+
+    The expanded folders ``specs`` commands work on are rendered leniently;
+    this is the check that the platform would render the same templates. A
+    template that attaches files never reaches the platform as a template, so
+    only its expanded specs are validated, and a warning says so.
+
+    Returns ``(errors, warnings)``.
+    """
+    start = source_path(start.resolve())
+    groups: dict[Path, dict[str, tuple[str, dict[str, Any]]]] = {d.resolve(): {} for d in _template_dirs_of(start)}
+    errors: list[str] = []
+    for param_file in discover_param_files(start):
+        label = param_file.relative_to(start).as_posix()
+        try:
+            data = load_param_data(param_file)
+            template_dir = _resolve_template_dir_or_none(param_file, data.get("template"))
+            if template_dir is None:
+                continue  # system template: the platform's to render
+            parameters = data.get("parameters")
+            if not isinstance(parameters, dict):
+                errors.append(f"{label}: 'parameters' must be a JSON object")
+                continue
+            groups.setdefault(template_dir.resolve(), {})[label] = (_service_name_for(param_file), parameters)
+        except (OSError, ValueError) as exc:
+            errors.append(f"{label}: {exc}")
+
+    warnings: list[str] = []
+    for template_dir, services in sorted(groups.items()):
+        shown = os.path.relpath(template_dir, start)
+        if template_attaches_files(template_dir):
+            warnings.append(
+                f"{shown}: attaches local files, so its services are uploaded as direct JSON, "
+                "with no link to the template"
+            )
+            continue
+        errors.extend(f"{shown}: {e}" for e in validate_local_template(template_dir, services))
+    return errors, warnings
 
 
 def _service_name_for(param_file: Path) -> str:
@@ -452,18 +561,14 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
 
         for tdir, items in groups.items():
             specs_root = _specs_root_for(items[0][0])
-            # Reuse the populator's render engine; silence its progress output
-            # (this is an internal expansion, not a user-facing populate).
-            with contextlib.redirect_stdout(io.StringIO()):
-                populate_from_iterator(
-                    iter([ctx for _pf, ctx in items]),
-                    templates_dir=tdir,
-                    output_dir=specs_root,
-                    deprecate_missing=False,
-                )
+            _populate(tdir, [ctx for _pf, ctx in items], specs_root)
             extras = [f for f in tdir.iterdir() if f.is_file() and f.name not in (_NON_BUNDLED | {"provider.json"})]
             for pf, ctx in items:
                 folder = specs_root / ctx["name"]
+                if not folder.is_dir():
+                    # It did not render: ``specs validate`` reports why, and
+                    # the param file stays as it is.
+                    continue
                 # Bundle the template's other files (e.g. connectivity.sh.j2)
                 # so the folder is self-contained (provider.json already copied).
                 for f in extras:
@@ -533,8 +638,9 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
 
         # Point the whole cwd-rooted pipeline at the isolated copy, keeping
         # the real invocation dir reachable for user-facing artifact writes.
-        global _invocation_cwd
+        global _invocation_cwd, _render_copy
         _invocation_cwd = original_cwd
+        _render_copy = (repo_root, tmp)
         os.chdir(tmp)
         yield [folder for folder, _ in rendered]
 
@@ -542,6 +648,7 @@ def materialized_param_specs(root: Path) -> Iterator[list[Path]]:
         _invocation_cwd = None
         for folder, _ in rendered:
             _RENDERED_INPUTS.pop(folder.resolve(), None)
+        _render_copy = None
         os.chdir(original_cwd)
         for source_sidecar, real_sidecar in sidecar_pairs:
             # Round-trip the backend-assigned service_id and the local
@@ -768,9 +875,10 @@ def _render_one(ctx: dict[str, Any], tdir: Path, into_root: Path, *, source_base
     populate the templates, bundle the template's extra files, then post-process.
     Shared by the nested and ``--flat`` expand paths.
     """
-    with contextlib.redirect_stdout(io.StringIO()):
-        populate_from_iterator(iter([ctx]), templates_dir=tdir, output_dir=into_root, deprecate_missing=False)
+    _populate(tdir, [ctx], into_root)
     leaf = into_root / ctx["name"]
+    if not leaf.is_dir():
+        raise ParamRenderError(f"{ctx['service_name']} did not render")
     # Bundle the template's other files (e.g. connectivity.sh.j2) so the folder
     # is self-contained (provider.json is already copied by the populator).
     extras = [f for f in tdir.iterdir() if f.is_file() and f.name not in (_NON_BUNDLED | {"provider.json"})]

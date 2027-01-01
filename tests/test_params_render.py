@@ -318,20 +318,112 @@ def test_write_params_replaces_expanded_folders(tmp_path: Path) -> None:
     assert param.read_text().endswith("}\n")
 
 
-def test_validate_command_accepts_param_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    root = _make_repo(
-        tmp_path, params={"resp200": {"status": 200, "label": "OK"}, "resp404": {"status": 404, "label": "NF"}}
-    )
+def _make_platform_ready(root: Path) -> Path:
+    """Give ``_make_repo``'s template what the platform requires: a schema with
+    defaults, and no attached file. Returns the template directory."""
+    tdir = root / "templates" / "resp"
+    schema = {
+        "type": "object",
+        "properties": {
+            "status": {"type": "integer", "default": 200},
+            "label": {"type": "string", "default": "OK"},
+            "service_name": {"type": "string", "default": "unitysvc/example"},
+        },
+    }
+    (tdir / "parameter_schema.json").write_text(json.dumps(schema) + "\n")
+    listing = LISTING_J2[: LISTING_J2.index('  "documents"')]
+    listing += '  "documents": {"Connectivity test": {"$doc_preset": "llm_connectivity"}}\n}\n'
+    (tdir / "listing.json.j2").write_text(listing)
+    return tdir
+
+
+def _run_validate(root: Path, monkeypatch: pytest.MonkeyPatch, *args: str):
     monkeypatch.chdir(root)
     from typer.testing import CliRunner
 
     from unitysvc_sellers.cli import app
 
-    result = CliRunner().invoke(app, ["specs", "validate"])
+    return CliRunner().invoke(app, ["specs", "validate", *args], env={"COLUMNS": "300"})
+
+
+def test_validate_command_accepts_param_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _make_repo(
+        tmp_path, params={"resp200": {"status": 200, "label": "OK"}, "resp404": {"status": 404, "label": "NF"}}
+    )
+    _make_platform_ready(root)
+    result = _run_validate(root, monkeypatch)
     assert result.exit_code == 0, result.output
     assert "2 service folder(s) are valid" in result.output
     # no rendered folders left behind
     assert not (root / "specs" / "unitysvc" / "resp200").exists()
+
+
+@pytest.mark.parametrize("with_unused_file", [True, False])
+def test_validate_renders_a_template_as_the_platform_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, with_unused_file: bool
+) -> None:
+    """``seller.*`` and schema defaults resolve, and the service is still validated."""
+    root = _make_repo(tmp_path, params={"resp200": {"status": 200}})
+    tdir = _make_platform_ready(root)
+    (tdir / "offering.json.j2").write_text(
+        OFFERING_J2.replace("{{ label }}", "{{ seller.name }} {{ label }}")
+    )
+    if not with_unused_file:
+        (tdir / "connectivity.sh.j2").unlink()
+    result = _run_validate(root, monkeypatch)
+    assert result.exit_code == 0, result.output
+    assert "1 service folder(s) are valid" in result.output
+
+
+def test_validate_requires_a_parameter_schema(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _make_repo(tmp_path)
+    (_make_platform_ready(root) / "parameter_schema.json").unlink()
+    result = _run_validate(root, monkeypatch)
+    assert result.exit_code == 1, result.output
+    assert "templates/resp: missing parameter_schema.json" in result.output
+
+
+def test_validate_rejects_what_the_platform_would(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _make_repo(tmp_path, params={"resp200": {"status": 200, "label": "OK", "extra": 1}})
+    tdir = _make_platform_ready(root)
+    (tdir / "offering.json.j2").write_text(OFFERING_J2.replace("{{ label }}", "{% for c in label %}{% endfor %}"))
+    result = _run_validate(root, monkeypatch)
+    assert result.exit_code == 1, result.output
+    assert "For is not allowed in templates" in result.output
+    assert "unknown parameter(s) ['extra']" in result.output
+    assert "specs/unitysvc/resp200.json" in result.output
+
+
+def test_validate_accepts_attached_files_as_direct_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``specs upload`` sends such a service as direct JSON, so no platform template rule applies."""
+    root = _make_repo(tmp_path, params={"resp200": {"status": 200, "label": "OK"}})
+    (root / "templates" / "resp" / "listing.json.j2").write_text(LISTING_J2)
+    result = _run_validate(root, monkeypatch)
+    assert result.exit_code == 0, result.output
+    assert "templates/resp: attaches local files" in result.output
+    assert "uploaded as direct JSON" in result.output
+
+
+def test_validate_rejects_a_missing_attached_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _make_repo(tmp_path, params={"resp200": {"status": 200, "label": "OK"}})
+    (root / "templates" / "resp" / "listing.json.j2").write_text(
+        LISTING_J2.replace("connectivity.sh.j2", "absent.sh.j2")
+    )
+    result = _run_validate(root, monkeypatch)
+    assert result.exit_code == 1, result.output
+    assert "absent.sh.j2" in result.output
+
+
+def test_validate_checks_templates_from_the_specs_directory_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _make_repo(tmp_path)
+    (_make_platform_ready(root) / "parameter_schema.json").unlink()
+    result = _run_validate(root, monkeypatch, str(root / "specs"))
+    assert result.exit_code == 1, result.output
+    assert "missing parameter_schema.json" in result.output
 
 
 def test_failed_artifacts_land_in_invocation_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -823,3 +915,12 @@ def test_the_override_companion_is_not_consulted(tmp_path: Path) -> None:
     write_params_from_iterator(it(), specs)
 
     assert _params_of(specs, "p/m")["parameter_count"] is None
+
+
+def test_validate_accepts_the_merge_filter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _make_repo(tmp_path)
+    tdir = _make_platform_ready(root)
+    offering = tdir / "offering.json.j2"
+    offering.write_text('{% set merged = {"a": label} | merge({"b": status}) %}' + offering.read_text())
+    result = _run_validate(root, monkeypatch)
+    assert result.exit_code == 0, result.output

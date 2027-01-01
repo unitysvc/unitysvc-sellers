@@ -90,6 +90,20 @@ def _pooled_service(root: Path, *, service_id: str | None = None, template_id: s
     return folder
 
 
+def _member_template_bodies(folder: Path) -> None:
+    """Bodies that render into valid documents (the default ones are ``{}``)."""
+    template = folder / "member-template"
+    (template / "provider.json.j2").write_text(
+        """{"name": "{{ seller.name }}", "contact_email": "{{ seller.contact_email }}",
+        "homepage": "{{ seller.homepage }}"}"""
+    )
+    (template / "offering.json.j2").write_text(
+        """{"name": "{{ platform_service.name }}", "service_type": "llm",
+        "summary": "Member.", "description": "Member capacity."}"""
+    )
+    (template / "listing.json.j2").write_text('{"list_price": {{ platform_service.list_price | tojson }}}')
+
+
 # --- discovery ----------------------------------------------------------------
 
 
@@ -248,10 +262,41 @@ def test_validate_checks_pooled_services(tmp_path: Path) -> None:
 
     from unitysvc_sellers.specs_layout import app as validate_app
 
-    _pooled_service(tmp_path, service_id=SERVICE_ID)
+    _member_template_bodies(_pooled_service(tmp_path, service_id=SERVICE_ID))
     result = CliRunner().invoke(validate_app, [str(tmp_path), "--has-service-id"])
     assert result.exit_code == 0, result.output
     assert "1 pooled service(s)" in result.output
+
+
+@pytest.mark.parametrize(
+    ("schema", "offering_extra", "expected"),
+    [
+        (None, "", "missing parameter_schema"),
+        ({"type": "object", "properties": {"model": {"type": "string"}}}, "", "missing defaults: ['model']"),
+        ({}, "{% for x in [] %}{% endfor %}", "For is not allowed in templates"),
+        ({}, "{{ nope }}", "missing template variable"),
+    ],
+)
+def test_validate_checks_the_member_template_renders(
+    tmp_path: Path, schema: dict | None, offering_extra: str, expected: str
+) -> None:
+    from unitysvc_sellers.pooled_services import validate_pooled_service_folder
+
+    folder = _pooled_service(tmp_path)
+    _member_template_bodies(folder)
+    meta_path = folder / "member-template" / "template.json"
+    meta = json.loads(meta_path.read_text())
+    if schema is None:
+        del meta["parameter_schema"]
+    else:
+        meta["parameter_schema"] = schema
+    _write(meta_path, meta)
+    offering = folder / "member-template" / "offering.json.j2"
+    offering.write_text(offering_extra + offering.read_text())
+
+    errors = validate_pooled_service_folder(folder, tmp_path)
+
+    assert any(expected in e for e in errors), errors
 
 
 def test_validate_reports_pooled_service_problems(tmp_path: Path) -> None:

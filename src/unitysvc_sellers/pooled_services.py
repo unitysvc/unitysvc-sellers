@@ -169,6 +169,37 @@ def build_pooled_service_payload(
     return payload
 
 
+def _check_member_template(template: dict[str, Any], service: dict[str, Any], service_id: str | None) -> None:
+    """The platform's checks of a member template: every parameter has a
+    default, it renders with defaults only against its pooled service, and it
+    attaches no file. Raises ValueError."""
+    from unitysvc_core.template_render import (
+        TemplateSpec,
+        check_no_local_attachments,
+        validate_parameter_schema_defaults,
+        validate_template_renderable,
+    )
+
+    schema = template.get("parameter_schema")
+    if not isinstance(schema, dict):
+        raise ValueError("missing parameter_schema (declare every parameter, each with a default)")
+    spec = TemplateSpec(
+        parameter_schema=validate_parameter_schema_defaults(schema),
+        constants=template.get("constants") or {},
+        provider_template=template["provider_template"],
+        offering_template=template["offering_template"],
+        listing_template=template["listing_template"],
+    )
+    name = service.get("name") or ""
+    context = {
+        "id": service_id,
+        "name": name,
+        "display_name": service.get("display_name") or name,
+        "list_price": service.get("list_price"),
+    }
+    check_no_local_attachments(validate_template_renderable(spec, platform_service=context))
+
+
 def validate_pooled_service_folder(folder: Path, root: Path) -> list[str]:
     """Offline checks of one ``pooled-services/<provider>/<name>/`` folder.
 
@@ -177,8 +208,9 @@ def validate_pooled_service_folder(folder: Path, root: Path) -> list[str]:
     provider and the service name, the listing declares its ``/p`` address
     (core's ``validate_platform_listing_base_urls``, the platform's own
     rule), and the member template loads (named after the folder, its bodies
-    present). Not checked here: the template language,
-    ownership and address conflicts — the platform refuses those at upload.
+    present, its parameters all defaulted, and it renders with defaults only).
+    Not checked here: ownership and address conflicts — the platform refuses
+    those at upload.
     """
     from pydantic import ValidationError
     from unitysvc_core.models import (
@@ -233,6 +265,8 @@ def validate_pooled_service_folder(folder: Path, root: Path) -> list[str]:
         for key in ("version", "display_name", "service_type"):
             if not template.get(key):
                 errors.append(f"{rel}/{MEMBER_TEMPLATE_DIRNAME}/template.json: missing {key!r}")
+        if "listing" in data:
+            _check_member_template(template, data["listing"], read_pooled_service_id(folder))
     except Exception as exc:  # noqa: BLE001
         errors.append(f"{rel}: {exc}")
     return errors

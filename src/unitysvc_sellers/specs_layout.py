@@ -37,11 +37,12 @@ from typing import Any
 import typer
 import unitysvc_core
 from rich.console import Console
+from rich.markup import escape
 from unitysvc_core.parameter_usage import validate_required_parameter_usage
 from unitysvc_core.validator import DataValidator
 
 from .instance_spec_source import check_remote_instance_spec
-from .params_render import discover_system_param_files, validate_system_param_file
+from .params_render import check_local_templates, discover_system_param_files, validate_system_param_file
 from .pooled_services import (
     find_pooled_service_folders,
     read_pooled_service_id,
@@ -275,6 +276,13 @@ def validate(
 
     Each ``<name>.spec.zip`` is checked the same way, and a service written in
     two layouts is an error.
+
+    Local templates (``templates/``) are also rendered as the platform renders
+    them: the template language, a ``parameter_schema.json`` with a default for
+    every parameter, a render with defaults only and one per param file, and one
+    ``service_type`` per template. A template that attaches files is uploaded as
+    direct JSON instead, so only its expanded specs and their files are checked,
+    with a warning.
     """
     start = (specs_dir or Path.cwd()).resolve()
     if not start.exists():
@@ -298,17 +306,20 @@ def validate(
         console.print("[green]✓ The ZIP is valid![/green]")
         return
 
+    template_errors, template_warnings = check_local_templates(start)
+    for warning in template_warnings:
+        console.print(f"[yellow]![/yellow] {escape(warning)}")
     system_params = discover_system_param_files(start)
     folders = find_service_folders(root)
     platform_folders = find_pooled_service_folders(start)
     archives = discover_spec_zips(start)
-    if not folders and not system_params and not platform_folders and not archives:
+    if not folders and not system_params and not platform_folders and not archives and not template_errors:
         console.print(
             f"[red]✗[/red] No service folders, system-template param files or pooled services found under {start}"
         )
         raise typer.Exit(1)
 
-    validation_errors: list[str] = catalog_layout_conflicts(start)
+    validation_errors: list[str] = [*template_errors, *catalog_layout_conflicts(start)]
     for archive in archives:
         validation_errors.extend(validate_spec_zip(validator, archive, zip_service_name(archive, start)))
         if has_service_id:
