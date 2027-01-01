@@ -220,7 +220,7 @@ def _refuse_second_layout(name: str, target: Path, *, unpacking: bool) -> None:
     if unpacking:
         if not target.is_relative_to(here) or is_hidden_path(target, here):
             return
-        if target.relative_to(here).parts[0] in (PACKED_DIRNAME, EXPANDED_DIRNAME):
+        if target.relative_to(here).parts[:1] in ((PACKED_DIRNAME,), (EXPANDED_DIRNAME,)):
             return
     elif not is_catalog_zip(target, specs_root(here)):
         return

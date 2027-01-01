@@ -859,6 +859,19 @@ class TestCli:
             result = self._download(monkeypatch, files, "acme/chat", "-o", output)
             assert result.exit_code == 0, result.output
 
+    def test_unpack_into_dot(self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        files = self._downloaded(repo)
+        here = tmp_path / "chat"
+        here.mkdir()
+        monkeypatch.chdir(here)
+
+        result = self._download(monkeypatch, files, "acme/chat", "--unpack", "-o", ".")
+
+        assert result.exit_code == 0, result.output
+        written = _snapshot(here)
+        assert json.loads(written.pop("service.json")) == {"service_id": "id-1"}
+        assert written == files
+
     def test_validate_checks_folders_and_zips(self, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         folder = _write_service(repo)
         other = _write_service(repo, "acme/other")
