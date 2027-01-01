@@ -303,7 +303,8 @@ usvc seller specs expand acme/notes-app
 ```
 
 `expand` overwrites nothing without `--force`: it lists what it would replace
-and stops. A file that already holds what would be written
+and stops. It refuses, with or without `--force`, to write into `specs/`,
+through a symlink, or where it would hide a service. A file that already holds what would be written
 (ignoring `time_created`) is left as it is, and files that `expand` does not
 write are never removed. So after a template change, use `--force`, and delete
 the folder first if you want no leftovers.
@@ -346,7 +347,10 @@ Refused, also with `--force`:
 - a member of a pooled service, which must come from the pooled service's
   template;
 - the same service written under `member-services/` or `pooled-services/`;
-- a path through a symlink, and a folder that holds other services;
+- a path through a symlink, including a linked `specs/` or `services/`
+  directory (the repository itself may be reached through a link);
+- a folder that holds other services (`.spec.zip`, param files or service
+  folders), which would no longer be found;
 - a local template that reads `seller.*` (in a body, an included file or a
   schema default the param file does not override), which only the platform can
   fill in: replace it with a parameter first.

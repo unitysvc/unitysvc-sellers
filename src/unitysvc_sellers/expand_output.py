@@ -2,7 +2,10 @@
 
 A destination that already holds the same content is left untouched. One that
 holds something else is only replaced with ``--force``. Nothing is written
-through a symlink, with or without it.
+through a symlink, with or without it: the catalog's own directories
+(``services/``, ``specs/``, ``expanded/``) may not be links, though the
+repository itself may be reached through one, and an ``--output-dir`` named by
+the user may be one.
 """
 
 from __future__ import annotations
@@ -59,6 +62,15 @@ def same_content(new: Path, old: Path) -> bool:
         return False
     data = _without_time(new)
     return data is not None and data == _without_time(old)
+
+
+def refuse_linked_catalog_dir(directory: Path) -> None:
+    """Refuse a ``specs/`` or ``expanded/`` that is a link, or is in a linked ``services/``."""
+    directory = Path(os.path.abspath(directory))
+    services = [directory.parent] if directory.parent.name == "services" else []
+    for path in (directory, *services):
+        if path.is_symlink():
+            raise ExpandError(f"{path} is a symlink; nothing was changed.")
 
 
 def refuse_symlinks(root: Path, path: Path) -> None:
@@ -124,19 +136,38 @@ def apply(plan: Plan, staging_parent: Path, *, remove: list[Path] | None = None)
             make_dirs(dest.parent)
             written.append(dest)
             shutil.copy(source, dest)
-    except BaseException:
-        for dest in written:
-            dest.unlink(missing_ok=True)
-        # If one cannot be put back this raises, and the originals stay in ``staging``.
-        for path, kept in reversed(moved):
-            os.rename(kept, path)
-        if staging is not None:
-            shutil.rmtree(staging, ignore_errors=True)
-        for directory in reversed(created_dirs):
-            with contextlib.suppress(OSError):
-                directory.rmdir()
+    except BaseException as error:
+        _roll_back(error, written, created_dirs, moved, staging)
         raise
     shutil.rmtree(staging, ignore_errors=True)
+
+
+def _roll_back(
+    error: BaseException,
+    written: list[Path],
+    created_dirs: list[Path],
+    moved: list[tuple[Path, Path]],
+    staging: Path | None,
+) -> None:
+    """Undo a failed :func:`apply`. It raises nothing, so that *error* is what is reported."""
+    # What is new goes first: a new directory may stand where an original file was.
+    for dest in written:
+        with contextlib.suppress(OSError):
+            dest.unlink()
+    for directory in reversed(created_dirs):
+        with contextlib.suppress(OSError):
+            directory.rmdir()
+    stranded: list[str] = []
+    for path, kept in reversed(moved):
+        try:
+            os.rename(kept, path)
+        except OSError as exc:
+            stranded.append(f"could not restore {path} ({exc}); it is at {kept}")
+    if stranded:
+        for note in stranded:
+            error.add_note(note)
+    elif staging is not None:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 def write_expansion(built: Path, folder: Path, root: Path, *, force: bool) -> None:

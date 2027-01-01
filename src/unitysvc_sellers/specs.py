@@ -21,12 +21,14 @@ from .local_templates import TemplateResolver, declared_parameters
 from .params_render import (
     ParamRenderError,
     _resolve_template_dir_or_none,
+    check_expansion_target,
     expand_param_file,
     expand_service_folder,
     is_param_file,
     load_param_data,
     materialized_param_specs,
     service_name_for_param,
+    specs_root_for_param,
 )
 from .pooled_services import (
     find_pooled_service_folders,
@@ -34,24 +36,15 @@ from .pooled_services import (
     read_pooled_service_id,
 )
 from .utils import (
+    EXPANDED_DIRNAME,
     MEMBER_SERVICES_DIRNAMES,
     find_files_by_pattern,
     load_data_file,
-    member_services_index,
     read_service_id,
 )
 
 app = typer.Typer(help="Local operations on the flat specs/ layout (validate, format, pack, upload, test, etc.)")
 console = Console()
-
-
-def _system_expand_root(param_file: Path) -> Path:
-    """Return the persistent inspection root for either param-file layout."""
-    index = member_services_index(param_file.parts)
-    if index is not None:
-        platform_root = param_file.parents[len(param_file.parents) - 1 - index]
-        return platform_root.parent / "expanded"
-    return param_file.parents[2] / "expanded"
 
 
 def _expand_system_param_file(
@@ -70,10 +63,10 @@ def _expand_system_param_file(
     """
     rendered = _preview_system_param_file(client, param_file)
     service_name = service_name_for_param(param_file)
-    expanded_root = Path(output_dir) if output_dir is not None else _system_expand_root(param_file)
+    specs_root = specs_root_for_param(param_file)
+    expanded_root = Path(output_dir) if output_dir is not None else specs_root.parent / EXPANDED_DIRNAME
     folder = expanded_root if flat else expanded_root / service_name
-    if output_dir is None and expanded_root.is_symlink():
-        raise ParamRenderError(f"{expanded_root} is a symlink; nothing was written.")
+    check_expansion_target(folder, specs_root, default=output_dir is None)
     with tempfile.TemporaryDirectory() as tmp:
         for kind, body in rendered.items():
             (Path(tmp) / f"{kind}.json").write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
@@ -420,6 +413,10 @@ def expand_service(
         raise typer.Exit(1) from exc
     except ExpandError as exc:
         console.print(f"✗ {exc}", style="red", markup=False, soft_wrap=True)
+        raise typer.Exit(1) from exc
+    except OSError as exc:
+        notes = "".join(f"\n  {note}" for note in getattr(exc, "__notes__", []))
+        console.print(f"✗ Could not write the expansion: {exc}{notes}", style="red", markup=False, soft_wrap=True)
         raise typer.Exit(1) from exc
     console.print(f"[green]✓[/green] Expanded to {folder}")
     if output_dir is None:

@@ -44,7 +44,7 @@ from unitysvc_core.local_template import (
 from unitysvc_core.template_render import FormRenderError, render_service_data, synthetic_seller_context
 from unitysvc_core.utils import deep_merge_dicts
 
-from .expand_output import free_name, write_expansion
+from .expand_output import free_name, refuse_linked_catalog_dir, write_expansion
 from .local_templates import TEMPLATE_ID_FILE
 from .pooled_services import MEMBER_TEMPLATE_DIRNAME, find_pooled_service_folders, pooled_service_sidecar
 from .spec_package import SPEC_ZIP_SUFFIX, sidecar_for_zip
@@ -1081,7 +1081,7 @@ def expand_param_file(
     source_base = specs_root / service_name
 
     folder = expanded_root if flat else expanded_root / service_name
-    _check_default_root(expanded_root, output_dir)
+    check_expansion_target(folder, specs_root, default=output_dir is None)
     with tempfile.TemporaryDirectory() as tmp:
         leaf = _render_one(ctx, tdir, Path(tmp), source_base=source_base, specs_root=specs_root)
         write_expansion(leaf, folder, expanded_root, force=force)
@@ -1109,7 +1109,7 @@ def expand_service_folder(
     expanded_root = Path(output_dir) if output_dir is not None else specs_root.parent / EXPANDED_DIRNAME
     folder = expanded_root if flat else expanded_root / service_name
 
-    _check_default_root(expanded_root, output_dir)
+    check_expansion_target(folder, specs_root, default=output_dir is None)
     with tempfile.TemporaryDirectory() as tmp:
         built = Path(tmp) / "service"
         # Identity stays in the formal tree, never the inspection copy.
@@ -1120,10 +1120,32 @@ def expand_service_folder(
     return folder
 
 
-def _check_default_root(expanded_root: Path, output_dir: Path | None) -> None:
-    """The default ``expanded/`` tree must be in the repository; ``--output-dir`` is the user's choice."""
-    if output_dir is None and expanded_root.is_symlink():
-        raise ParamRenderError(f"{expanded_root} is a symlink; nothing was written.")
+def check_expansion_target(folder: Path, specs_root: Path, *, default: bool) -> None:
+    """Refuse an inspection render that would write into the catalog.
+
+    The default ``expanded/`` tree may not be a link; ``--output-dir``
+    (``default=False``) is the user's choice, but not one inside ``specs/`` or
+    above services it would hide.
+    """
+    if default:
+        refuse_linked_catalog_dir(specs_root.parent / EXPANDED_DIRNAME)
+    repo = specs_root.parent.parent if specs_root.parent.name == "services" else specs_root.parent
+    real, repo = folder.resolve(), repo.resolve()
+    if real.is_relative_to(specs_root.resolve()):
+        raise ParamRenderError(f"{folder} is inside specs/; nothing was written.")
+    if not real.is_relative_to(repo) or EXPANDED_DIRNAME in real.relative_to(repo).parts:
+        return
+    if found := hidden_services(folder):
+        raise ParamRenderError(f"{folder} would hide other services ({found[0]}); nothing was written.")
+
+
+def hidden_services(folder: Path) -> list[Path]:
+    """The services defined below *folder* that would stop being found if it held a listing."""
+    if not folder.is_dir() or (folder / "listing.json").is_file() or (folder / "listing.toml").is_file():
+        return []  # nothing there, or a service already, which hides what is below it
+    found = [p for name in ("listing.json", "listing.toml", f"*{SPEC_ZIP_SUFFIX}") for p in folder.rglob(name)]
+    found += [p for p in folder.rglob("*.json") if is_param_file(p)]
+    return sorted(p for p in found if not is_hidden_path(p, folder))
 
 
 # Keys that ``materialized_param_specs`` injects from the param file's path, so

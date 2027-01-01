@@ -35,11 +35,19 @@ from unitysvc_core.template_render import (
 )
 from unitysvc_core.validator import DataValidator
 
-from .expand_output import ExpandError, Plan, apply, plan_writes, refuse_symlinks, rendered_files
+from .expand_output import (
+    ExpandError,
+    Plan,
+    apply,
+    plan_writes,
+    refuse_linked_catalog_dir,
+    refuse_symlinks,
+    rendered_files,
+)
 from .local_templates import declared_parameters
 from .params_render import (
     ParamRenderError,
-    is_param_file,
+    hidden_services,
     load_param_data,
     local_template_dir,
     override_file_for,
@@ -106,10 +114,14 @@ def expand_in_place(
     specs_root = specs_root_for_param(param_file)
     name = service_name_for_param(param_file)
     service_dir = specs_root / name
+    refuse_linked_catalog_dir(specs_root)
     sidecar = sidecar_for_param(param_file)
     own_files = [param_file, override_file_for(param_file), sidecar]
     for path in own_files:
         refuse_symlinks(specs_root, path)
+        # It is read, then removed: anything but a file would be lost.
+        if (path.exists() or path.is_symlink()) and not path.is_file():
+            raise ParamRenderError(f"{path} is not a file; nothing was changed.")
     _check_target(specs_root, service_dir, param_file)
 
     data = load_param_data(param_file)
@@ -217,13 +229,9 @@ def _check_target(specs_root: Path, folder: Path, param_file: Path) -> None:
         raise ParamRenderError(f"{folder} would be inside another service's folder.")
     if param_file.is_relative_to(folder):
         raise ParamRenderError(f"{folder} holds the param file itself.")
-    if folder.is_dir():
-        # The folder becomes a service, which would hide anything defined below it.
-        listed = (folder / "listing.json").is_file() or (folder / "listing.toml").is_file()
-        below = [p for p in folder.rglob("*.json") if is_param_file(p)]
-        below += [] if listed else [*folder.rglob("listing.json"), *folder.rglob("listing.toml")]
-        if below:
-            raise ParamRenderError(f"{folder} holds other services ({below[0]}); nothing was changed.")
+    # The folder becomes a service, which would hide anything defined below it.
+    if found := hidden_services(folder):
+        raise ParamRenderError(f"{folder} holds other services ({found[0]}); nothing was changed.")
 
 
 def _other_layouts(specs_root: Path, names: set[str], param_file: Path, target: Path) -> list[Path]:
@@ -252,6 +260,9 @@ def _other_layouts(specs_root: Path, names: set[str], param_file: Path, target: 
             found += [override_file_for(path), sidecar_for_param(path)]
         elif layout == "ZIP":
             found.append(sidecar_for_zip(path))
+        for extra in found:
+            if extra != path and extra.is_dir() and not extra.is_symlink():
+                raise ParamRenderError(f"{extra} is not a file; nothing was changed.")
         others += [p for p in found if (p.exists() or p.is_symlink()) and p not in (others + [param_file, own_sidecar])]
     return others
 

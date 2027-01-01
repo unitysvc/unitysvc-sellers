@@ -17,7 +17,7 @@ from unitysvc_sellers.expand_inplace import expand_in_place
 from unitysvc_sellers.expand_output import ExpandError
 from unitysvc_sellers.params_render import ParamRenderError, expand_param_file
 from unitysvc_sellers.specs import app as specs_app
-from unitysvc_sellers.upload import _build_service_payload, catalog_layout_conflicts
+from unitysvc_sellers.upload import _build_service_payload, catalog_layout_conflicts, catalog_layouts
 
 from .test_params_render import LISTING_J2, OFFERING_J2, PROVIDER, _make_repo
 
@@ -522,3 +522,152 @@ def test_a_file_where_the_folder_goes_needs_force(tmp_path: Path, inplace: bool)
     write(param, force=True)
     assert (blocker / "listing.json").is_file()
     assert not list(root.rglob(".expand-*"))
+
+
+@pytest.mark.parametrize("force", [False, True])
+@pytest.mark.parametrize("linked", ["specs", "services"])
+def test_a_symlinked_catalog_directory_is_refused(tmp_path: Path, linked: str, force: bool) -> None:
+    root = _make_repo(tmp_path / "repo")
+    if linked == "services":
+        (root / "services").mkdir()
+        (root / "specs").rename(root / "services" / "specs")
+        (root / "templates").rename(root / "services" / "templates")
+    directory = root / linked
+    external = tmp_path / "external"
+    directory.rename(external)
+    directory.symlink_to(external, target_is_directory=True)
+    before = _snapshot(external)
+
+    result = _run(root, "unitysvc/resp200", *(["--force"] if force else []))
+
+    assert result.exit_code == 1
+    assert "symlink" in result.output
+    assert _snapshot(external) == before
+
+
+def test_a_repository_reached_through_a_symlink_works(tmp_path: Path) -> None:
+    root = _make_repo(tmp_path / "repo")
+    link = tmp_path / "link"
+    link.symlink_to(root, target_is_directory=True)
+
+    result = _run(link, "unitysvc/resp200")
+
+    assert result.exit_code == 0, result.output
+    assert (root / "specs" / "unitysvc" / "resp200" / "listing.json").is_file()
+
+
+def test_plain_expand_refuses_a_symlinked_services_directory(tmp_path: Path) -> None:
+    root = _make_repo(tmp_path / "repo")
+    external = tmp_path / "external"
+    external.mkdir()
+    (root / "specs").rename(external / "specs")
+    (root / "templates").rename(external / "templates")
+    (root / "services").symlink_to(external, target_is_directory=True)
+    before = _snapshot(external)
+
+    with pytest.raises(ExpandError, match="symlink"):
+        expand_param_file(root / "services" / "specs" / "unitysvc" / "resp200.json", force=True)
+    assert _snapshot(external) == before
+
+
+def _nested_service(folder: Path, layout: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    if layout == "zip":
+        with zipfile.ZipFile(folder / "child.spec.zip", "w") as archive:
+            archive.writestr("listing.json", json.dumps({"name": "unitysvc/resp200/child"}))
+    elif layout == "param":
+        (folder / "child.json").write_text(json.dumps({"template": "resp", "parameters": {}}))
+    else:
+        below = {"folder": folder / "child", "toml": folder / "child", "pooled": folder / "pooled-services" / "a" / "b"}
+        below[layout].mkdir(parents=True)
+        if layout == "toml":
+            (below[layout] / "listing.toml").write_text('name = "unitysvc/resp200/child"\n')
+        else:
+            (below[layout] / "listing.json").write_text(json.dumps({"name": "unitysvc/resp200/child"}))
+
+
+@pytest.mark.parametrize("layout", ["zip", "param", "folder", "toml", "pooled"])
+def test_nested_services_are_not_hidden(tmp_path: Path, layout: str) -> None:
+    root = _make_repo(tmp_path)
+    _nested_service(root / "specs" / "unitysvc" / "resp200", layout)
+    before = _snapshot(root)
+    discovered = catalog_layouts(root)
+
+    with pytest.raises(ParamRenderError, match="other services"):
+        expand_in_place(root / "specs" / "unitysvc" / "resp200.json", force=True)
+    assert _snapshot(root) == before
+    assert catalog_layouts(root) == discovered
+
+
+@pytest.mark.parametrize("output", ["specs", "."])
+def test_plain_expand_does_not_write_over_the_catalog(tmp_path: Path, output: str) -> None:
+    root = _make_repo(tmp_path)
+    before = _snapshot(root)
+
+    with pytest.raises(ParamRenderError, match="nothing was written"):
+        expand_param_file(
+            root / "specs" / "unitysvc" / "resp200.json", output_dir=root / output, flat=output == ".", force=True
+        )
+    assert _snapshot(root) == before
+
+
+@pytest.mark.parametrize("fail_on", ["provider.json", "service.json"])
+def test_rollback_restores_a_file_that_became_a_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail_on: str
+) -> None:
+    root = _make_repo(tmp_path)
+    specs = root / "specs" / "unitysvc"
+    (specs / "resp200.service.json").write_text('{"service_id": "abc"}\n')
+    (specs / "resp200").write_text("a file\n")
+    before = _snapshot(root)
+    copy = shutil.copy
+
+    def failing(source: Any, target: Any) -> None:
+        if Path(target).name == fail_on:
+            raise OSError("the copy failed")
+        copy(source, target)
+
+    monkeypatch.setattr(shutil, "copy", failing)
+    with pytest.raises(OSError, match="the copy failed"):
+        expand_in_place(specs / "resp200.json", force=True)
+    assert _snapshot(root) == before
+    assert not list(root.rglob(".expand-*"))
+
+
+def test_a_restore_that_fails_keeps_the_originals_and_the_first_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _make_repo(tmp_path)
+    specs = root / "specs" / "unitysvc"
+    (specs / "resp200.service.json").write_text('{"service_id": "abc"}\n')
+    rename = os.rename
+
+    def failing(source: Any, target: Any) -> None:
+        if Path(source).name == "resp200.service.json" or Path(target) == specs / "resp200.json":
+            raise OSError("disk")
+        rename(source, target)
+
+    monkeypatch.setattr(os, "rename", failing)
+    with pytest.raises(OSError, match="disk") as caught:
+        expand_in_place(specs / "resp200.json")
+    (kept,) = (root / "specs").glob(".expand-*/*")
+    assert "parameters" in kept.read_text()
+    assert str(kept.parent) in "".join(caught.value.__notes__)
+
+
+@pytest.mark.parametrize("what", ["directory", "broken link"])
+@pytest.mark.parametrize("suffix", ["service", "override"])
+def test_an_unreadable_companion_file_is_not_removed(tmp_path: Path, suffix: str, what: str) -> None:
+    root = _make_repo(tmp_path)
+    companion = root / "specs" / "unitysvc" / f"resp200.{suffix}.json"
+    if what == "directory":
+        companion.mkdir()
+        (companion / "keep").write_text("mine")
+    else:
+        companion.symlink_to(root / "nowhere")
+    before = _snapshot(root)
+
+    with pytest.raises(ParamRenderError, match="not a file"):
+        expand_in_place(root / "specs" / "unitysvc" / "resp200.json", force=True)
+    assert _snapshot(root) == before
+    assert companion.is_symlink() or companion.is_dir()
