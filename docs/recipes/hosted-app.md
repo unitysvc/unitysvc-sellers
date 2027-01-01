@@ -113,23 +113,13 @@ upload).
 
 ## How to test
 
-```bash
-usvc seller specs validate
-usvc seller specs run-tests acme/web-app
-usvc seller specs upload acme/web-app
-usvc seller services run-tests acme/web-app
-usvc seller services submit acme/web-app
-```
-
 `specs run-tests` needs Docker: it pulls the images, starts the services on a
 private network, fetches each entry, and removes the containers. It does not
 reproduce the platform's cluster or its disk limits. `services run-tests` runs
 the connectivity test on the platform against your own instance of the
 service, and stops that instance afterwards, whatever the result.
 
-Upload leaves the service a `draft`. `services submit` sends it for review: it
-is `pending` while the platform runs its tests, then `review` (awaiting
-approval) or `active`, or `rejected`.
+[Test](../tasks/testing.md) and [publish](../tasks/publish.md) give the commands and what each step does.
 
 ## Links
 

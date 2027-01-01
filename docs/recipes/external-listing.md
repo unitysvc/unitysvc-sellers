@@ -85,18 +85,10 @@ without a channel may not have them.
 
 ## How to test
 
-```bash
-usvc seller specs validate
-usvc seller specs run-tests acme/notes-app
-usvc seller specs upload acme/notes-app --submit
-```
-
 There is no connectivity test to write. `specs run-tests` checks that each
 product link answers.
 
-`--submit` sends the service for review as it uploads: it is `pending` while
-the platform runs its checks, then `review` (awaiting approval) or `active`, or
-`rejected`.
+[Test](../tasks/testing.md) and [publish](../tasks/publish.md) give the commands and what each step does.
 
 ## Links
 

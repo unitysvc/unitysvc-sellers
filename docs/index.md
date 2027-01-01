@@ -21,6 +21,8 @@ export UNITYSVC_SELLER_API_KEY="svcpass_..."
 
 ## Three ways in
 
+- **Learning by example?** Short walkthroughs with pictures are on the
+  [UnitySVC blog](https://unitysvc.com/blog). These pages are the reference.
 - **New here?** The [quick start](quickstart.md) takes you from an empty folder
   to a submitted service.
 - **Which kind of service are you selling?** [Service models](choose/service-models.md)

@@ -1,0 +1,10 @@
+{
+  "slug": "sell-gateway-service",
+  "title": "Publish an API as a gateway service",
+  "excerpt": "Where customers call, where the gateway forwards, and what it costs.",
+  "tags": [
+    "tutorial",
+    "sellers"
+  ],
+  "banner": "cover.png"
+}

@@ -1,0 +1,10 @@
+{
+  "slug": "sell-customer-parameters",
+  "title": "Ask customers for parameters",
+  "excerpt": "Require a value at enrollment and use it on every call.",
+  "tags": [
+    "tutorial",
+    "sellers"
+  ],
+  "banner": "cover.png"
+}
