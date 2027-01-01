@@ -785,6 +785,26 @@ class TestCli:
         ((_, sent, status),) = platform.zips
         assert "member-template/template.json" in sent and status and status["service_id"] == "id-1"
 
+    def test_a_zip_download_keeps_another_id_unless_forced(self, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        _DownloadClient.content = write_spec_zip(self._downloaded(repo))
+        monkeypatch.setattr(package_commands, "Client", _DownloadClient)
+        here = repo / "specs" / "acme"
+        here.mkdir(parents=True, exist_ok=True)
+        (here / "chat.service.json").write_text('{"service_id": "mine"}')
+        monkeypatch.chdir(repo / "specs")
+
+        def download(*extra: str, url: str = PRODUCTION) -> Any:
+            args = ["services", "download-specs", "acme/chat", "--api-key", "k", "--base-url", url, *extra]
+            return CliRunner().invoke(app, args)
+
+        refused = download()
+        assert refused.exit_code == 1 and "chat.service.json" in refused.output, refused.output
+        assert not (here / "chat.spec.zip").exists()
+        assert download(url=STAGING).exit_code == 0
+        assert json.loads((here / "chat.service.json").read_text()) == {"service_id": "mine"}
+        assert download("--force").exit_code == 0
+        assert json.loads((here / "chat.service.json").read_text()) == {"service_id": "id-1"}
+
     def test_validate_checks_folders_and_zips(self, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         folder = _write_service(repo)
         other = _write_service(repo, "acme/other")

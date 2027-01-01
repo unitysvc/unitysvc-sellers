@@ -163,10 +163,12 @@ def _find_service(client: Client, reference: str) -> tuple[str, str]:
     return str(service_id), str(getattr(record, "name", None) or getattr(record, "service_name", None))
 
 
-def _unpack_into(
+def _write_with_identity(
     folder: Path, root: Path, files: dict[str, bytes], identity: Path, service_id: str, *, force: bool, production: bool
 ) -> None:
     """Write ``files`` and the identity sidecar ``identity`` into ``folder``, all or none.
+
+    ``files`` are a service's spec files, or the one ZIP of them.
 
     Nothing is written through a link below ``root``, and nothing already there is replaced without
     ``force``. As everywhere, only production changes the id a sidecar already names.
@@ -255,7 +257,7 @@ def download(
         identity = pooled_service_sidecar(target).name if pooled else "service.json"
         try:
             # A folder named with --output may itself be a link; one this command chose may not be.
-            _unpack_into(
+            _write_with_identity(
                 target,
                 target if named else Path.cwd(),
                 files,
@@ -268,10 +270,17 @@ def download(
             raise _fail(str(exc)) from exc
         console.print(f"[green]✓[/green] Downloaded {escape(name)} to {escape(str(output))}/")
         return
-    if output.is_file() and not force and output.read_bytes() != content:
-        raise _fail(f"{output} exists and differs; pass --force to overwrite it.")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(content)
-    sidecar = sidecar_for_zip(output)
-    write_sidecar(sidecar, {"service_id": service_id}, authoritative=is_production(base_url))
+    target = Path(os.path.abspath(output))
+    try:
+        _write_with_identity(
+            target.parent,
+            target.parent if named else Path.cwd(),
+            {target.name: content},
+            Path(sidecar_for_zip(target).name),
+            service_id,
+            force=force,
+            production=is_production(base_url),
+        )
+    except (ExpandError, OSError) as exc:
+        raise _fail(str(exc)) from exc
     console.print(f"[green]✓[/green] Downloaded {escape(name)} to {escape(str(output))}")

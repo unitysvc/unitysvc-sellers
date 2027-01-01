@@ -167,7 +167,8 @@ usvc seller specs upload packed/acme/chat-api.spec.zip --sidecar staging.service
 `--output` says. With `--unpack` it writes the service folder and its identity
 file instead: `<name>/`, or `pooled-services/<name>/` for a
 [pooled service](publish-platform-services.md). It changes nothing if a file
-there differs, unless you pass `--force`.
+there differs, or its identity file names another service, unless you pass
+`--force`.
 
 ### The first upload after upgrading
 
