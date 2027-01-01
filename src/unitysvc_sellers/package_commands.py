@@ -17,12 +17,13 @@ from rich.markup import escape
 from .client import Client
 from .commands._helpers import api_key_option, base_url_option
 from .exceptions import APIError, SellerSDKError
-from .expand_output import ExpandError, Plan, apply, plan_writes
+from .expand_output import ExpandError, Plan, apply, plan_writes, refuse_symlinks
 from .params_render import discover_system_param_files, invocation_cwd, service_name_for_param
 from .pooled_services import find_pooled_service_folders, pooled_service_sidecar
 from .spec_package import (
     SPEC_ZIP_SUFFIX,
     SpecPackageError,
+    is_catalog_zip,
     is_pooled_bundle,
     pack_service,
     read_spec_zip,
@@ -30,11 +31,13 @@ from .spec_package import (
     specs_root,
     write_spec_zip,
 )
-from .upload import _pooled_service_name, catalog_layout_conflicts
+from .upload import _pooled_service_name, catalog_layout_conflicts, catalog_layouts
 from .utils import (
+    EXPANDED_DIRNAME,
     PACKED_DIRNAME,
     POOLED_SERVICES_DIRNAME,
     find_files_by_pattern,
+    is_hidden_path,
     is_production,
     service_name_matches,
     write_sidecar,
@@ -198,6 +201,38 @@ def _write_with_identity(
         apply(plan, folder)
 
 
+def _refuse_second_layout(name: str, target: Path, *, unpacking: bool) -> None:
+    """Fail when writing ``target`` would have the service ``name`` written in two ways.
+
+    What lies beside ``target`` counts wherever it is; the rest of the catalog under the current
+    directory counts only when ``upload`` would find ``target`` there.
+    """
+    leaf = target.name if unpacking else target.name.removesuffix(SPEC_ZIP_SUFFIX).removesuffix(".zip")
+    folder, param, archive = (target.with_name(leaf + end) for end in ("", ".json", SPEC_ZIP_SUFFIX))
+    held = [param, archive] if unpacking else [param]
+    if not unpacking and any((folder / f"listing{end}").is_file() for end in (".json", ".toml")):
+        raise _fail(f"{folder}/ already holds this service; pass --unpack to update it, or --output.")
+    for other in held:
+        if other.is_file():
+            raise _fail(f"{other} already holds this service; delete it, or pass --output.")
+
+    here = Path.cwd()
+    if unpacking:
+        if not target.is_relative_to(here) or is_hidden_path(target, here):
+            return
+        if target.relative_to(here).parts[0] in (PACKED_DIRNAME, EXPANDED_DIRNAME):
+            return
+    elif not is_catalog_zip(target, specs_root(here)):
+        return
+    try:
+        layouts = catalog_layouts(here)
+    except (ValueError, OSError) as exc:
+        raise _fail(f"Cannot check the catalog under {here}: {exc}") from exc
+    for other_name, kind, path in layouts:
+        if other_name == name and path != target:
+            raise _fail(f"The {kind} {path} already holds this service; pass --output to write elsewhere.")
+
+
 def download(
     service: str = typer.Argument(..., help="Service id (or prefix) or exact service name."),
     output: Path | None = typer.Option(
@@ -238,22 +273,21 @@ def download(
         output = Path(name) if unpack_files else Path(f"{name}{SPEC_ZIP_SUFFIX}")
         if pooled:
             output = POOLED_SERVICES_DIRNAME / output
-        folder = Path(name)
-        if not unpack_files:
-            if (folder / "listing.json").is_file() or (folder / "listing.toml").is_file():
-                raise _fail(f"{folder}/ already holds this service; pass --unpack to update it, or --output.")
-            if folder.with_name(f"{folder.name}.json").is_file():
-                raise _fail(f"{folder}.json already describes this service; pass --output to write elsewhere.")
+    target = Path(os.path.abspath(output))
+    try:
+        # A link below the current directory is not followed on the way to the output, named or not.
+        # An --output folder may itself be one, and so may anything above a path outside.
+        if named and target.is_relative_to(Path.cwd()):
+            refuse_symlinks(Path.cwd(), target)
+    except ExpandError as exc:
+        raise _fail(str(exc)) from exc
+    if unpack_files and pooled and target.parent.parent.name != POOLED_SERVICES_DIRNAME:
+        raise _fail(
+            f"A pooled service is uploaded only from {POOLED_SERVICES_DIRNAME}/<provider>/<name>/; "
+            f"{output} is not such a folder."
+        )
+    _refuse_second_layout(name, target, unpacking=unpack_files)
     if unpack_files:
-        target = Path(os.path.abspath(output))
-        if pooled and target.parent.parent.name != POOLED_SERVICES_DIRNAME:
-            raise _fail(
-                f"A pooled service is uploaded only from {POOLED_SERVICES_DIRNAME}/<provider>/<name>/; "
-                f"{output} is not such a folder."
-            )
-        for other, kind in ((f"{target.name}.json", "describes"), (f"{target.name}{SPEC_ZIP_SUFFIX}", "holds")):
-            if target.with_name(other).is_file():
-                raise _fail(f"{output.with_name(other)} already {kind} this service; delete it first.")
         identity = pooled_service_sidecar(target).name if pooled else "service.json"
         try:
             # A folder named with --output may itself be a link; one this command chose may not be.
@@ -270,7 +304,6 @@ def download(
             raise _fail(str(exc)) from exc
         console.print(f"[green]✓[/green] Downloaded {escape(name)} to {escape(str(output))}/")
         return
-    target = Path(os.path.abspath(output))
     try:
         _write_with_identity(
             target.parent,

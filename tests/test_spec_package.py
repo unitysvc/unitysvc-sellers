@@ -26,7 +26,7 @@ from unitysvc_sellers.spec_package import (
     read_spec_zip,
     write_spec_zip,
 )
-from unitysvc_sellers.upload import UploadResult, upload_directory
+from unitysvc_sellers.upload import UploadResult, catalog_layout_conflicts, upload_directory
 from unitysvc_sellers.utils import find_files_by_pattern
 
 PRODUCTION = "https://seller.unitysvc.com/v1"
@@ -804,6 +804,60 @@ class TestCli:
         assert json.loads((here / "chat.service.json").read_text()) == {"service_id": "mine"}
         assert download("--force").exit_code == 0
         assert json.loads((here / "chat.service.json").read_text()) == {"service_id": "id-1"}
+
+    def _download(self, monkeypatch: pytest.MonkeyPatch, files: dict[str, bytes], name: str, *extra: str) -> Any:
+        _DownloadClient.content = write_spec_zip(files)
+        monkeypatch.setattr(package_commands, "Client", _DownloadClient)
+        args = ["services", "download-specs", name, "--api-key", "k", "--base-url", PRODUCTION, *extra]
+        return CliRunner().invoke(app, args)
+
+    @pytest.mark.parametrize("extra", [("--unpack", "-o", "acme/chat"), ("-o", "acme/chat.spec.zip")])
+    def test_a_named_output_is_not_reached_through_a_linked_parent(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra: tuple[str, ...]
+    ) -> None:
+        files = self._downloaded(repo)
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        here = tmp_path / "here"
+        here.mkdir()
+        (here / "acme").symlink_to(outside, target_is_directory=True)
+        monkeypatch.chdir(here)
+
+        result = self._download(monkeypatch, files, "acme/chat", "--force", *extra)
+
+        assert result.exit_code == 1 and "symlink" in result.output, result.output
+        assert list(outside.iterdir()) == []
+
+    @pytest.mark.parametrize("first, second", [((), ("--unpack",)), (("--unpack",), ())])
+    def test_a_pooled_service_is_not_downloaded_in_both_layouts(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: tuple[str, ...], second: tuple[str, ...]
+    ) -> None:
+        files = pack_service(_pooled_service(tmp_path / "source"), pooled=True)
+        here = tmp_path / "here"
+        here.mkdir()
+        monkeypatch.chdir(here)
+
+        assert self._download(monkeypatch, files, "labs/llm-fast", *first).exit_code == 0
+        refused = self._download(monkeypatch, files, "labs/llm-fast", "--force", *second)
+
+        assert refused.exit_code == 1 and "already" in refused.output, refused.output
+        assert catalog_layout_conflicts(here) == []
+
+    def test_a_named_zip_is_not_written_as_a_second_layout(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        folder = _write_service(repo)
+        files = pack_service(folder)
+        monkeypatch.chdir(repo)
+
+        for output in ("specs/acme/chat.spec.zip", "specs/other.spec.zip"):
+            refused = self._download(monkeypatch, files, "acme/chat", "-o", output)
+            assert refused.exit_code == 1 and "already" in refused.output, refused.output
+            assert not (repo / output).exists()
+        # Where upload does not look, a copy is only a copy.
+        for output in ("packed/acme/chat.spec.zip", "backup.spec.zip"):
+            result = self._download(monkeypatch, files, "acme/chat", "-o", output)
+            assert result.exit_code == 0, result.output
 
     def test_validate_checks_folders_and_zips(self, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         folder = _write_service(repo)
