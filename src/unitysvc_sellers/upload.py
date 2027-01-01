@@ -587,8 +587,8 @@ def _bundle_job(path: Path, data_dir: Path, sidecar: Path | None = None) -> _Zip
     return _ZipJob(name, path, sidecar or sidecar_for_zip(path), pooled=pooled)
 
 
-def catalog_layout_conflicts(data_dir: Path) -> list[str]:
-    """Errors for services of the catalog written in more than one way (folder, param file, ZIP)."""
+def catalog_layouts(data_dir: Path) -> list[tuple[str, str, Path]]:
+    """``(service name, layout, path)`` of every way a service of the catalog is written."""
 
     def _path_name(path: Path) -> str | None:
         base = next((p for p in path.parents if p.name == "specs"), None)
@@ -605,7 +605,12 @@ def catalog_layout_conflicts(data_dir: Path) -> list[str]:
     for archive in discover_spec_zips(data_dir):
         names = {zip_service_name(archive, data_dir), _bundle_job(archive, data_dir).name}
         layouts += [(name, "ZIP", archive) for name in names]
-    return find_layout_conflicts(layouts)
+    return layouts
+
+
+def catalog_layout_conflicts(data_dir: Path) -> list[str]:
+    """Errors for services of the catalog written in more than one way (folder, param file, ZIP)."""
+    return find_layout_conflicts(catalog_layouts(data_dir))
 
 
 def _ingest_outcome(status_dict: dict[str, Any]) -> tuple[str | None, str | None, str | None]:

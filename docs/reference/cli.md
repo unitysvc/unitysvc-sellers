@@ -50,7 +50,7 @@ $ usvc seller specs [OPTIONS] COMMAND [ARGS]...
 **Commands**:
 
 * `show`: Show expanded data for a service.
-* `expand`: Expand a service into the informal...
+* `expand`: Expand a service for inspection, or in...
 * `validate`: Validate a repository in the flat...
 * `format`: Format data files (JSON, TOML, MD) to...
 * `populate`: Populate services by executing the repo&#x27;s...
@@ -99,7 +99,7 @@ $ usvc seller specs show [OPTIONS] {service_name}
 
 ### `usvc seller specs expand`
 
-Expand a service into the informal ``expanded/`` tree for inspection.
+Expand a service for inspection, or in place with ``--inplace``.
 
 Accepts either a local-template param file, a remote system-template param
 file (including ``member-services/`` members), or a hand-authored service
@@ -112,8 +112,19 @@ path (e.g. a shared ``../../docs/*.j2``) are inlined, ``$doc_preset`` /
 and is left as-authored rather than failing), and every ``.j2`` is rendered in
 local/gateway test modes. The folder is yours to read, diff, or delete — it is
 **never** validated or uploaded, and discovery ignores it, so it may go stale
-until you re-run ``expand``. Use ``--output-dir`` to expand elsewhere, or
+until you re-run ``expand --force``. Use ``--output-dir`` to expand elsewhere, or
 ``--flat`` to drop the ``&lt;NAME&gt;/`` subfolder.
+
+With ``--inplace`` the param file of a local or system template becomes the
+hand-written folder ``specs/&lt;NAME&gt;/``: provider, offering, listing and the
+files they name, with ``&lt;NAME&gt;.service.json`` moved to its ``service.json``
+and ``&lt;NAME&gt;.override.json`` merged in. The param file is removed. Nothing
+changes when the service does not render or validate.
+Document presets stay as ``$doc_preset`` / ``$file_preset`` references.
+
+Nothing existing is overwritten without ``--force``: the command lists what
+it would replace and stops. A file that already holds what would be written
+(ignoring ``time_created``) is left as it is, as are files it does not write.
 
 **Usage**:
 
@@ -129,6 +140,8 @@ $ usvc seller specs expand [OPTIONS] {name}
 
 * `-o, --output-dir <path>`: Directory to expand into (default: &lt;repo&gt;/expanded — the one tree discovery ignores). The full &lt;service_name&gt; path is created beneath it, so several services never collide.
 * `--flat`: Write the spec files directly into the directory, without the &lt;service_name&gt;/ subfolder (predictable paths). Holds one service at a time; best paired with --output-dir.
+* `--inplace`: Replace the param file specs/&lt;NAME&gt;.json with the service folder specs/&lt;NAME&gt;/, to be edited by hand from then on. Not with --output-dir or --flat.
+* `--force`: Overwrite what is in the way: files that differ and, with --inplace, other layouts of the service under specs/. Never writes through a symlink.
 * `-d, --data-dir <path>`: Repo root or specs/ directory (default: current directory).
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]

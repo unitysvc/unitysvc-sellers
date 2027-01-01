@@ -34,6 +34,7 @@ def populate_from_iterator(
     deprecate_missing: bool = True,
     provider_template: str = "provider.json",
     docs_dir: str | Path | None = None,
+    shipped: Path | None = None,
 ) -> dict:
     """
     Populate services from an iterator of model dictionaries.
@@ -187,7 +188,7 @@ def populate_from_iterator(
 
             # Localize externally-referenced doc templates into the folder
             # (copies sources in, rewrites file_path to basename in listing_data).
-            _localize_docs(listing_data, service_dir, docs_dir)
+            _localize_docs(listing_data, service_dir, docs_dir, shipped)
 
             # Smart write (skip if unchanged, preserve time_created)
             offering_written = _smart_write_json(
@@ -232,7 +233,7 @@ def populate_from_iterator(
     return stats
 
 
-def _localize_docs(listing_data: dict, service_dir: Path, docs_dir: Path | None) -> None:
+def _localize_docs(listing_data: dict, service_dir: Path, docs_dir: Path | None, shipped: Path | None = None) -> None:
     """Make a listing's document references self-contained.
 
     For every ``documents[*].file_path`` that is not already a bare basename
@@ -240,6 +241,7 @@ def _localize_docs(listing_data: dict, service_dir: Path, docs_dir: Path | None)
     ``docs_dir/<basename>`` into the folder and rewrite the file_path to the
     basename. No-op when ``docs_dir`` is None or the source is missing — the
     file_path is left untouched so the caller can spot a dangling reference.
+    A different file of that name in ``shipped`` keeps it; the copy is numbered.
     """
     if docs_dir is None:
         return
@@ -257,8 +259,12 @@ def _localize_docs(listing_data: dict, service_dir: Path, docs_dir: Path | None)
         if not src.is_file():
             print(f"  Warning: doc source not found, leaving reference as-is: {file_path}")
             continue
-        shutil.copyfile(src, service_dir / basename)
-        doc["file_path"] = basename
+        name = basename
+        if shipped is not None and (shipped / name).is_file() and (shipped / name).read_bytes() != src.read_bytes():
+            stem, dot, suffix = basename.partition(".")
+            name = f"{stem}-2{dot}{suffix}"
+        shutil.copyfile(src, service_dir / name)
+        doc["file_path"] = name
 
 
 def _sanitize_dirname(name: str) -> str:
