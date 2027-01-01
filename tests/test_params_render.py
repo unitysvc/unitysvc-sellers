@@ -358,6 +358,23 @@ def test_validate_command_accepts_param_repo(tmp_path: Path, monkeypatch: pytest
     assert not (root / "specs" / "unitysvc" / "resp200").exists()
 
 
+@pytest.mark.parametrize("with_unused_file", [True, False])
+def test_validate_renders_a_template_as_the_platform_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, with_unused_file: bool
+) -> None:
+    """``seller.*`` and schema defaults resolve, and the service is still validated."""
+    root = _make_repo(tmp_path, params={"resp200": {"status": 200}})
+    tdir = _make_platform_ready(root)
+    (tdir / "offering.json.j2").write_text(
+        OFFERING_J2.replace("{{ label }}", "{{ seller.name }} {{ label }}")
+    )
+    if not with_unused_file:
+        (tdir / "connectivity.sh.j2").unlink()
+    result = _run_validate(root, monkeypatch)
+    assert result.exit_code == 0, result.output
+    assert "1 service folder(s) are valid" in result.output
+
+
 def test_validate_requires_a_parameter_schema(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = _make_repo(tmp_path)
     (_make_platform_ready(root) / "parameter_schema.json").unlink()
