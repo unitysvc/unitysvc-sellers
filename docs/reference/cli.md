@@ -57,7 +57,6 @@ $ usvc seller specs [OPTIONS] COMMAND [ARGS]...
 * `upload`: Upload service specs to UnitySVC.
 * `pack`: Write each service&#x27;s spec ZIP: its entry...
 * `unpack`: Unpack a spec ZIP into a service folder,...
-* `download`: Download the spec ZIP a service was...
 * `propose-schema`: Propose parameter_schema.json for local...
 * `list-tests`: List available code examples without...
 * `run-tests`: Run code examples locally with upstream...
@@ -244,7 +243,7 @@ $ usvc seller specs populate [OPTIONS] [data_dir]
 Upload service specs to UnitySVC.
 
 Each service folder is sent as a spec ZIP, so the platform keeps its files and
-&#x27;specs download&#x27; returns them. A param file is sent as its template and parameters.
+&#x27;services download-specs&#x27; returns them. A param file is sent as its template and parameters.
 
 Use ``usvc seller promotions upload`` and ``usvc seller groups upload``
 for promotions and service groups.
@@ -319,31 +318,6 @@ $ usvc seller specs unpack [OPTIONS] {archive}
 **Options**:
 
 * `-o, --output-dir <path>`: The service folder to write (default: &lt;name&gt;/ beside the ZIP).
-* `--help`: Show this message and exit.
-
-### `usvc seller specs download`
-
-Download the spec ZIP a service was uploaded as, with its &lt;name&gt;.service.json.
-
-Only services uploaded as spec ZIPs have one: not those uploaded as direct
-JSON, nor those managed by a template.
-
-**Usage**:
-
-```console
-$ usvc seller specs download [OPTIONS] {service}
-```
-
-**Arguments**:
-
-* `service <str>`: Service id (or prefix) or exact service name.  [required]
-
-**Options**:
-
-* `-o, --output <path>`: The ZIP to write (default: &lt;specs&gt;/&lt;name&gt;.spec.zip, else &lt;name&gt;.spec.zip here).
-* `--force`: Overwrite an existing ZIP.
-* `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
-* `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
 * `--help`: Show this message and exit.
 
 ### `usvc seller specs propose-schema`
@@ -634,6 +608,7 @@ $ usvc seller services [OPTIONS] COMMAND [ARGS]...
 
 * `list`: List services owned by the authenticated...
 * `show`: Show details of a single service,...
+* `download-specs`: Download the spec ZIP a service was...
 * `submit`: Submit services for review...
 * `enable-testing`: Make services routable for on-wire testing...
 * `withdraw`: Withdraw services back to draft...
@@ -711,6 +686,31 @@ $ usvc seller services show [OPTIONS] [name]
 
 * `--id <str>`: Service ID (full or partial, ≥8 chars).  Use this when a name matches multiple rows and you need to pin one specific row.  Mutually exclusive with the positional NAME, --all, --local-ids.
 * `-f, --format <str>`: Output format: table | json.  [default: table]
+* `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
+* `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
+* `--help`: Show this message and exit.
+
+### `usvc seller services download-specs`
+
+Download the spec ZIP a service was uploaded as, with its &lt;name&gt;.service.json.
+
+Only services uploaded as spec ZIPs have one: not those uploaded as direct
+JSON, nor those managed by a template.
+
+**Usage**:
+
+```console
+$ usvc seller services download-specs [OPTIONS] {service}
+```
+
+**Arguments**:
+
+* `service <str>`: Service id (or prefix) or exact service name.  [required]
+
+**Options**:
+
+* `-o, --output <path>`: The ZIP to write (default: &lt;name&gt;.spec.zip under the current directory).
+* `--force`: Overwrite an existing ZIP.
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
 * `--help`: Show this message and exit.

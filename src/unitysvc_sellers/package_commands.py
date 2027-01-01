@@ -1,4 +1,5 @@
-"""``usvc seller specs pack | unpack | download``: spec ZIPs on the command line (unitysvc#3372)."""
+"""Spec ZIPs on the command line (unitysvc#3372): ``usvc seller specs pack | unpack`` work on local
+files, ``usvc seller services download-specs`` fetches a service's from the platform."""
 
 from __future__ import annotations
 
@@ -162,7 +163,7 @@ def download(
         None,
         "--output",
         "-o",
-        help="The ZIP to write (default: <specs>/<name>.spec.zip, else <name>.spec.zip here).",
+        help="The ZIP to write (default: <name>.spec.zip under the current directory).",
         show_default=False,
     ),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing ZIP."),
@@ -187,7 +188,7 @@ def download(
     if output is None:
         if any(part in ("", ".", "..") for part in name.split("/")) or os.path.isabs(name):
             raise _fail(f"The service name {name!r} is not a path; pass --output.")
-        output = specs_root(Path.cwd()) / f"{name}{SPEC_ZIP_SUFFIX}"
+        output = Path(f"{name}{SPEC_ZIP_SUFFIX}")
         folder = output.with_name(Path(name).name)
         if (folder / "listing.json").is_file() or (folder / "listing.toml").is_file():
             raise _fail(f"{folder}/ already holds this service; pass --output to write the ZIP elsewhere.")

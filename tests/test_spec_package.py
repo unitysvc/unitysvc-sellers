@@ -598,15 +598,17 @@ class TestCli:
         # The platform answers with the files it was given.
         _DownloadClient.content = archive.read_bytes()
         monkeypatch.setattr(package_commands, "Client", _DownloadClient)
-        refused = runner.invoke(app, ["specs", "download", "acme/chat", "--api-key", "k"])
+        monkeypatch.chdir(repo / "specs")
+        refused = runner.invoke(app, ["services", "download-specs", "acme/chat", "--api-key", "k"])
         assert refused.exit_code == 1 and "already holds" in refused.output
         shutil.rmtree(folder)
-        downloaded = runner.invoke(app, ["specs", "download", "acme/chat", "--api-key", "k"])
+        downloaded = runner.invoke(app, ["services", "download-specs", "acme/chat", "--api-key", "k"])
         assert downloaded.exit_code == 0, downloaded.output
         saved = repo / "specs" / "acme" / "chat.spec.zip"
         assert read_spec_zip(saved.read_bytes()) == files
         assert json.loads(saved.with_name("chat.service.json").read_text()) == {"service_id": "id-1"}
 
+        monkeypatch.chdir(repo)
         unpacked = runner.invoke(app, ["specs", "unpack", "specs/acme/chat.spec.zip"])
         assert unpacked.exit_code == 0, unpacked.output
         assert _snapshot(folder) == {**files, "service.json": saved.with_name("chat.service.json").read_bytes()}

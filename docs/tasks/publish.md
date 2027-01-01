@@ -118,7 +118,7 @@ existing services.
 included, as a spec ZIP. The platform stores the files and gives them back:
 
 ```bash
-usvc seller specs download acme/chat-api    # get the files back
+usvc seller services download-specs acme/chat-api  # get the files back
 ```
 
 [Param files](many-services.md) are not packed: they are sent as their template

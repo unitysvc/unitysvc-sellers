@@ -119,7 +119,7 @@ def _expand_params(ctx: typer.Context) -> None:
     # ``format``/``populate``/``propose-schema`` read the committed files; ``expand``
     # writes the informal expanded/ tree from the param file directly — none of
     # them want the ephemeral whole-repo render.
-    if not sub or sub in {"format", "populate", "expand", "unpack", "download", "propose-schema"}:
+    if not sub or sub in {"format", "populate", "expand", "unpack", "propose-schema"}:
         return
     try:
         ctx.with_resource(materialized_param_specs(Path.cwd(), for_upload=sub == "upload"))
@@ -452,7 +452,6 @@ app.command("populate")(populate.populate)
 app.command("upload")(upload_cmd.upload)
 app.command("pack")(package_commands.pack)
 app.command("unpack")(package_commands.unpack)
-app.command("download")(package_commands.download)
 app.command("propose-schema")(schema_proposal.propose_schema_command)
 
 # Test commands - hyphenated for clarity (verb-noun)
