@@ -1,0 +1,7 @@
+{
+  "name": {{ service_name | tojson }},
+  "list_price": {% if margin_factor %}{"type": "multiply", "factor": {{ margin_factor | tojson }}, "base": {"type": "base_cost"}}{% else %}{"type": "base_cost"}{% endif %},
+  "documents": {"Connectivity test": {"$doc_preset": "container_connectivity"}},
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}

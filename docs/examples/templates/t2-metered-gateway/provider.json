@@ -1,0 +1,7 @@
+{
+  "name": "{{ provider_name }}",
+  "contact_email": "{{ contact_email }}",
+  "homepage": "{{ homepage }}",
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}

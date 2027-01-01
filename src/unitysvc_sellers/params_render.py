@@ -404,11 +404,15 @@ def check_local_templates(start: Path) -> tuple[list[str], list[str]]:
 
     for template_dir, services in sorted(groups.items()):
         shown = os.path.relpath(template_dir, start)
-        errors.extend(f"{shown}: {e}" for e in _check_local_template(template_dir, services))
+        errors.extend(f"{shown}: {e}" for e in check_template_dir(template_dir, services))
     return errors, []
 
 
-def _check_local_template(template_dir: Path, services: dict[str, tuple[str, dict[str, Any], Path]]) -> list[str]:
+def check_template_dir(
+    template_dir: Path, services: dict[str, tuple[str, dict[str, Any], Path]] | None = None
+) -> list[str]:
+    """Every reason the platform would refuse one template directory, or the services using it."""
+    services = services or {}
     as_written = {label: (name, parameters) for label, (name, parameters, _) in services.items()}
     try:
         template = load_local_template(template_dir)

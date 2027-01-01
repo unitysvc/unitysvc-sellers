@@ -304,6 +304,49 @@ usvc seller specs expand acme/notes-app
 
 `specs format` formats the param files, not what they render to.
 
+## Upload a template without a service {#upload-template}
+
+`specs upload` publishes a template along with the services that use it.
+`templates upload` publishes template folders on their own, for example to
+share one before you sell anything from it:
+
+```bash
+usvc seller templates upload templates/notes
+```
+
+Every folder is checked first, as `specs validate` checks a template with its
+defaults only; if one is refused, nothing is uploaded. Each template is named
+after its folder, the [local files](#local-files) it names are stored, and its
+id is written to the folder's `template_id.json`. Identical content reuses the
+existing version, and only an upload to production replaces an id already
+recorded. No service is created or changed, so after a new version upload the
+services that use it ([below](#what-upload-does)).
+
+## Service model templates {#service-model-templates}
+
+[`docs/examples/templates/`](https://github.com/unitysvc/unitysvc-sellers/tree/main/docs/examples/templates)
+holds one local template for each [service model](../choose/service-models.md),
+made from its recipe's example. Copy a folder into your `templates/`, and set
+in a param file only what differs from the defaults. `service_name`,
+`provider_name`, `summary`, `description`, `homepage` and `contact_email` (your
+account's by default) are parameters of all of them.
+
+| Template | What else you set |
+|---|---|
+| `t1-ads-only` | nothing; `homepage` is the product link |
+| `t2-metered-gateway` | `upstream_base_url`, `upstream_api_key_secret`, `price_per_million_tokens`, `payout_percentage`, `context_length` |
+| `t2-byok` | `upstream_base_url`, `customer_api_key_secret`, `context_length` |
+| `t2-byoe` | `customer_base_url_secret`, `customer_api_key_secret` |
+| `t3-per-customer-gateway` | `upstream_base_url`, `upstream_api_key_secret`, `folder_label`, `test_folder` |
+| `t4-hosted-app` | `compose_url`, `web_service`, `web_port`, `resources`, `margin_factor`, `payout_percentage` |
+| `t5-me-services-app` | `health_url`, `profile_options`, `justification` |
+| `t6-billed-app` | `health_url`, `price`, `unit`, `payout_percentage`, `read_address` |
+| `t7-human-services` | `health_url`, `price`, `unit`, `payout_percentage`, `room_justification` |
+
+Each template has a fixed `service_type`; if yours differs, change it in your
+copy of `offering.json.j2`. The publishing limits of each model in its recipe
+apply as well.
+
 ## Populators
 
 A populator is a script that writes the param files, so a catalog follows its

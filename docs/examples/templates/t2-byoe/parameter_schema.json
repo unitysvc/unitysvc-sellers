@@ -1,0 +1,47 @@
+{
+  "properties": {
+    "contact_email": {
+      "default": "{{ seller.contact_email }}",
+      "description": "Provider contact address.",
+      "type": "string"
+    },
+    "customer_api_key_secret": {
+      "default": "ACME_API_KEY",
+      "description": "Name of the secret each customer stores their server's key in; empty to send no key.",
+      "pattern": "^([A-Z_][A-Z0-9_]*)?$",
+      "type": "string"
+    },
+    "customer_base_url_secret": {
+      "default": "ACME_BASE_URL",
+      "description": "Name of the secret each customer stores their server's address in.",
+      "pattern": "^[A-Z_][A-Z0-9_]*$",
+      "type": "string"
+    },
+    "description": {
+      "default": "Calls go to the customer's server with the customer's credential.",
+      "description": "What the service does.",
+      "type": "string"
+    },
+    "homepage": {
+      "default": "https://example.com",
+      "description": "Your website.",
+      "type": "string"
+    },
+    "provider_name": {
+      "default": "acme",
+      "description": "First part of the service name; taken from the param file's path.",
+      "type": "string"
+    },
+    "service_name": {
+      "default": "acme/chat-api-byoe",
+      "description": "<provider>/<service>; taken from the param file's path.",
+      "type": "string"
+    },
+    "summary": {
+      "default": "Gateway to your own server",
+      "description": "One line shown in the catalog.",
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

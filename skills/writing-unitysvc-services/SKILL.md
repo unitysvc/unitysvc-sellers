@@ -145,7 +145,7 @@ When a repo hosts many services of one shape (every model of a provider, every n
   ```
 
 - Local rendering is temporary: `specs` commands render param files, runs, and removes the result. Commit the param file and its `<name>.service.json`, never a rendered folder. `usvc seller specs expand <name>` writes the rendered result to `expanded/` to read; nothing reads it back.
-- `usvc seller templates list` and `usvc seller templates show <template>` browse the system templates. `usvc seller specs populate` runs a populator script that rewrites param files from a live source.
+- `usvc seller templates list` and `usvc seller templates show <template>` browse the system templates. `usvc seller templates upload <dir>...` publishes local template folders without creating a service. `usvc seller specs populate` runs a populator script that rewrites param files from a live source.
 
 Details: [write many services](https://unitysvc-sellers.readthedocs.io/en/latest/tasks/many-services/).
 

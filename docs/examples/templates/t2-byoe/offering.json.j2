@@ -1,0 +1,14 @@
+{
+  "name": {{ service_name.split("/", 1)[1] | tojson }},
+  "service_type": "proxy",
+  "summary": {{ summary | tojson }},
+  "description": {{ description | tojson }},
+  "upstream_access_config": {
+    "default": {
+      "base_url": "${ customer_secrets.{{ customer_base_url_secret }} }"{% if customer_api_key_secret %},
+      "api_key": "${ customer_secrets.{{ customer_api_key_secret }} }"{% endif %}
+    }
+  },
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}

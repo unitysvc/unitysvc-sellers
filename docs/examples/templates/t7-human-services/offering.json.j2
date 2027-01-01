@@ -1,0 +1,18 @@
+{
+  "name": {{ service_name.split("/", 1)[1] | tojson }},
+  "service_type": "communication",
+  "summary": {{ summary | tojson }},
+  "description": {{ description | tojson }},
+  "details": {"health_url": {{ health_url | tojson }}},
+  "upstream_access_config": {
+    "default": {
+      "customer_access_requests": [
+        {"object": "service:bill", "permissions": ["charge"], "required": true, "justification": {{ ("Charges for each " ~ unit ~ " delivered.") | tojson }}},
+        {"object": "resource:room", "permissions": ["join", "read", "post"], "options": "kind=support", "required": true, "justification": {{ room_justification | tojson }}}
+      ]
+    }
+  },
+  "payout_price": {"type": "revenue_share", "percentage": {{ payout_percentage | tojson }}},
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}

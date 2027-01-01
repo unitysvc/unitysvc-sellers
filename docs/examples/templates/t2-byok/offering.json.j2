@@ -1,0 +1,15 @@
+{
+  "name": {{ service_name.split("/", 1)[1] | tojson }},
+  "service_type": "llm",
+  "summary": {{ summary | tojson }},
+  "description": {{ description | tojson }},
+  "details": {"context_length": {{ context_length | tojson }}, "parameter_count": null},
+  "upstream_access_config": {
+    "default": {
+      "base_url": {{ upstream_base_url | tojson }},
+      "api_key": "${ customer_secrets.{{ customer_api_key_secret }} }"
+    }
+  },
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}

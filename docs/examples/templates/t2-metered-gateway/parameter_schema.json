@@ -1,0 +1,65 @@
+{
+  "properties": {
+    "contact_email": {
+      "default": "{{ seller.contact_email }}",
+      "description": "Provider contact address.",
+      "type": "string"
+    },
+    "context_length": {
+      "default": null,
+      "description": "Context window in tokens; null if unknown.",
+      "minimum": 1,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "description": {
+      "default": "Calls go to the upstream with the seller's key.",
+      "description": "What the service does.",
+      "type": "string"
+    },
+    "homepage": {
+      "default": "https://example.com",
+      "description": "Your website.",
+      "type": "string"
+    },
+    "payout_percentage": {
+      "default": "80",
+      "description": "Your share of what the customer is charged, in percent.",
+      "type": "string"
+    },
+    "price_per_million_tokens": {
+      "default": "",
+      "description": "USD per million tokens; empty means calls are not charged.",
+      "type": "string"
+    },
+    "provider_name": {
+      "default": "acme",
+      "description": "First part of the service name; taken from the param file's path.",
+      "type": "string"
+    },
+    "service_name": {
+      "default": "acme/chat-api",
+      "description": "<provider>/<service>; taken from the param file's path.",
+      "type": "string"
+    },
+    "summary": {
+      "default": "Chat API on our key",
+      "description": "One line shown in the catalog.",
+      "type": "string"
+    },
+    "upstream_api_key_secret": {
+      "default": "ACME_API_KEY",
+      "description": "Name of your secret holding the upstream key; empty if it needs none.",
+      "format": "secret",
+      "type": "string"
+    },
+    "upstream_base_url": {
+      "default": "https://api.example.com/v1",
+      "description": "Your upstream API's base URL.",
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

@@ -1,0 +1,16 @@
+{
+  "name": {{ service_name.split("/", 1)[1] | tojson }},
+  "service_type": "content",
+  "summary": {{ summary | tojson }},
+  "description": {{ description | tojson }},
+  "details": {"health_url": {{ health_url | tojson }}},
+  "upstream_access_config": {
+    "default": {
+      "customer_access_requests": [
+        {"object": "service:me", "permissions": ["read"], "options": {{ profile_options | tojson }}, "required": true, "justification": {{ justification | tojson }}}
+      ]
+    }
+  },
+  "status": "ready",
+  "time_created": "{{ time_created }}"
+}
