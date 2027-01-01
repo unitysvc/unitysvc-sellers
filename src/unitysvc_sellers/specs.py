@@ -11,7 +11,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 
 from . import _cli_upload as upload_cmd
-from . import example, format_data, package_commands, populate, specs_layout
+from . import example, format_data, package_commands, populate, schema_proposal, specs_layout
 from . import list as list_cmd
 from .client import Client
 from .commands._helpers import api_key_option, base_url_option
@@ -111,10 +111,10 @@ def _expand_params(ctx: typer.Context) -> None:
         from .preset_cache import refreshing_presets
 
         ctx.with_resource(refreshing_presets())
-    # ``format``/``populate`` operate on the committed files themselves; ``expand``
+    # ``format``/``populate``/``propose-schema`` read the committed files; ``expand``
     # writes the informal expanded/ tree from the param file directly — none of
     # them want the ephemeral whole-repo render.
-    if not sub or sub in {"format", "populate", "expand", "unpack", "download"}:
+    if not sub or sub in {"format", "populate", "expand", "unpack", "download", "propose-schema"}:
         return
     try:
         ctx.with_resource(materialized_param_specs(Path.cwd()))
@@ -384,6 +384,7 @@ app.command("upload")(upload_cmd.upload)
 app.command("pack")(package_commands.pack)
 app.command("unpack")(package_commands.unpack)
 app.command("download")(package_commands.download)
+app.command("propose-schema")(schema_proposal.propose_schema_command)
 
 # Test commands - hyphenated for clarity (verb-noun)
 app.command("list-tests")(example.list_code_examples)
