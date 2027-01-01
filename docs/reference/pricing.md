@@ -4,7 +4,7 @@ Two fields hold a price: the offering's `payout_price` (what the platform pays
 you) and the listing's `list_price` (what the customer pays). Both take the
 same price object, chosen by its `type`, and each file's `currency` says what
 the amounts are in. 
-Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
+Citations name the file and function in unitysvc-core <!-- core-version -->0.3.31<!-- /core-version --> (core). A rule marked *checked at upload* is applied by the platform when you upload, not by `usvc seller specs validate`.
 
 ## Rules {#rules}
 

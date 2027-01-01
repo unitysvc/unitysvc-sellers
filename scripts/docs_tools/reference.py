@@ -45,7 +45,7 @@ from unitysvc_core.models.service_group_data import ServiceGroupV1
 
 # The unitysvc-core release the reference pages describe. The docs CI job reads
 # it from this line, so keep it a plain string literal.
-CORE_VERSION = "0.3.29"
+CORE_VERSION = "0.3.31"
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"

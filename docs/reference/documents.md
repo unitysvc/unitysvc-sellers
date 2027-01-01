@@ -2,7 +2,7 @@
 
 `documents` on a provider, an offering or a listing is an object of documents
 keyed by title. A document is a file in the repository (`file_path`) or a page
-elsewhere (`external_url`). Citations name the file and function in unitysvc-core <!-- core-version -->0.3.29<!-- /core-version -->
+elsewhere (`external_url`). Citations name the file and function in unitysvc-core <!-- core-version -->0.3.31<!-- /core-version -->
 (core). How to write the documents themselves is in
 [Add documents](../tasks/documents.md).
 

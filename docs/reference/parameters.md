@@ -4,7 +4,7 @@ A channel's `params` declares the values the enrolling customer fills in. The
 channel reads each one as `{{ params.NAME }}`, which makes it an
 [`enrollable` channel](channels.md#channel-type). Parameters belong to the
 channel that reads them; a listing declares none. Citations name the file and function in
-unitysvc-core <!-- core-version -->0.3.29<!-- /core-version --> (core).
+unitysvc-core <!-- core-version -->0.3.31<!-- /core-version --> (core).
 
 ### ChannelParams
 
