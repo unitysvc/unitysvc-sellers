@@ -1,36 +1,247 @@
-"""The files of a local template, and how its services reach the platform.
+"""The local files a local template's services refer to.
 
-``specs validate`` and ``specs upload`` share this, so what one accepts the
-other sends.
+A template on the platform holds three bodies and a parameter schema, no files.
+So a ``file_path`` written in a body or in a parameter value is uploaded and
+sent as the ``external_url`` of the stored copy. This is done in memory: the
+files of the repository keep their local references.
+
+``specs validate``, local rendering and ``specs upload`` share this, so what one
+accepts the others do too.
 """
 
 from __future__ import annotations
 
+import json
+import os
 import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
+
+from unitysvc_core.local_template import render_local_service
+from unitysvc_core.preparation import (
+    S3_PLACEHOLDER,
+    Attachment,
+    DiskReader,
+    content_key,
+    convert_convenience_fields_to_documents,
+    resolve_file_references,
+)
+from unitysvc_core.template_render import FormRenderError, TemplateSpec
+
+from .utils import dump_canonical_json, repository_root
 
 BODY_FILES = {
     "offering_template": "offering.json.j2",
     "listing_template": "listing.json.j2",
     "provider_template": "provider.json",
 }
-# A body that writes a file reference, or a local path in a field that upload turns into one.
-_ATTACHMENT = re.compile(
-    r"""["'](?:file_path|file_content)["']\s*:"""
-    r"""|["'](?:logo|terms_of_service|instance_spec)["']\s*:\s*"""
-    r"""(["'])(?!https?://)(?!\$)(?:(?!\1|\{).)+\1"""
+# Template-folder files that a rendered service folder does not get, so cannot be referred to.
+_NOT_REFERABLE = {"offering.json.j2", "listing.json.j2", "config.json", "parameter_schema.json", "template_id.json"}
+# The documents the platform renders itself, so the only ones it takes as a Jinja template.
+_PLATFORM_RENDERED = ("code_example", "connectivity_test")
+_CONVENIENCE_FIELDS = ("logo", "terms_of_service")
+# ``"file_path": "<literal>"`` in a body, and the Jinja comments to leave alone.
+_LITERAL = re.compile(
+    r"""(?P<comment>\{\#.*?\#\})"""
+    r"""|(?P<q>["'])file_path(?P=q)(?P<sep>\s*:\s*)(?P<vq>["'])(?P<value>(?:\\.|(?!(?P=vq))[^\\\n])*)(?P=vq)"""
+    r"""(?=\s*(?:[,}]|\{[%#]|$))""",
+    re.DOTALL,
+)
+_HINT = (
+    " (a local file can be named only as a literal 'file_path' in a template body or in a parameter value; "
+    "for a logo or terms of service, declare a document with that file_path)"
 )
 
 
-def template_attaches_files(template_dir: Path) -> bool:
-    """Whether a local template attaches files, which a template on the platform cannot.
+class TemplateFileError(ValueError):
+    """A template, or a local file it names, that cannot be sent to the platform."""
 
-    Such a template's services are sent as direct JSON. Read from the bodies, so
-    every service of the template is sent the same way in a full run and in a
-    partial one.
+
+@dataclass
+class PreparedTemplate:
+    """A template and one service's parameters as they are sent."""
+
+    parameter_schema: dict[str, Any]
+    bodies: dict[str, str]
+    parameters: dict[str, Any]
+    #: Object key -> file, for everything the bodies and parameters name.
+    attachments: dict[str, Attachment] = field(default_factory=dict)
+    #: URLs of the Jinja templates among them.
+    template_urls: dict[str, str] = field(default_factory=dict)
+
+
+class _Files:
+    """Turns the ``file_path`` of one service into URLs, resolving it as direct upload does.
+
+    A bare name is a file of the template folder. Any other path is looked up in
+    the ``docs/`` folder beside ``specs/`` by its file name, then from the
+    service's own folder, and must stay inside the repository.
     """
-    for name in BODY_FILES.values():
-        path = template_dir / name
-        if path.is_file() and _ATTACHMENT.search(path.read_text(encoding="utf-8", errors="replace")):
-            return True
-    return False
+
+    def __init__(
+        self, template_dir: Path, specs_root: Path, service_name: str, key_for: Callable[[Attachment], str]
+    ) -> None:
+        self.template_dir = Path(os.path.abspath(template_dir))
+        self.service_dir = Path(os.path.abspath(specs_root / service_name))
+        self.docs_dir = Path(os.path.abspath(specs_root)).parent / "docs"
+        self.root = repository_root(self.service_dir)
+        self.key_for = key_for
+        self.attachments: dict[str, Attachment] = {}
+        self.template_urls: dict[str, str] = {}
+        self._urls: dict[str, str] = {}
+
+    def _locate(self, ref: str) -> Path:
+        if "/" in ref:
+            shared = self.docs_dir / Path(ref).name
+            if shared.is_file():
+                return shared
+            if os.path.isabs(ref):
+                raise TemplateFileError(f"Absolute paths are not allowed: {ref}")
+            path = Path(os.path.normpath(self.service_dir / ref))
+            if path.parent != self.service_dir:
+                return path
+            ref = path.name
+        if ref in _NOT_REFERABLE:
+            raise TemplateFileError(f"File not found: {ref}")
+        return self.template_dir / ref
+
+    def url(self, ref: str) -> str:
+        if ref not in self._urls:
+            path = self._locate(ref)
+            try:
+                # As a platform-rendered document: a Jinja file is sent as written, by URL.
+                resolved, files = resolve_file_references(
+                    {"category": _PLATFORM_RENDERED[0], "file_path": os.path.relpath(path, self.root)},
+                    DiskReader(self.root),
+                    key_for=self.key_for,
+                )
+            except ValueError as exc:
+                raise TemplateFileError(f"{ref}: {exc}") from exc
+            if "external_url" not in resolved:
+                raise TemplateFileError(
+                    f"{ref}: reads enrollment parameters, so it must be sent inline, which a template cannot do"
+                )
+            self.attachments.update(files)
+            self._urls[ref] = resolved["external_url"]
+            if path.name.endswith(".j2"):
+                self.template_urls[resolved["external_url"]] = ref
+        return self._urls[ref]
+
+    def value(self, node: Any) -> Any:
+        """``node`` with every ``file_path`` replaced by an ``external_url``."""
+        if isinstance(node, list):
+            return [self.value(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        result: dict[str, Any] = {}
+        for key, item in node.items():
+            if key == "file_path" and isinstance(item, str):
+                result["external_url"] = self.url(item)
+            else:
+                result[key] = self.value(item)
+        return result
+
+    def body(self, source: str) -> str:
+        def replace(match: re.Match[str]) -> str:
+            value = match["value"]
+            if match["comment"] or "{{" in value or "{%" in value:
+                return match[0]  # a computed path stays, and the platform's rules refuse it
+            if match["vq"] == '"':
+                value = json.loads(f'"{value}"')
+            q, vq = match["q"], match["vq"]
+            return f"{q}external_url{q}{match['sep']}{vq}{self.url(value)}{vq}"
+
+        return _LITERAL.sub(replace, source)
+
+    def provider(self, source: str) -> str:
+        """``provider.json``, its local ``logo`` and ``terms_of_service`` written as documents."""
+        try:
+            data = json.loads(source)
+        except ValueError:
+            return self.body(source)
+        local = [
+            f
+            for f in _CONVENIENCE_FIELDS
+            if isinstance(data, dict)
+            and isinstance(data.get(f), str)
+            and data[f]
+            and "{" not in data[f]
+            and not data[f].startswith(("http://", "https://"))
+        ]
+        if not local:
+            return self.body(source)
+        moved = convert_convenience_fields_to_documents({f: data.pop(f) for f in local})
+        data["documents"] = {**(data.get("documents") or {}), **moved["documents"]}
+        return dump_canonical_json(self.value(data))
+
+
+def prepare_template(
+    template_dir: Path,
+    parameter_schema: dict[str, Any],
+    *,
+    specs_root: Path,
+    service_name: str,
+    parameters: dict[str, Any],
+    key_for: Callable[[Attachment], str] = content_key,
+) -> PreparedTemplate:
+    """The template and parameters of one service, with local files replaced by URLs.
+
+    ``key_for`` stores a file and returns its object key; the default stores nothing.
+    """
+    missing = [name for name in BODY_FILES.values() if not (template_dir / name).is_file()]
+    if missing:
+        raise TemplateFileError(f"{template_dir}: missing template file(s): {', '.join(missing)}")
+    files = _Files(template_dir, specs_root, service_name, key_for)
+    bodies = {}
+    for key, name in BODY_FILES.items():
+        source = (template_dir / name).read_text(encoding="utf-8")
+        bodies[key] = files.provider(source) if key == "provider_template" else files.body(source)
+    return PreparedTemplate(parameter_schema, bodies, files.value(parameters), files.attachments, files.template_urls)
+
+
+def _misplaced_files(
+    node: Any, files: dict[str, str], templates: dict[str, str], category: Any = None, preset: bool = False
+) -> list[str]:
+    """Why a file named in rendered data cannot be used where it is."""
+    if isinstance(node, list):
+        return [e for item in node for e in _misplaced_files(item, files, templates, category, preset)]
+    if not isinstance(node, dict):
+        return []
+    errors = []
+    category = node.get("category", category)
+    url = node.get("external_url")
+    if isinstance(url, str) and url in files:
+        if preset:
+            errors.append(f"{files[url]}: a preset cannot be given a local file")
+        elif url in templates and category not in _PLATFORM_RENDERED:
+            errors.append(
+                f"{templates[url]}: only code examples and connectivity tests can be Jinja templates; "
+                "the platform does not render this document"
+            )
+    for key, item in node.items():
+        errors += _misplaced_files(item, files, templates, category, preset or str(key).startswith("$"))
+    return errors
+
+
+def add_hint(message: str) -> str:
+    return message + _HINT if "cannot attach files" in message else message
+
+
+def check_rendered(prepared: PreparedTemplate, parameters: dict[str, Any]) -> None:
+    """Render one service as the platform would; ``parameters`` are the prepared ones it is sent with.
+
+    Raises:
+        FormRenderError: the platform would not render it.
+        TemplateFileError: a local file is used where the platform cannot take it.
+    """
+    bodies: dict[str, Any] = prepared.bodies
+    spec = TemplateSpec(parameter_schema=prepared.parameter_schema, **bodies)
+    try:
+        data = render_local_service(spec, parameters)
+    except FormRenderError as exc:
+        raise FormRenderError(add_hint(str(exc))) from exc
+    files = {f"{S3_PLACEHOLDER}/{key}": a.file_name for key, a in prepared.attachments.items()}
+    if errors := _misplaced_files(data, files, prepared.template_urls):
+        raise TemplateFileError("; ".join(dict.fromkeys(errors)))

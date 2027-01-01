@@ -144,13 +144,8 @@ templates/notes/
   declare every parameter the template takes, each with a `default`. A param
   file may not send a parameter it does not declare. See
   [template rules](#template-rules).
-- A template on the platform attaches no files: take documents from
-  `$doc_preset` / `$file_preset`, or give an `external_url`. A local template
-  that does attach files is not refused. Its services are uploaded as direct
-  JSON, **with no link to the template**, so the rules above do not apply to
-  them. The services of a template that attaches no files stay bound to it.
-  `specs validate` warns about the first kind, and checks their expanded specs
-  and files.
+- The template and the param files can name [local files](#local-files).
+
 
 The templates see the param file's `parameters`. The path gives `name` and
 `service_name` (`acme/notes-app`) and `provider_name` (its first segment,
@@ -227,7 +222,8 @@ param file.
   mappings); and string methods such as `split`, `strip`, `startswith` and
   `endswith`. Loops, macros, includes, arithmetic and other calls are refused.
 - A variable that is not set is an error, not an empty string.
-- No rendered file may contain `file_path` or `file_content`.
+- A local file is named only as [described below](#local-files); no rendered
+  file may contain `file_content`, or a `file_path` that Jinja computed.
 - All services of one template have the same `service_type`.
 
 Rendering happens in a temporary copy of the repository each time a `specs`
@@ -258,17 +254,42 @@ macros or includes, and a missing variable is an error.
 - After a new version, upload every service that uses it. An upload of only some
   of them warns about your services left on an older version.
 
-A template on the platform cannot attach files. If a body of yours refers to one
-(`file_path`, `file_content`, or a local `logo`, `terms_of_service` or
-`instance_spec`), the template is not uploaded: its services are rendered on your
-machine, with every other file of the folder but `config.json` copied beside
-them, and sent as expanded JSON. Their parameters cannot be edited online. The
-platform refuses this for a service already managed by a template.
+### Local files
+
+A template on the platform holds no files. `specs upload` stores each local
+file you name, once per content, and sends its URL (`external_url`) instead.
+Your repository is not changed: it keeps the local paths, and the other `specs`
+commands read the files.
+
+Name a file in one of these places:
+
+- **A template body**, as a literal: `"file_path": "usage.md"`. Every service
+  shares the file, and editing it makes a new template version.
+- **A parameter value** that holds documents, for example a `documents` map a
+  param file passes to the template: `{"file_path": "code-example.py.j2", ...}`.
+- **`logo` or `terms_of_service` in `provider.json`**. It is sent as the
+  corresponding document.
+
+A bare name is a file of the template folder. A path with a `/` is looked up by
+file name in the `docs/` folder beside `specs/`, then from the service's folder
+(`specs/<name>/`). It must stay inside the repository.
+
+These are refused, by `specs validate` and by `specs upload`:
+
+- a `file_path` built with Jinja in a body, and any `file_content`;
+- a local `logo`, `terms_of_service` or `instance_spec` in `offering.json.j2`,
+  `listing.json.j2` or a parameter: declare it under `documents` with a
+  `file_path`;
+- a `.j2` file in a document other than a code example or connectivity test
+  (the platform renders no other), or one that reads enrollment parameters
+  (it would have to be sent inline);
+- a local file given to a `$doc_preset` or `$file_preset`.
+
+A service that an earlier version uploaded as expanded JSON moves to the
+template on its next upload and keeps its id.
 
 Every other `specs` command renders the templates on your machine, in a
-temporary copy of the repository; nothing rendered is written to your tree. That
-rendering is plain Jinja2: it does not apply the schema's defaults or the
-platform's limits, so it can differ from what the platform renders.
+temporary copy of the repository; nothing rendered is written to your tree.
 
 To read what a param file renders to, write it out with `specs expand`. The
 result goes to `expanded/<name>/`, which no command reads back, so it may go
