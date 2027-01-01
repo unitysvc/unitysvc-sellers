@@ -250,7 +250,7 @@ macros or includes, and a missing variable is an error.
   Commit `template_id.json`. Only an upload to production replaces an id already
   in it.
 - A service uploaded without its files (`--no-source`, or a version before
-  0.3.38) moves to the template on its next upload and keeps its id. One whose
+  0.3.37) moves to the template on its next upload and keeps its id. One whose
   files the platform stores is refused.
 - After a new version, upload every service that uses it. An upload of only some
   of them warns about your services left on an older version.
@@ -289,7 +289,7 @@ These are refused, by `specs validate` and by `specs upload`:
   (it would have to be sent inline);
 - a local file given to a `$doc_preset` or `$file_preset`.
 
-A service that was uploaded without its files (by a version before 0.3.38, or
+A service that was uploaded without its files (by a version before 0.3.37, or
 with `--no-source`) moves to the template on its next upload and keeps its id.
 One whose [files the platform stores](publish.md#your-files-are-kept-spec-zips)
 is refused.

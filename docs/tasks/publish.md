@@ -118,7 +118,8 @@ existing services.
 included, as a spec ZIP. The platform stores the files and gives them back:
 
 ```bash
-usvc seller services download-specs acme/chat-api  # get the files back
+usvc seller services download-specs acme/chat-api           # get the files back as a ZIP
+usvc seller services download-specs acme/chat-api --unpack  # or as a folder to edit
 ```
 
 [Param files](many-services.md) are not packed: they are sent as their template
@@ -166,7 +167,7 @@ usvc seller specs upload packed/acme/chat-api.spec.zip --sidecar staging.service
 
 ### The first upload after upgrading
 
-Versions before 0.3.38 sent folders without their files unless asked to. The
+Versions before 0.3.37 sent folders without their files unless asked to. The
 next upload of such a service stores them, even when nothing else
 changed, and `--state` sends it again by itself. For an unchanged `active`
 service this makes a [revision](operate.md#change-a-live-service-by-uploading)

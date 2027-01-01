@@ -613,6 +613,59 @@ class TestCli:
         assert unpacked.exit_code == 0, unpacked.output
         assert _snapshot(folder) == {**files, "service.json": saved.with_name("chat.service.json").read_bytes()}
 
+    def test_download_unpacks_into_the_service_folder(self, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        folder = _write_service(repo)
+        files = pack_service(folder)
+        _DownloadClient.content = write_spec_zip(files)
+        monkeypatch.setattr(package_commands, "Client", _DownloadClient)
+        shutil.rmtree(folder)
+        monkeypatch.chdir(repo / "specs")
+
+        def download(*extra: str) -> Any:
+            args = ["services", "download-specs", "acme/chat", "--unpack", "--api-key", "k", *extra]
+            return CliRunner().invoke(app, args)
+
+        first = download()
+        assert first.exit_code == 0, first.output
+        written = _snapshot(folder)
+        assert json.loads(written.pop("service.json")) == {"service_id": "id-1"}
+        assert written == files
+        assert list((repo / "specs" / "acme").glob("*.spec.zip")) == []
+
+        # A repeat changes nothing; an edited file is kept unless forced, and other files are left alone.
+        assert download().exit_code == 0
+        (folder / "listing.json").write_text("edited")
+        (folder / "notes.txt").write_text("mine")
+        refused = download()
+        assert refused.exit_code == 1 and "listing.json" in refused.output and "--force" in refused.output
+        assert (folder / "listing.json").read_text() == "edited"
+        assert download("--force").exit_code == 0
+        assert (folder / "listing.json").read_bytes() == files["listing.json"]
+        assert (folder / "notes.txt").read_text() == "mine"
+
+    @pytest.mark.parametrize("other", ["chat.json", "chat.spec.zip", "link"])
+    def test_download_unpack_writes_nothing_over_another_layout_or_through_a_link(
+        self, repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, other: str
+    ) -> None:
+        folder = _write_service(repo)
+        _DownloadClient.content = write_spec_zip(pack_service(folder))
+        monkeypatch.setattr(package_commands, "Client", _DownloadClient)
+        shutil.rmtree(folder)
+        outside = tmp_path / "outside.json"
+        if other == "link":
+            folder.mkdir()
+            (folder / "listing.json").symlink_to(outside)
+        else:
+            folder.parent.mkdir(parents=True, exist_ok=True)
+            (folder.parent / other).write_text("{}")
+        monkeypatch.chdir(repo / "specs")
+
+        args = ["services", "download-specs", "acme/chat", "--unpack", "--force", "--api-key", "k"]
+        result = CliRunner().invoke(app, args)
+
+        assert result.exit_code == 1, result.output
+        assert not outside.exists() and not (folder / "provider.json").exists()
+
     def test_validate_checks_folders_and_zips(self, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         folder = _write_service(repo)
         other = _write_service(repo, "acme/other")

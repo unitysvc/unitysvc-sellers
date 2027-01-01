@@ -157,16 +157,40 @@ def _find_service(client: Client, reference: str) -> tuple[str, str]:
     return str(service_id), str(getattr(record, "name", None) or getattr(record, "service_name", None))
 
 
+def _unpack_into(folder: Path, files: dict[str, bytes], force: bool) -> None:
+    """Write ``files`` into ``folder``, all or none: nothing outside it, and no edit lost without ``force``."""
+    if folder.exists() and not folder.is_dir():
+        raise _fail(f"{folder} exists and is not a folder.")
+    root = folder.resolve()
+    differing = []
+    for path, content in files.items():
+        destination = folder / path
+        if destination.is_symlink() or not destination.resolve().is_relative_to(root):
+            raise _fail(f"{destination} is a link or leads outside {folder}; remove it first.")
+        if destination.exists() and (not destination.is_file() or destination.read_bytes() != content):
+            differing.append(path)
+    if differing and not force:
+        raise _fail(f"{folder}/ has files that differ: {', '.join(differing)}. Pass --force to overwrite them.")
+    for path, content in files.items():
+        destination = folder / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+
+
 def download(
     service: str = typer.Argument(..., help="Service id (or prefix) or exact service name."),
     output: Path | None = typer.Option(
         None,
         "--output",
         "-o",
-        help="The ZIP to write (default: <name>.spec.zip under the current directory).",
+        help="The ZIP to write, or with --unpack the folder (default: <name>.spec.zip, or <name>/, "
+        "under the current directory).",
         show_default=False,
     ),
-    force: bool = typer.Option(False, "--force", help="Overwrite an existing ZIP."),
+    unpack_files: bool = typer.Option(
+        False, "--unpack", help="Write the service folder and its service.json instead of a ZIP."
+    ),
+    force: bool = typer.Option(False, "--force", help="Overwrite files that differ."),
     api_key: str | None = api_key_option(),
     base_url: str = base_url_option(),
 ) -> None:
@@ -181,19 +205,29 @@ def download(
         with Client(api_key=api_key, base_url=base_url) as client:
             service_id, name = _find_service(client, service)
             content = client.services.download(service_id)
-        read_spec_zip(content)
+        files = read_spec_zip(content)
     except (APIError, SellerSDKError, SpecPackageError) as exc:
         raise _fail(str(exc)) from exc
 
     if output is None:
         if any(part in ("", ".", "..") for part in name.split("/")) or os.path.isabs(name):
             raise _fail(f"The service name {name!r} is not a path; pass --output.")
-        output = Path(f"{name}{SPEC_ZIP_SUFFIX}")
-        folder = output.with_name(Path(name).name)
-        if (folder / "listing.json").is_file() or (folder / "listing.toml").is_file():
-            raise _fail(f"{folder}/ already holds this service; pass --output to write the ZIP elsewhere.")
+        folder = Path(name)
+        output = folder if unpack_files else Path(f"{name}{SPEC_ZIP_SUFFIX}")
+        held = (folder / "listing.json").is_file() or (folder / "listing.toml").is_file()
+        if held and not unpack_files:
+            raise _fail(f"{folder}/ already holds this service; pass --unpack to update it, or --output.")
+        other = folder.with_name(f"{folder.name}{SPEC_ZIP_SUFFIX}")
+        if unpack_files and other.is_file():
+            raise _fail(f"{other} already holds this service; delete it, or pass --output.")
         if folder.with_name(f"{folder.name}.json").is_file():
-            raise _fail(f"{folder}.json already describes this service; pass --output to write the ZIP elsewhere.")
+            raise _fail(f"{folder}.json already describes this service; pass --output to write elsewhere.")
+    if unpack_files:
+        _unpack_into(output, files, force)
+        if "service.json" not in files:
+            write_sidecar(output / "service.json", {"service_id": service_id}, authoritative=is_production(base_url))
+        console.print(f"[green]✓[/green] Downloaded {escape(name)} to {escape(str(output))}/")
+        return
     if output.is_file() and not force and output.read_bytes() != content:
         raise _fail(f"{output} exists and differs; pass --force to overwrite it.")
     output.parent.mkdir(parents=True, exist_ok=True)

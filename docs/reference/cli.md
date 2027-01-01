@@ -709,8 +709,9 @@ $ usvc seller services download-specs [OPTIONS] {service}
 
 **Options**:
 
-* `-o, --output <path>`: The ZIP to write (default: &lt;name&gt;.spec.zip under the current directory).
-* `--force`: Overwrite an existing ZIP.
+* `-o, --output <path>`: The ZIP to write, or with --unpack the folder (default: &lt;name&gt;.spec.zip, or &lt;name&gt;/, under the current directory).
+* `--unpack`: Write the service folder and its service.json instead of a ZIP.
+* `--force`: Overwrite files that differ.
 * `--api-key <str>`: Seller API key (svcpass_...). Defaults to $UNITYSVC_SELLER_API_KEY.  [env var: UNITYSVC_SELLER_API_KEY]
 * `--base-url <str>`: Backend base URL.  [env var: UNITYSVC_SELLER_API_URL; default: https://seller.unitysvc.com/v1]
 * `--help`: Show this message and exit.
