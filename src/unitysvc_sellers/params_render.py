@@ -191,7 +191,14 @@ def rendered_inputs(folder: Path) -> dict[Path, bytes] | None:
 
 
 def template_inputs(tdir: Path) -> dict[Path, bytes]:
-    return {p.resolve(): p.read_bytes() for p in _template_files(tdir) if p.resolve().is_relative_to(tdir.resolve())}
+    """The template's own files. A body or schema may be a link to a shared copy outside the folder, and
+    is read through it; any other file that leads outside is not the template's."""
+    read_by_name = {*BODY_FILES.values(), PARAMETER_SCHEMA_FILE}
+    return {
+        p.resolve(): p.read_bytes()
+        for p in _template_files(tdir)
+        if p.resolve().is_relative_to(tdir.resolve()) or (p.parent == tdir and p.name in read_by_name)
+    }
 
 
 def authored_inputs(tdir: Path, param_file: Path, shared: dict[Path, bytes] | None = None) -> dict[Path, bytes]:

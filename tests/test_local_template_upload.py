@@ -17,7 +17,7 @@ from unitysvc_sellers import Client
 from unitysvc_sellers.cli import app
 from unitysvc_sellers.exceptions import NotFoundError
 from unitysvc_sellers.local_templates import TemplateResolver, list_templates
-from unitysvc_sellers.params_render import expand_param_file, materialized_param_specs
+from unitysvc_sellers.params_render import expand_param_file, materialized_param_specs, template_inputs
 from unitysvc_sellers.specs import app as specs_app
 from unitysvc_sellers.upload import catalog_fingerprints, upload_directory
 
@@ -585,3 +585,20 @@ def test_shared_preparation_and_schema_defaults(tmp_path: Path, monkeypatch: pyt
     _write(tdir / "assets" / "real.sh.j2", "echo changed")
     result = _upload(client, root, state_path=root / "state.json", verify_remote=False)
     assert result.services.success == 2
+
+
+def test_symlinked_template_bodies_are_part_of_the_fingerprint(tmp_path: Path) -> None:
+    """Templates split by service type link their bodies to one shared copy."""
+    shared = tmp_path / "templates"
+    linked = shared / "embedding"
+    linked.mkdir(parents=True)
+    for name in ("offering.json.j2", "listing.json.j2", "provider.json"):
+        (shared / name).write_text(f"{name} v1", encoding="utf-8")
+        (linked / name).symlink_to(Path("..") / name)
+    (linked / "parameter_schema.json").write_text("{}", encoding="utf-8")
+
+    before = template_inputs(linked)
+    (shared / "offering.json.j2").write_text("offering.json.j2 v2", encoding="utf-8")
+
+    assert {p.name for p in before} == {"offering.json.j2", "listing.json.j2", "provider.json", "parameter_schema.json"}
+    assert template_inputs(linked) != before
