@@ -299,6 +299,7 @@ def test_templates(api):
         version="1",
         display_name="T",
         service_type="llm",
+        status="active",
         parameter_schema=m.ServiceTemplateSummaryServiceTemplateSummaryParameterSchema(),
     )
     api.get("/templates").mock(return_value=reply(m.ServiceTemplateSummariesPublic(data=[template], count=1)))

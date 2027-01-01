@@ -82,7 +82,7 @@ def fingerprints_since(ref: str, directory: Path, *, zip_specs: bool = False) ->
             return {}, commit
         os.chdir(base_dir)
         try:
-            with params_render.materialized_param_specs(Path.cwd()):
+            with params_render.materialized_param_specs(Path.cwd(), for_upload=True):
                 fingerprints = catalog_fingerprints(Path.cwd(), zip_specs=zip_specs)
         except params_render.ParamRenderError as exc:
             raise SinceError(f"--since: the catalog at {commit[:9]} cannot be rendered: {exc}") from exc

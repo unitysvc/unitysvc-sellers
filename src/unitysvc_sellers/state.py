@@ -50,6 +50,7 @@ KIND_SERVICE = "service"
 KIND_SYSTEM = "system"
 KIND_POOLED = "pooled"
 KIND_SPECS = "specs"
+KIND_TEMPLATE = "template"
 
 _ERROR_LIMIT = 400
 

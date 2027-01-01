@@ -7,7 +7,7 @@ import httpx
 from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.http_validation_error import HTTPValidationError
-from ...models.service_template_summary import ServiceTemplateSummary
+from ...models.service_template_detail import ServiceTemplateDetail
 from ...types import UNSET, Response, Unset
 
 
@@ -37,9 +37,9 @@ def _get_kwargs(
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> HTTPValidationError | ServiceTemplateSummary | None:
+) -> HTTPValidationError | ServiceTemplateDetail | None:
     if response.status_code == 200:
-        response_200 = ServiceTemplateSummary.from_dict(response.json())
+        response_200 = ServiceTemplateDetail.from_dict(response.json())
 
         return response_200
 
@@ -56,7 +56,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> Response[HTTPValidationError | ServiceTemplateSummary]:
+) -> Response[HTTPValidationError | ServiceTemplateDetail]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -71,10 +71,14 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     authorization: None | str | Unset = UNSET,
     x_role_id: None | str | Unset = UNSET,
-) -> Response[HTTPValidationError | ServiceTemplateSummary]:
+) -> Response[HTTPValidationError | ServiceTemplateDetail]:
     """Get Seller Template
 
-     Get one template's parameter schema + metadata (active only).
+     Get one template by id, ``<account>/<name>`` or
+    ``<account>/<name>:<template_id>``.
+
+    Its owner gets any version, with the bodies and ``constants``; others get
+    the parameter surface of an active one, those fields null.
 
     Args:
         template_id (str):
@@ -86,7 +90,7 @@ def sync_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[HTTPValidationError | ServiceTemplateSummary]
+        Response[HTTPValidationError | ServiceTemplateDetail]
     """
 
     kwargs = _get_kwargs(
@@ -108,10 +112,14 @@ def sync(
     client: AuthenticatedClient | Client,
     authorization: None | str | Unset = UNSET,
     x_role_id: None | str | Unset = UNSET,
-) -> HTTPValidationError | ServiceTemplateSummary | None:
+) -> HTTPValidationError | ServiceTemplateDetail | None:
     """Get Seller Template
 
-     Get one template's parameter schema + metadata (active only).
+     Get one template by id, ``<account>/<name>`` or
+    ``<account>/<name>:<template_id>``.
+
+    Its owner gets any version, with the bodies and ``constants``; others get
+    the parameter surface of an active one, those fields null.
 
     Args:
         template_id (str):
@@ -123,7 +131,7 @@ def sync(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        HTTPValidationError | ServiceTemplateSummary
+        HTTPValidationError | ServiceTemplateDetail
     """
 
     return sync_detailed(
@@ -140,10 +148,14 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     authorization: None | str | Unset = UNSET,
     x_role_id: None | str | Unset = UNSET,
-) -> Response[HTTPValidationError | ServiceTemplateSummary]:
+) -> Response[HTTPValidationError | ServiceTemplateDetail]:
     """Get Seller Template
 
-     Get one template's parameter schema + metadata (active only).
+     Get one template by id, ``<account>/<name>`` or
+    ``<account>/<name>:<template_id>``.
+
+    Its owner gets any version, with the bodies and ``constants``; others get
+    the parameter surface of an active one, those fields null.
 
     Args:
         template_id (str):
@@ -155,7 +167,7 @@ async def asyncio_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[HTTPValidationError | ServiceTemplateSummary]
+        Response[HTTPValidationError | ServiceTemplateDetail]
     """
 
     kwargs = _get_kwargs(
@@ -175,10 +187,14 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     authorization: None | str | Unset = UNSET,
     x_role_id: None | str | Unset = UNSET,
-) -> HTTPValidationError | ServiceTemplateSummary | None:
+) -> HTTPValidationError | ServiceTemplateDetail | None:
     """Get Seller Template
 
-     Get one template's parameter schema + metadata (active only).
+     Get one template by id, ``<account>/<name>`` or
+    ``<account>/<name>:<template_id>``.
+
+    Its owner gets any version, with the bodies and ``constants``; others get
+    the parameter surface of an active one, those fields null.
 
     Args:
         template_id (str):
@@ -190,7 +206,7 @@ async def asyncio(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        HTTPValidationError | ServiceTemplateSummary
+        HTTPValidationError | ServiceTemplateDetail
     """
 
     return (

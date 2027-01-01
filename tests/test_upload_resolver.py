@@ -499,6 +499,7 @@ class TestUploadSystemTemplateParams:
                     "version": "v1",
                     "display_name": "Fast LLM",
                     "service_type": "llm",
+                    "status": "active",
                     "parameter_schema": {},
                 }
             ],

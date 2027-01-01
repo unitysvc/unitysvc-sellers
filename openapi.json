@@ -6289,7 +6289,7 @@
           "seller-services"
         ],
         "summary": "Upload My Service Specs",
-        "description": "Upload one service as a ZIP of its spec files.\n\nThe ZIP's root holds one each of the provider, offering and listing files,\nplus the files they refer to; a platform service also has\n``member-template/``. The files are kept as sent and can be downloaded\nagain from ``GET /seller/services/{service_id}/download``. ``auto_submit``\ndoes not apply to a platform service.\n\nUnsafe or invalid files are refused here; the response is otherwise ``202``\nwith the ingest ``task_id``.",
+        "description": "Upload one service as a ZIP of its spec files.\n\nThe ZIP's root holds one each of the provider, offering and listing files,\nplus the files they refer to; a pooled service also has\n``member-template/``. The files are kept as sent and can be downloaded\nagain from ``GET /seller/services/{service_id}/download``. ``auto_submit``\ndoes not apply to a pooled service.\n\nThe request is refused here for an unsafe or oversized ZIP, identity\nsidecars, or a ``service_id`` or pooled service the seller may not write.\nOtherwise the response is ``202`` with the ingest ``task_id``. The files'\ncontent is checked by that task: invalid files, and files that take too\nlong or too much memory to prepare, fail it with the problems in its\n``error``, and nothing is saved.",
         "operationId": "services_upload_specs",
         "parameters": [
           {
@@ -7634,7 +7634,7 @@
           "seller-templates"
         ],
         "summary": "List Seller Templates",
-        "description": "List the ``active`` templates a seller can instantiate.\n\nOnly active templates are selectable for net-new service creation; draft\nand deprecated versions are hidden from this list, as are member templates\nof platform services still awaiting approval (#2569).",
+        "description": "List the templates you can create services from.\n\nOne row per template: the current ``active`` version of the platform's,\nof member templates and of your own. Another seller's template is named by\nreference instead. Member templates of platform services still awaiting\napproval are left out (#2569).",
         "operationId": "seller-templates-list_seller_templates",
         "parameters": [
           {
@@ -7677,6 +7677,18 @@
               "title": "Service Type"
             },
             "description": "Filter by service type"
+          },
+          {
+            "name": "owned",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only your own templates, every version and status.",
+              "default": false,
+              "title": "Owned"
+            },
+            "description": "Only your own templates, every version and status."
           },
           {
             "name": "authorization",
@@ -7733,15 +7745,230 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "seller-templates"
+        ],
+        "summary": "Upload Seller Template",
+        "description": "Publish one of your templates and get its ``template_id``.\n\nIdentical content returns the existing id; changed content is a new,\nread-only version. Every parameter needs a ``default``, the default-only\nrender must be a valid service, and files cannot be attached (use\n``$doc_preset`` / ``$file_preset`` or an ``external_url``).",
+        "operationId": "seller-templates-upload_seller_template",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerTemplateUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerTemplateUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/templates/{template_id}/deprecate": {
+      "post": {
+        "tags": [
+          "seller-templates"
+        ],
+        "summary": "Deprecate Seller Template",
+        "description": "Retire one of your template versions from new use.\n\nServices already on it keep it.",
+        "operationId": "seller-templates-deprecate_seller_template",
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceTemplateDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/templates/{template_id}": {
+      "delete": {
+        "tags": [
+          "seller-templates"
+        ],
+        "summary": "Delete Seller Template",
+        "description": "Remove one of your template versions that no service uses.",
+        "operationId": "seller-templates-delete_seller_template",
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-role-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Role-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "seller-templates"
         ],
         "summary": "Get Seller Template",
-        "description": "Get one template's parameter schema + metadata (active only).",
+        "description": "Get one template by id, ``<account>/<name>`` or\n``<account>/<name>:<template_id>``.\n\nIts owner gets any version, with the bodies and ``constants``; others get\nthe parameter surface of an active one, those fields null.",
         "operationId": "seller-templates-get_seller_template",
         "parameters": [
           {
@@ -7792,7 +8019,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ServiceTemplateSummary"
+                  "$ref": "#/components/schemas/ServiceTemplateDetail"
                 }
               }
             }
@@ -13731,6 +13958,121 @@
         "title": "SellerPromotionUpdate",
         "description": "Schema for updating a seller promotion."
       },
+      "SellerTemplateUpload": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "offering_template": {
+            "type": "string",
+            "maxLength": 262144,
+            "title": "Offering Template"
+          },
+          "listing_template": {
+            "type": "string",
+            "maxLength": 262144,
+            "title": "Listing Template"
+          },
+          "provider_template": {
+            "type": "string",
+            "maxLength": 262144,
+            "title": "Provider Template"
+          },
+          "parameter_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "SellerTemplateUploadParameterSchema"
+          },
+          "constants": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "SellerTemplateUploadConstants"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id",
+            "description": "The id recorded in the local template_id.json."
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "offering_template",
+          "listing_template",
+          "provider_template",
+          "parameter_schema"
+        ],
+        "title": "SellerTemplateUpload",
+        "description": "A seller's template. The first five fields after ``name`` are its\ncontent: changed content is a new version with a new id."
+      },
+      "SellerTemplateUploadResponse": {
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Template Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TemplateStatusEnum"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id",
+          "name",
+          "version",
+          "status",
+          "created"
+        ],
+        "title": "SellerTemplateUploadResponse"
+      },
       "ServiceDataInput": {
         "properties": {
           "provider_data": {
@@ -15172,12 +15514,141 @@
           "version",
           "display_name",
           "service_type",
+          "parameter_schema",
           "offering_template",
           "listing_template",
           "provider_template"
         ],
         "title": "ServiceTemplateCreate",
-        "description": "Schema for creating/updating a ServiceTemplate (admin upload).\n\n``status`` defaults to ``draft``; the renderer bodies and schemas are\nrequired so the stored row is self-contained.\n\n``id`` is honored on CREATE only (the ``template_id.json`` sidecar\nreplayed across environments, so a template keeps ONE id on staging and\nproduction \u2014 the same convention service ids follow). The upsert key\nstays ``(name, version)``: on update the id is ignored."
+        "description": "Schema for publishing a ServiceTemplate (admin upload, member template).\n\n``status`` defaults to ``draft``; the renderer bodies and schemas are\nrequired so the stored row is self-contained.\n\n``id`` is honored on CREATE only (the ``template_id.json`` sidecar\nreplayed across environments, so a template keeps ONE id on staging and\nproduction \u2014 the same convention service ids follow). The upsert key\nstays ``(name, version)``: on update the id is ignored."
+      },
+      "ServiceTemplateDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "service_type": {
+            "$ref": "#/components/schemas/ServiceTypeEnum"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TemplateStatusEnum"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "owned": {
+            "type": "boolean",
+            "title": "Owned",
+            "default": false
+          },
+          "parameter_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "ServiceTemplateSummaryParameterSchema"
+          },
+          "parameter_ui_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter Ui Schema"
+          },
+          "offering_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offering Template"
+          },
+          "listing_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Template"
+          },
+          "provider_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Template"
+          },
+          "constants": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "ServiceTemplateDetailConstants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "display_name",
+          "service_type",
+          "status",
+          "parameter_schema"
+        ],
+        "title": "ServiceTemplateDetail",
+        "description": "One template; the last four fields are set for its owner only."
       },
       "ServiceTemplateSummariesPublic": {
         "properties": {
@@ -15234,6 +15705,25 @@
           "service_type": {
             "$ref": "#/components/schemas/ServiceTypeEnum"
           },
+          "status": {
+            "$ref": "#/components/schemas/TemplateStatusEnum"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "owned": {
+            "type": "boolean",
+            "title": "Owned",
+            "default": false
+          },
           "parameter_schema": {
             "additionalProperties": true,
             "type": "object",
@@ -15259,10 +15749,11 @@
           "version",
           "display_name",
           "service_type",
+          "status",
           "parameter_schema"
         ],
         "title": "ServiceTemplateSummary",
-        "description": "Seller-facing read model \u2014 the bounded input surface only.\n\nExcludes the Jinja2 bodies and platform ``constants`` (the seller never\nsees the rendered offering/listing schema or the platform-fixed context)."
+        "description": "Seller-facing read model \u2014 the bounded input surface only.\n\nExcludes the Jinja2 bodies and ``constants``, which only the owner reads\n(:class:`ServiceTemplateDetail`)."
       },
       "ServiceTestResultsResponse": {
         "properties": {
@@ -15618,7 +16109,7 @@
           "template_id"
         ],
         "title": "TemplateInstantiationRender",
-        "description": "Render a platform-owned template without creating a service."
+        "description": "Render a template without creating a service."
       },
       "TemplateInstantiationRenderResponse": {
         "properties": {

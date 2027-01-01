@@ -58,10 +58,19 @@ from typing import TYPE_CHECKING, Any
 from unitysvc_core.preparation import Attachment, DiskReader, prepare_service
 
 from .exceptions import APIError, SellerSDKError
+from .local_templates import (
+    TemplateResolver,
+    declared_parameters,
+    is_pinned,
+    older_version_services,
+)
 from .params_render import (
+    authored_inputs,
+    discover_local_param_files,
     discover_param_files,
     discover_system_param_files,
     load_param_data,
+    local_template_dir,
     override_file_for,
     read_service_id_for_param,
     rendered_inputs,
@@ -97,10 +106,12 @@ from .state import (
     KIND_SERVICE,
     KIND_SPECS,
     KIND_SYSTEM,
+    KIND_TEMPLATE,
     TEST_PASSED,
     TEST_SKIPPED,
     UploadState,
 )
+from .template_files import template_attaches_files
 from .utils import (
     MEMBER_SERVICES_DIRNAMES,
     find_files_by_pattern,
@@ -265,29 +276,6 @@ def _as_dict(value: Any) -> dict[str, Any]:
     return {}
 
 
-def _template_items(response: Any) -> list[dict[str, Any]]:
-    payload = _as_dict(response)
-    items = payload.get("data") if payload else getattr(response, "data", [])
-    return [_as_dict(item) for item in (items or [])]
-
-
-def _resolve_system_template_id(client: Client, template_ref: str) -> str:
-    """Resolve a system template by exact name or unambiguous id/prefix."""
-    templates = _template_items(client.templates.list(limit=500))
-    exact_name = [item for item in templates if item.get("name") == template_ref]
-    if len(exact_name) == 1:
-        return str(exact_name[0]["id"])
-    if len(exact_name) > 1:
-        raise ValueError(f"System template name {template_ref!r} is ambiguous; use the template id.")
-
-    id_matches = [item for item in templates if str(item.get("id", "")).startswith(template_ref)]
-    if len(id_matches) == 1:
-        return str(id_matches[0]["id"])
-    if len(id_matches) > 1:
-        raise ValueError(f"System template id prefix {template_ref!r} is ambiguous; use the full template id.")
-    raise ValueError(f"System template {template_ref!r} was not found. Run `usvc seller templates list`.")
-
-
 def _extract_service_id(status_dict: dict[str, Any]) -> str | None:
     task_result = status_dict.get("result") or {}
     if not isinstance(task_result, dict):
@@ -317,29 +305,43 @@ def _normalize_service_selector(name: str) -> str:
     return normalized
 
 
-def _instantiate_system_param_file(
+def _instantiate_param_file(
     client: Client,
     param_file: Path,
     *,
+    templates: TemplateResolver,
     auto_submit: bool,
-) -> tuple[str | None, str]:
+) -> str | None:
+    """Create or update a param file's service from its template; returns the ingest task id."""
     data = load_param_data(param_file)
     template_ref = data.get("template")
-    if not template_ref:
-        raise ValueError(f"{param_file}: system-template param file must include a template name or id.")
     parameters = data.get("parameters") or {}
     if not isinstance(parameters, dict):
         raise ValueError(f"{param_file}: parameters must be a JSON object.")
     service_name = service_name_for_param(param_file)
-    template_id = _resolve_system_template_id(client, str(template_ref))
+    template_dir = local_template_dir(param_file)
+    if template_dir is not None:
+        if template_attaches_files(template_dir):
+            raise ValueError(
+                f"{param_file}: its template attaches local files, so it is sent as direct JSON, which needs "
+                "the rendered folder: upload with `usvc seller specs upload`, and check that it renders."
+            )
+        template = templates.publish(template_dir, is_root=not template_ref)
+    else:
+        if not template_ref:
+            raise ValueError(f"{param_file}: system-template param file must include a template name or id.")
+        template = templates.resolve(str(template_ref))
+    # A seller's template (local, or named <account>/<name>) may declare the values the path gives.
+    if template_dir is not None or "/" in str(template_ref):
+        parameters = declared_parameters(template.parameter_schema, service_name, parameters)
     resp = client.services.create_from_template(
-        template_id,
+        template.id,
         parameters=parameters,
         name=service_name,
         auto_submit=auto_submit,
         service_id=read_service_id_for_param(param_file),
     )
-    return getattr(resp, "task_id", None), service_name
+    return getattr(resp, "task_id", None)
 
 
 # Content-hash -> object_key for files already uploaded during this process.
@@ -426,6 +428,7 @@ _METHOD_SDK = "sdk"
 _METHOD_SPECS = "specs"
 _METHOD_LOCAL_TEMPLATE = "local_template"
 _METHOD_SYSTEM_TEMPLATE = "system_template"
+_METHOD_SELLER_TEMPLATE = "seller_template"
 _METHOD_POOLED = "pooled"
 
 
@@ -462,13 +465,37 @@ def _service_digest(listing_file: Path, catalog_dir: Path | None = None) -> tupl
     return _folder_digest(listing_file.parent, catalog_dir, listing_file=listing_file.name)
 
 
-def _param_digest(param_file: Path) -> str:
-    """The fingerprint of a system-template param file and its override."""
+def _param_digest(param_file: Path, resolved: str | None = None) -> str:
+    """The fingerprint of a system-template param file and its override.
+
+    ``resolved`` is the version an unpinned reference stands for now.
+    """
     files = {param_file.name: param_file.read_bytes()}
     override = override_file_for(param_file)
     if override.is_file():
         files[override.name] = override.read_bytes()
-    return input_digest(_METHOD_SYSTEM_TEMPLATE, files)
+    return input_digest(_METHOD_SYSTEM_TEMPLATE, files, presets=[resolved] if resolved else None)
+
+
+def _template_digest(param_file: Path, template_dir: Path) -> str:
+    """The fingerprint of a service sent as a local template and parameters."""
+    # Paths are relative to where the service's folder would be.
+    base = param_file.with_suffix("").resolve()
+    files = {
+        Path(os.path.relpath(path, base)).as_posix(): content
+        for path, content in authored_inputs(template_dir, param_file).items()
+    }
+    return input_digest(_METHOD_SELLER_TEMPLATE, files)
+
+
+def _uploadable_param_files(data_dir: Path) -> dict[Path, Path]:
+    """``{param file: template directory}`` of the services sent as a local template and parameters."""
+    found: dict[Path, Path] = {}
+    for param_file in discover_local_param_files(data_dir):
+        template_dir = local_template_dir(param_file)
+        if template_dir is not None and not template_attaches_files(template_dir):
+            found[param_file] = template_dir
+    return found
 
 
 @dataclass
@@ -708,6 +735,10 @@ def catalog_fingerprints(data_dir: Path, *, zip_specs: bool = False) -> dict[str
     for param_file in discover_system_param_files(data_dir):
         with contextlib.suppress(Exception):
             fingerprints[service_name_for_param(param_file)] = (KIND_SYSTEM, _param_digest(param_file))
+    for param_file, template_dir in _uploadable_param_files(data_dir).items():
+        with contextlib.suppress(Exception):
+            digest = _template_digest(param_file, template_dir)
+            fingerprints[service_name_for_param(param_file)] = (KIND_TEMPLATE, digest)
     for listing_file, _, _ in find_files_by_pattern(data_dir, "listing_v1"):
         with contextlib.suppress(Exception):
             folder = listing_file.parent
@@ -861,8 +892,13 @@ def upload_directory(
     # Map task_id -> (file, service name, sidecar writer, whether it may get the platform's check) so we can
     # populate per-service results after polling the batch-status endpoint and write the id back.
     pending_tasks: dict[str, tuple[Path, str, Callable[[dict[str, Any]], None], bool]] = {}
-    pending_system_tasks: dict[str, tuple[Path, str]] = {}
+    pending_param_tasks: dict[str, tuple[Path, str]] = {}
     pending_platform_tasks: dict[str, tuple[Path, str]] = {}
+
+    templates = TemplateResolver(client, authoritative=authoritative)
+    # Every service this run covers, and, per template that cannot be uploaded, those sent as direct JSON.
+    run_names: set[str] = set()
+    direct_templates: dict[str, int] = {}
 
     # ----- Services ---------------------------------------------------
     zip_jobs: list[_ZipJob] = []
@@ -871,14 +907,15 @@ def upload_directory(
             raise ValueError(f"No such ZIP file: {bundle}")
         zip_jobs = [_bundle_job(Path(os.path.abspath(bundle)), data_dir, sidecar)]
         listing_files: list[Path] = []
-        system_param_files: list[Path] = []
+        param_files: list[Path] = []
         platform_folders: list[Path] = []
     else:
         conflicts = catalog_layout_conflicts(data_dir)
         if conflicts:
             raise ValueError("Nothing was uploaded: " + "; ".join(conflicts))
         all_listings = find_files_by_pattern(data_dir, "listing_v1")
-        all_system_params = discover_system_param_files(data_dir)
+        # Local-template param files still on disk (the ones ``materialized_param_specs`` renders are not).
+        all_params = discover_system_param_files(data_dir) + discover_local_param_files(data_dir)
         all_platform_folders = {
             folder: _pooled_service_name(folder) for folder in find_pooled_service_folders(data_dir)
         }
@@ -889,19 +926,19 @@ def upload_directory(
             # #1138) matches the fnmatch pattern: a literal name uploads one
             # service, ``cohere/*`` uploads the set.
             matched = [p for p, _, d in all_listings if service_name_matches(d.get("name"), name)]
-            matched_system = [p for p in all_system_params if service_name_matches(service_name_for_param(p), name)]
+            matched_params = [p for p in all_params if service_name_matches(service_name_for_param(p), name)]
             matched_platform = [f for f, n in all_platform_folders.items() if service_name_matches(n, name)]
             zip_jobs = [j for j in zip_jobs if service_name_matches(j.name, name)]
-            if not matched and not matched_system and not matched_platform and not zip_jobs:
+            if not matched and not matched_params and not matched_platform and not zip_jobs:
                 raise ValueError(
                     f"No service with service_name (listing.name) matching '{name}' found under {data_dir}."
                 )
             listing_files = sorted(matched)
-            system_param_files = sorted(matched_system)
+            param_files = sorted(matched_params)
             platform_folders = sorted(matched_platform)
         else:
             listing_files = sorted(p for p, _, _ in all_listings)
-            system_param_files = sorted(all_system_params)
+            param_files = sorted(all_params)
             platform_folders = sorted(all_platform_folders)
         if zip_specs:
             # A folder rendered from a local template is not hand-written: it stays direct JSON.
@@ -922,7 +959,23 @@ def upload_directory(
                     )
                 )
             platform_folders = []
-    result.services.total = len(listing_files) + len(system_param_files) + len(platform_folders) + len(zip_jobs)
+    result.services.total = len(listing_files) + len(param_files) + len(platform_folders) + len(zip_jobs)
+    run_names.update(service_name_for_param(p) for p in param_files)
+    run_names.update(job.name for job in zip_jobs)
+    run_names.update(_pooled_service_name(f) for f in platform_folders)
+    for listing_file in listing_files:
+        with contextlib.suppress(Exception):
+            run_names.add(str(load_data_file(listing_file)[0].get("name")))
+        for path in rendered_inputs(listing_file.parent) or {}:
+            if path.name == "listing.json.j2":
+                template_name = path.parent.name
+                direct_templates[template_name] = direct_templates.get(template_name, 0) + 1
+    for template_name, count in sorted(direct_templates.items()):
+        result.notes.append(
+            f"Template '{template_name}' attaches local files, so it is not uploaded as a template: "
+            f"{count} service(s) are sent as direct JSON, without parameters to edit online. The platform "
+            "refuses this for a service already managed by a template."
+        )
 
     def _failed(path: Path, svc_name: str, kind: str, digest: str | None, error: str, message: str) -> None:
         result.services.failed += 1
@@ -1013,32 +1066,40 @@ def upload_directory(
         if on_progress is not None:
             on_progress("service", "queued", service_name, f"task_id={task_id}")
 
-    for param_file in system_param_files:
+    for param_file in param_files:
         service_name = service_name_for_param(param_file)
+        kind = KIND_SYSTEM
         digest = None
+        try:
+            template_dir = local_template_dir(param_file)
+            if template_dir is not None:
+                kind = KIND_TEMPLATE
+        except Exception:
+            template_dir = None  # the call below reports why
         if fingerprinting:
             local_names.add(service_name)
             try:
-                digest = _param_digest(param_file)
+                if template_dir is not None:
+                    digest = _template_digest(param_file, template_dir)
+                else:
+                    ref = str(load_param_data(param_file).get("template") or "")
+                    # A newer version of an unpinned template is a change. Not for a baseline, which
+                    # compares two copies of the repository.
+                    unpinned = state is not None and ref and not is_pinned(ref)
+                    digest = _param_digest(param_file, templates.resolve(ref).id if unpinned else None)
             except Exception:
-                digest = None  # the real call below reports why
-            if digest is not None and _unchanged(service_name, KIND_SYSTEM, digest):
+                digest = None  # the call below reports why
+            if digest is not None and _unchanged(service_name, kind, digest):
                 continue
         try:
-            task_id, service_name = _instantiate_system_param_file(
-                client,
-                param_file,
-                auto_submit=auto_submit,
-            )
+            task_id = _instantiate_param_file(client, param_file, templates=templates, auto_submit=auto_submit)
         except APIError as exc:
             result.services.failed += 1
             result.services.errors.append({"file": str(param_file), "error": f"{exc.status_code}: {exc}"})
             if on_progress is not None:
                 on_progress("service", "error", service_name, str(exc))
             if state is not None and digest is not None:
-                state.record_failed(
-                    service_name, kind=KIND_SYSTEM, digest=digest, submitted=auto_submit, error=str(exc)
-                )
+                state.record_failed(service_name, kind=kind, digest=digest, submitted=auto_submit, error=str(exc))
             continue
         except Exception as exc:
             result.services.failed += 1
@@ -1046,9 +1107,7 @@ def upload_directory(
             if on_progress is not None:
                 on_progress("service", "error", service_name, str(exc))
             if state is not None and digest is not None:
-                state.record_failed(
-                    service_name, kind=KIND_SYSTEM, digest=digest, submitted=auto_submit, error=str(exc)
-                )
+                state.record_failed(service_name, kind=kind, digest=digest, submitted=auto_submit, error=str(exc))
             continue
 
         if not task_id:
@@ -1057,13 +1116,13 @@ def upload_directory(
                 on_progress("service", "ok", service_name)
             if state is not None and digest is not None:
                 state.record_completed(
-                    service_name, kind=KIND_SYSTEM, digest=digest, submitted=auto_submit, outcome=None, service_id=None
+                    service_name, kind=kind, digest=digest, submitted=auto_submit, outcome=None, service_id=None
                 )
             continue
 
-        pending_system_tasks[str(task_id)] = (param_file, service_name)
+        pending_param_tasks[str(task_id)] = (param_file, service_name)
         if state is not None and digest is not None:
-            pending_state[str(task_id)] = (service_name, KIND_SYSTEM, digest)
+            pending_state[str(task_id)] = (service_name, kind, digest)
         if on_progress is not None:
             on_progress("service", "queued", service_name, f"task_id={task_id}")
 
@@ -1161,8 +1220,20 @@ def upload_directory(
         if on_progress is not None:
             on_progress("service", "queued", service_name, f"task_id={task_id}")
 
+    if templates.created:
+        try:
+            older = older_version_services(client, templates.created, run_names)
+        except Exception as exc:  # a warning only: the upload stands
+            older = {}
+            result.notes.append(f"Could not check for services on older template versions: {exc}")
+        for template_name, names in sorted(older.items()):
+            result.notes.append(
+                f"Template '{template_name}' has a new version, and {len(names)} of your service(s) not in this "
+                f"run stay on an older one until uploaded again: {', '.join(names)}"
+            )
+
     # ----- Drain pending service tasks --------------------------------
-    if pending_tasks or pending_system_tasks or pending_platform_tasks:
+    if pending_tasks or pending_param_tasks or pending_platform_tasks:
 
         def _poll_progress(done: int, total: int, last_ids: list[str]) -> None:
             _ = (done, total, last_ids)
@@ -1170,7 +1241,7 @@ def upload_directory(
         try:
             terminal_states = client.tasks.wait(
                 *pending_tasks.keys(),
-                *pending_system_tasks.keys(),
+                *pending_param_tasks.keys(),
                 *pending_platform_tasks.keys(),
                 timeout=task_wait_timeout,
                 poll_interval=task_poll_interval,
@@ -1184,7 +1255,7 @@ def upload_directory(
                 if on_progress is not None:
                     on_progress("service", "error", name_val, diagnostic)
             for task_id, (param_file, service_name) in [
-                *pending_system_tasks.items(),
+                *pending_param_tasks.items(),
                 *pending_platform_tasks.items(),
             ]:
                 result.services.failed += 1
@@ -1196,7 +1267,7 @@ def upload_directory(
                 for svc_name, kind, digest_ in pending_state.values():
                     state.record_failed(svc_name, kind=kind, digest=digest_, submitted=auto_submit, error=diagnostic)
             pending_tasks.clear()
-            pending_system_tasks.clear()
+            pending_param_tasks.clear()
             pending_platform_tasks.clear()
         else:
             for task_id, (path, name_val, sync, testable) in pending_tasks.items():
@@ -1243,7 +1314,7 @@ def upload_directory(
                     if on_progress is not None:
                         on_progress("service", "error", name_val, str(error_msg))
 
-            for task_id, (param_file, service_name) in pending_system_tasks.items():
+            for task_id, (param_file, service_name) in pending_param_tasks.items():
                 status_dict = terminal_states.get(task_id) or {
                     "status": "unknown",
                     "message": "task status not returned",
@@ -1252,10 +1323,10 @@ def upload_directory(
                 if status_value == "completed":
                     result.services.success += 1
                     service_id = _extract_service_id(status_dict)
-                    system_record = status_dict.get("result")
-                    if wait_for_test is not None and isinstance(system_record, dict):
-                        if system_record.get("test_task_id"):
-                            test_waits[str(system_record["test_task_id"])] = service_name
+                    param_record = status_dict.get("result")
+                    if wait_for_test is not None and isinstance(param_record, dict):
+                        if param_record.get("test_task_id"):
+                            test_waits[str(param_record["test_task_id"])] = service_name
                         elif service_id:
                             retests[service_name] = str(service_id)
                     if service_id and (authoritative or not read_service_id_for_param(param_file)):
@@ -1330,7 +1401,7 @@ def upload_directory(
                         )
 
             pending_tasks.clear()
-            pending_system_tasks.clear()
+            pending_param_tasks.clear()
             pending_platform_tasks.clear()
 
     if wait_for_test is not None and (test_waits or retests):

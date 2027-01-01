@@ -123,7 +123,7 @@ usvc seller specs download acme/chat-api    # get the files back
 ```
 
 `--zip` is needed during the rollout; it will become the default. Services
-rendered from [templates](many-services.md) are sent as before, with or without
+written as [param files](many-services.md) are sent the same way with or without
 it.
 
 A ZIP holds the provider, offering and listing files and the files they depend
@@ -230,7 +230,9 @@ repository, send only what changed. Both options below compare each service's
 bytes of its files and of the files they refer to. A change of formatting alone
 counts. `service.json` does not, nor does a ZIP's compression. For services the
 command prepares itself, a preset that expands differently after an upgrade
-counts too. They read no files from the platform.
+counts too, and with `--state` so does a newer version of an unpinned platform
+[template](many-services.md#templates-of-other-accounts). They read no files
+from the platform.
 
 ### Since the last upload: `--state`
 

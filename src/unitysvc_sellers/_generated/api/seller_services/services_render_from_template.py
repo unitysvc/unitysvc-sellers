@@ -96,8 +96,7 @@ def sync_detailed(
     Args:
         authorization (None | str | Unset):
         x_role_id (None | str | Unset):
-        body (TemplateInstantiationRender): Render a platform-owned template without creating a
-            service.
+        body (TemplateInstantiationRender): Render a template without creating a service.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -138,8 +137,7 @@ def sync(
     Args:
         authorization (None | str | Unset):
         x_role_id (None | str | Unset):
-        body (TemplateInstantiationRender): Render a platform-owned template without creating a
-            service.
+        body (TemplateInstantiationRender): Render a template without creating a service.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -175,8 +173,7 @@ async def asyncio_detailed(
     Args:
         authorization (None | str | Unset):
         x_role_id (None | str | Unset):
-        body (TemplateInstantiationRender): Render a platform-owned template without creating a
-            service.
+        body (TemplateInstantiationRender): Render a template without creating a service.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -215,8 +212,7 @@ async def asyncio(
     Args:
         authorization (None | str | Unset):
         x_role_id (None | str | Unset):
-        body (TemplateInstantiationRender): Render a platform-owned template without creating a
-            service.
+        body (TemplateInstantiationRender): Render a template without creating a service.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

@@ -55,7 +55,7 @@ def upload(
         "--zip",
         help=(
             "Send hand-written service folders as spec ZIPs, so the platform keeps the files and "
-            "'specs download' returns them. Services rendered from templates are sent as before."
+            "'specs download' returns them. Services written as param files are not affected."
         ),
     ),
     sidecar: Path | None = typer.Option(

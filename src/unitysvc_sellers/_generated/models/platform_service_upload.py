@@ -37,7 +37,7 @@ class PlatformServiceUpload:
     The status sidecar (``ServiceStatus``) is a separate ``service_status``
     parameter, not a field here. """
     member_template: ServiceTemplateCreate
-    """ Schema for creating/updating a ServiceTemplate (admin upload).
+    """ Schema for publishing a ServiceTemplate (admin upload, member template).
 
     ``status`` defaults to ``draft``; the renderer bodies and schemas are
     required so the stored row is self-contained.
